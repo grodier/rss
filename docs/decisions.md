@@ -710,6 +710,9 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
 - **Newsletter feeds are private to their reader everywhere** (#840, #846): emails carry links tied to the reader (unsubscribe links, and for paid newsletters links that log them in).
   They're `feeds` rows with an `owner_id`, so subscriptions, tags, timelines, reads, saves and stars work unchanged, and every query that lists feeds across readers leaves them out: search, Discover, site pages, lookups, enrichment, shared timelines, the admin's lists, OPML export.
   Share appears only on a newsletter article that is a copy of a public feed's article, with that article's link (#832, #837).
+  A shared timeline leaves out its owner's own newsletters too (#846), and a story they starred through a newsletter's copy shows there as its public copy from a feed they follow, or not at all (#884): one star covers every copy, and a story shouldn't vanish from their public page because of which copy they starred.
+  The admin's counts leave newsletter feeds out of the Overview's and the lists' feed and site counts, and count them once, as newsletter feeds (#846, #842), so the figures match the lists and the admin never sees which newsletters exist.
+  The OPML export leaves out the reader's newsletters, which another reader couldn't follow, and the Export page says so, in one sentence, only to readers with newsletters (#846, the owner's approval of its wording).
 - **Access is a per-reader feature in a table, granted in the admin** (#826), not a flag like `-debug-emails`.
   The owner wants test accounts first and possibly a paid plan later: billing will grant the same row, so who has access, and why, is one query.
   Losing access refuses new mail and hides Settings › Newsletters and My feeds' Newsletters kind; newsletter feeds and their articles stay readable in the timeline, My feeds and Saved.

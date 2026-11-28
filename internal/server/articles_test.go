@@ -412,6 +412,16 @@ func TestArticleHandlerRepeatedTitle(t *testing.T) {
 	}
 }
 
+// TestArticleHandlerUntitledKeepsHeading checks a post's body keeps a first
+// heading that matches its page title: the page shows no title, so dropping
+// the heading would lose it.
+func TestArticleHandlerUntitledKeepsHeading(t *testing.T) {
+	article := rss.Article{PageTitle: "Notes on bookbinding", Content: `<h2>Notes on bookbinding</h2><p>Text</p>`}
+	rr := serveArticle(t, articleServer(t, article, nil, nil, nil), testArticleID)
+
+	assertBodyContains(t, rr.Body.String(), `<h2 id="body-notes-on-bookbinding">Notes on bookbinding</h2>`)
+}
+
 func TestArticleHandlerMalformedID(t *testing.T) {
 	s := newTestServer(t)
 	for _, id := range []string{"abc", " "} {

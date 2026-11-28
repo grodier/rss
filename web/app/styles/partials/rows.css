@@ -227,20 +227,15 @@
     line-clamp: 5;
   }
 
-  /* A post takes the headline's row, with its picture beside it, like an
-     excerpt's. */
+  /* A post takes the headline's row. It has no excerpt, so from 34rem its
+     picture goes up beside it (below); on phones it stays under it. */
   :root:not([data-layout="cards"]) .article-post {
     grid-row: 1;
     grid-column: 1 / -1;
   }
 
-  :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-post {
+  :root:not([data-layout="cards"]) .article-card:has(.article-image) .article-post {
     grid-column: 1;
-  }
-
-  :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-image {
-    grid-row: 1;
-    margin-block-start: 0.25rem;
   }
 
   /* With no picture the excerpt takes the whole line; with no excerpt the
@@ -317,14 +312,10 @@
       line-clamp: 2;
     }
 
-    /* A post's picture goes under its text, as on the platforms. */
+    /* A post's text at the excerpt's size, as in Cards; its picture stays
+       under it, as on the platforms. */
     :root:not([data-layout="cards"]) .article-post {
       font-size: 1.0625rem;
-    }
-
-    :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-image {
-      grid-row: 2;
-      margin-block-start: 0.625rem;
     }
   }
 
@@ -551,12 +542,9 @@
     background: var(--read-bg);
   }
 
-  .article-row.read .article-excerpt {
-    color: var(--text-3);
-  }
-
+  .article-row.read .article-excerpt,
   .article-row.read .article-post a {
-    color: var(--text-2);
+    color: var(--text-3);
   }
 
   .article-row.read .article-image {

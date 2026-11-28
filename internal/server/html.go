@@ -38,9 +38,6 @@ var templateFuncs = template.FuncMap{
 	"sinceDate":   func(t time.Time) sinceView { return newSinceView(t, time.Now()) },
 	"siteName":    siteName,
 	"platform":    discovery.Platform,
-	// Design checkpoint only (#859; design_switch.go).
-	"untitledOption": untitledOption,
-	"firstSentence":  firstSentence,
 }
 
 // emptyState is a page with nothing to show yet, for the empty-state

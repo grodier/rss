@@ -271,9 +271,6 @@ Each with when it pays off:
   `textOf` (`social.go`) and `textContent` (`sanitize.go`) both return the text under a node; keep one in `sanitize.go`.
   They differ only on a bare text node, which `textOf` returns and `textContent` doesn't, so check the post cards' callers before merging them.
   Found by the second refactor review (#807–#810); small enough to fold into the next PR that touches `sanitize`.
-- [ ] **Posts in Discover's latest-posts lists and saved search results.**
-  A Discover row's "Latest posts" (`partials/discover_feed.html`) lists articles by `DisplayTitle`, and a saved article in Discover's results (`savedResult`) shows `DisplayTitle` over `DisplayExcerpt`, so a post (no title in its feed, #859) shows its page title ("Name (@handle): …") or its opening cut to 80 runes, and in results its opening twice, as rows did before #859.
-  Show a post there as its text once, without the page title, as its row does.
 - [ ] **A Paper Round blog, followed by new accounts by default.**
   From #450: its welcome post replaces the pinned Getting started guide (#641), and occasional round-ups ("Five sites worth following this week") bring discovery into the timeline in the app's own medium.
   Needs someone to write it regularly, and a host outside the app's own site key, since discovery refuses links to the app (#471).

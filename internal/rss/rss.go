@@ -134,6 +134,17 @@ func (a Article) Untitled() bool {
 	return a.Title == ""
 }
 
+// ListTitle returns the article's name in a list of links: DisplayTitle,
+// except that a post (Untitled, with text) is named by the start of its
+// text, cut as DisplayTitle cuts it, rather than by its page title, which is
+// its author and text.
+func (a Article) ListTitle() string {
+	if e := a.DisplayExcerpt(); a.Untitled() && e != "" {
+		return Shorten(e, displayTitleLen)
+	}
+	return a.DisplayTitle()
+}
+
 // DisplayExcerpt returns Excerpt, else PageDescription. A change here updates
 // server.articleProvenance too.
 func (a Article) DisplayExcerpt() string {

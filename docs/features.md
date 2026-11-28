@@ -506,6 +506,8 @@ The page's values come from enrichment and only fill gaps.
 **Posts.** An article whose feed gave it no title (`Untitled`: Mastodon and Bluesky posts, whatever title enrichment found) reads as a post, not a headline repeating its opening over its excerpt.
 Its row (`partials/article_row.html`) shows its text (`DisplayExcerpt`) once, as the link that opens it (`.article-post`, which `read-pings.ts` and `infinite-scroll.ts` treat as they treat the title's link), under a visually hidden "Post by {feed}" heading that keeps the row in the headings list; with no text either, the row keeps the `DisplayTitle` headline.
 The article page names it in a hidden "Post by {feed}" `<h1>` and its `<title>`, so its first line isn't shown twice.
+Lists of links that name articles (a Discover feed's latest posts, a saved article in Discover's results, the shared timeline's Atom entries) use `ListTitle`, which names a post by the start of its text rather than its page title, and Discover's results show no excerpt under it.
+Share keeps `DisplayTitle`, whose page title names the post's author.
 An image that fails to load in the browser (a 404, or a host without working https) doesn't show as a broken box: `image-fallback.ts` tries its `data-fallback-src` (`CardImageFallbackURL`, the page's image when the feed's is the one shown; the article page's lead image gets it only if the content doesn't show it), then removes the image, and in an article's body what only held it (its link, paragraph or figure).
 A failing card or lead image that's the feed's also reports itself once, so the page's image can stand in next time (see "Article enrichment").
 Without JavaScript the broken box stays.

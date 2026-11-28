@@ -72,7 +72,8 @@ func TestDiscoverNoQuery(t *testing.T) {
 	now := time.Now()
 	latest := []rss.Article{
 		{ID: "art-1", Title: "Newest post", PublishedAt: now.Add(-50 * time.Hour)},
-		{ID: "art-2", Title: "Older post", PublishedAt: now.Add(-80 * time.Hour)},
+		// A post: named by its text, not its page title.
+		{ID: "art-2", PageTitle: "Ada (@ada): Older", Excerpt: "Older post", PublishedAt: now.Add(-80 * time.Hour)},
 		{ID: "art-3", PageTitle: "From its page", CreatedAt: now.Add(-100 * time.Hour)},
 	}
 	sections := []rss.DiscoverSection{

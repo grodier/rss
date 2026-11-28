@@ -49,6 +49,29 @@ func TestArticleUntitled(t *testing.T) {
 	}
 }
 
+func TestArticleListTitle(t *testing.T) {
+	long := strings.Repeat("word ", 30)
+	tests := []struct {
+		name string
+		a    Article
+		want string
+	}{
+		{"title wins", Article{Title: "T", PageTitle: "P", Excerpt: "e"}, "T"},
+		{"post: its text, not its page title", Article{PageTitle: "Ada (@ada): Okay", Excerpt: "Okay so"}, "Okay so"},
+		{"post: long text cut at word", Article{Excerpt: long}, strings.TrimSpace(strings.Repeat("word ", 16)) + "…"},
+		{"post: page description", Article{PageTitle: "P", PageDescription: "d"}, "d"},
+		{"no text: page title", Article{PageTitle: "P"}, "P"},
+		{"nothing", Article{}, "(untitled)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.a.ListTitle(); got != tt.want {
+				t.Errorf("ListTitle = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestArticleDisplayExcerpt(t *testing.T) {
 	tests := []struct {
 		name string

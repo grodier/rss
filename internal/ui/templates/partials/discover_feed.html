@@ -16,7 +16,7 @@
     <details class="discover-peek">
       <summary>Latest posts</summary>
       <ul role="list">
-        {{range $f.Latest}}<li><a href="/articles/{{.ID}}">{{.DisplayTitle}}</a> {{template "local-date" .FeedSortAt}}</li>{{end}}
+        {{range $f.Latest}}<li><a href="/articles/{{.ID}}">{{.ListTitle}}</a> {{template "local-date" .FeedSortAt}}</li>{{end}}
       </ul>
     </details>
     {{end}}

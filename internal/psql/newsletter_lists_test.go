@@ -191,8 +191,8 @@ func TestNewsletterFeedsNotShared(t *testing.T) {
 	}
 	// One star covers every copy: starred through the web copy, the story
 	// shows on the starred-only timeline. (Starred through the newsletter's
-	// copy, it's left out, like the newsletter: see "A story starred
-	// through a newsletter" in docs/backlog.md.)
+	// copy, it's left out for now, as TestNewsletterFeedsNotStarredShared
+	// checks; #884 will show its public copy instead.)
 	if err := NewStarRepository(db).Star(t.Context(), owner, webArticle); err != nil {
 		t.Fatalf("Star: %v", err)
 	}

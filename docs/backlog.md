@@ -842,7 +842,8 @@ Newsletters (planned in #839):
   *Signal:* newsletter feeds' articles become a large share of the `articles` table's size, or the database's disk.
   *Fix:* keep newsletter articles for less time than others (with "how long to keep articles" under "Feed ingestion"), or store the body once per content hash with the personal links kept apart.
 - [ ] **Queries that list feeds across readers leave newsletter feeds out** (#846).
-  Search, Discover, site pages, enrichment and the admin's lists gain `owner_id IS NULL`; while newsletter feeds are few it costs nothing.
+  Search, sign-up matching, site pages, enrichment, shared timelines and the admin's lists gain `owner_id IS NULL`; while newsletter feeds are few it costs nothing.
+  A shared timeline leaves out newsletter subscriptions before each feed's walk of `articles_feed_timeline_idx` (`sharedSubscriptions`), since a condition on the articles inside the walk made it read every article of every feed (about 36 ms against 2 ms with 20 feeds of 2,000 articles, measured in #846).
   *Signal:* those queries' plans filter out many owned rows, or newsletter feeds outnumber web feeds.
   Most leave out the internal `newsletters` site by host, which costs nothing; the feed-level conditions are the ones to watch.
   *Fix:* partial indexes `WHERE owner_id IS NULL` on the indexes those queries use.

@@ -127,6 +127,13 @@ func (a Article) DisplayTitle() string {
 	return "(untitled)"
 }
 
+// Untitled reports that the article's feed gave it no title, whatever
+// enrichment found: a social post's page title is its author and text, not
+// a title. Rows and the article page show such an article as a post.
+func (a Article) Untitled() bool {
+	return a.Title == ""
+}
+
 // DisplayExcerpt returns Excerpt, else PageDescription. A change here updates
 // server.articleProvenance too.
 func (a Article) DisplayExcerpt() string {

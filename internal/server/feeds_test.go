@@ -514,8 +514,8 @@ func TestFeedHandlerPageMetadata(t *testing.T) {
 	first := body[strings.Index(body, `id="article-art-1"`):strings.Index(body, `id="article-art-2"`)]
 	for _, want := range []string{
 		`src="https://example.com/page.jpg"`,
-		`<a href="/articles/art-1">Page title</a>`,
-		`<p class="article-excerpt">Page description</p>`,
+		// No title in the feed: a post, whose text is the page's description.
+		`<p class="article-post"><a href="/articles/art-1">Page description</a></p>`,
 	} {
 		if !strings.Contains(first, want) {
 			t.Errorf("row with only page values does not contain %q: %s", want, first)

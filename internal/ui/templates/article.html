@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Paper Round - {{.Article.DisplayTitle}}</title>
+  <title>Paper Round - {{if .Article.Untitled}}Post by {{or .Feed.Title .Feed.Url}}{{else}}{{.Article.DisplayTitle}}{{end}}</title>
   {{template "assets" "reading"}}
   {{template "app-head" .Nav}}
   {{template "reading-font"}}
@@ -20,7 +20,9 @@
           {{template "avatar" (avatar .Feed.SiteID (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
           <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}</a>
         </p>
-        <h1>{{.Article.DisplayTitle}}</h1>
+        {{- /* A post (the feed gave no title) has no headline of its own: its
+             heading names it for the outline without repeating its text. */}}
+        {{if .Article.Untitled}}<h1 class="visually-hidden">Post by {{or .Feed.Title .Feed.Url}}</h1>{{else}}<h1>{{.Article.DisplayTitle}}</h1>{{end}}
         {{if or .Article.Authors (not .Article.PublishedAt.IsZero)}}<p class="reader-dateline">
           {{- with .Article.Byline}}<span class="reader-byline">By {{.}}</span>{{end}}
           {{- if and .Article.Authors (not .Article.PublishedAt.IsZero)}} <span aria-hidden="true">·</span> {{end}}

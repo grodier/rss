@@ -119,6 +119,32 @@ func TestArticleHandler(t *testing.T) {
 	}
 }
 
+// TestArticleHandlerUntitledPost checks a post (no title in its feed, even
+// with a page title from enrichment) is named for its feed, in a hidden
+// heading and the page's title, without repeating its text.
+func TestArticleHandlerUntitledPost(t *testing.T) {
+	article := rss.Article{PageTitle: "Ada (@ada): Okay so", Excerpt: "Okay so the thing is", Content: "<p>Okay so the thing is</p>"}
+	rr := serveArticle(t, articleServer(t, article, nil, nil, nil), testArticleID)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusOK)
+	}
+	body := rr.Body.String()
+	assertBodyContains(t, body,
+		"<title>Paper Round - Post by Example Feed Title</title>",
+		`<h1 class="visually-hidden">Post by Example Feed Title</h1>`,
+		"<p>Okay so the thing is</p>",
+	)
+	if n := strings.Count(body, "Okay so"); n != 1 {
+		t.Errorf("the post's text appears %d times, want once: %s", n, body)
+	}
+
+	t.Run("nothing", func(t *testing.T) {
+		rr := serveArticle(t, articleServer(t, rss.Article{}, nil, nil, nil), testArticleID)
+		assertBodyContains(t, rr.Body.String(), `<h1 class="visually-hidden">Post by Example Feed Title</h1>`)
+	})
+}
+
 func TestArticleHandlerDateOnly(t *testing.T) {
 	day := time.Date(2026, time.October, 9, 0, 0, 0, 0, time.UTC).In(time.FixedZone("EDT", -4*60*60))
 	rr := serveArticle(t, articleServer(t, rss.Article{Title: "T", PublishedAt: day, PublishedDateOnly: true}, nil, nil, nil), testArticleID)
@@ -365,17 +391,6 @@ func TestArticleLeadImageHighPriority(t *testing.T) {
 	}
 }
 
-func TestArticleHandlerUntitled(t *testing.T) {
-	t.Run("excerpt", func(t *testing.T) {
-		rr := serveArticle(t, articleServer(t, rss.Article{Excerpt: "Microblog post start"}, nil, nil, nil), testArticleID)
-		assertBodyContains(t, rr.Body.String(), "<h1>Microblog post start</h1>")
-	})
-	t.Run("nothing", func(t *testing.T) {
-		rr := serveArticle(t, articleServer(t, rss.Article{}, nil, nil, nil), testArticleID)
-		assertBodyContains(t, rr.Body.String(), "<h1>(untitled)</h1>")
-	})
-}
-
 func TestArticleHandlerRepeatedTitle(t *testing.T) {
 	article := rss.Article{
 		Title:   "The Big Story",
@@ -562,6 +577,79 @@ func TestArticleRowReadMarkup(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestArticleRowUntitledPost checks a post's row (no title in its feed)
+// shows its text once, as the link that opens it, under a hidden heading
+// naming its feed; read, it carries the hidden " (read)" read-pings.ts
+// (initReadMarks) adds too.
+func TestArticleRowUntitledPost(t *testing.T) {
+	s := newTestServer(t)
+	ts := s.templates["timeline.html"]
+	const text = "Okay so the thing is that this post goes on"
+	tests := []struct {
+		name string
+		row  articleRow
+		want []string
+	}{
+		{"unread", articleRow{Article: rss.Article{ID: "p1", PageTitle: "Ada: Okay so", Excerpt: text}, Feed: rss.Feed{ID: "f1", Title: "Ada"}}, []string{
+			`<h3 class="visually-hidden">Post by Ada</h3>`,
+			`<p class="article-post"><a href="/articles/p1">` + text + `</a></p>`,
+		}},
+		{"read", articleRow{Article: rss.Article{ID: "p1", Excerpt: text}, Feed: rss.Feed{ID: "f1", Title: "Ada"}, Read: true}, []string{
+			`<p class="article-post"><a href="/articles/p1">` + text + `</a><span class="visually-hidden"> (read)</span></p>`,
+		}},
+		{"on its feed's page", articleRow{Article: rss.Article{ID: "p1", Excerpt: text}}, []string{
+			`<h3 class="visually-hidden">Post</h3>`,
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var b strings.Builder
+			if err := ts.ExecuteTemplate(&b, "article-row", tt.row); err != nil {
+				t.Fatal(err)
+			}
+			got := b.String()
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("row doesn't contain %s:\n%s", want, got)
+				}
+			}
+			if n := strings.Count(got, "Okay so"); n != 1 {
+				t.Errorf("the post's text appears %d times, want once:\n%s", n, got)
+			}
+			for _, bad := range []string{"article-title", "article-excerpt"} {
+				if strings.Contains(got, bad) {
+					t.Errorf("post row has %s:\n%s", bad, got)
+				}
+			}
+		})
+	}
+
+	t.Run("no text", func(t *testing.T) {
+		// Nothing to show as a post: the row keeps its headline.
+		var b strings.Builder
+		row := articleRow{Article: rss.Article{ID: "p1", PageTitle: "Page title"}}
+		if err := ts.ExecuteTemplate(&b, "article-row", row); err != nil {
+			t.Fatal(err)
+		}
+		if want := `<h3 class="article-title"><a href="/articles/p1">Page title</a></h3>`; !strings.Contains(b.String(), want) {
+			t.Errorf("row doesn't contain %s:\n%s", want, b.String())
+		}
+	})
+
+	t.Run("titled", func(t *testing.T) {
+		var b strings.Builder
+		row := articleRow{Article: rss.Article{ID: "a1", Title: "Title", Excerpt: text}}
+		if err := ts.ExecuteTemplate(&b, "article-row", row); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{`<h3 class="article-title"><a href="/articles/a1">Title</a></h3>`, `<p class="article-excerpt">` + text + `</p>`} {
+			if !strings.Contains(b.String(), want) {
+				t.Errorf("row doesn't contain %s:\n%s", want, b.String())
+			}
+		}
+	})
 }
 
 func postArticleRead(t *testing.T, s *Server, userID, id string) *httptest.ResponseRecorder {

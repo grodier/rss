@@ -65,7 +65,7 @@
       border-color var(--duration-quick) var(--ease-out);
   }
 
-  .article-card:has(.article-title a:focus-visible) {
+  .article-card:has(:is(.article-title, .article-post) a:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
@@ -80,19 +80,20 @@
     font-family: var(--font-display);
   }
 
-  .article-title a {
+  .article-title a,
+  .article-post a {
     color: var(--text);
     text-decoration: none;
   }
 
   /* The whole card opens the article. */
-  .article-title a::after {
+  :is(.article-title, .article-post) a::after {
     content: "";
     position: absolute;
     inset: 0;
   }
 
-  .article-title a:focus-visible {
+  :is(.article-title, .article-post) a:focus-visible {
     outline: none;
   }
 
@@ -108,6 +109,22 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  /* A post, which its feed gave no title (Mastodon, Bluesky): its text is
+     the row's main content, at reading size and in the text color, where a
+     headline would repeat its opening over the excerpt. */
+  .article-post {
+    display: -webkit-box;
+    overflow: hidden;
+    font-family: var(--font-reading);
+    font-weight: var(--font-reading-weight);
+    font-size: 1.1875rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
   }
 
   /* Headlines: the feed's avatar and name with the time (on one line, or
@@ -210,6 +227,22 @@
     line-clamp: 5;
   }
 
+  /* A post takes the headline's row, with its picture beside it, like an
+     excerpt's. */
+  :root:not([data-layout="cards"]) .article-post {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+
+  :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-post {
+    grid-column: 1;
+  }
+
+  :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-image {
+    grid-row: 1;
+    margin-block-start: 0.25rem;
+  }
+
   /* With no picture the excerpt takes the whole line; with no excerpt the
      picture goes up beside the headline, rather than under an empty
      column. */
@@ -282,6 +315,16 @@
       grid-row: 3;
       -webkit-line-clamp: 2;
       line-clamp: 2;
+    }
+
+    /* A post's picture goes under its text, as on the platforms. */
+    :root:not([data-layout="cards"]) .article-post {
+      font-size: 1.0625rem;
+    }
+
+    :root:not([data-layout="cards"]) .article-card:has(.article-post) .article-image {
+      grid-row: 2;
+      margin-block-start: 0.625rem;
     }
   }
 
@@ -356,6 +399,12 @@
 
   :root[data-layout="cards"] .article-excerpt {
     margin-block-start: 0.3125rem;
+  }
+
+  :root[data-layout="cards"] .article-post {
+    font-size: 1.0625rem;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
   }
 
   /* The time and the authors, in the kicker: one line that never wraps,
@@ -504,6 +553,10 @@
 
   .article-row.read .article-excerpt {
     color: var(--text-3);
+  }
+
+  .article-row.read .article-post a {
+    color: var(--text-2);
   }
 
   .article-row.read .article-image {

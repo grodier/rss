@@ -25,13 +25,15 @@
 {{end}}
 
 {{/* The Share button, rendered hidden: share.ts shows it and does the
-     sharing, so it never appears without JavaScript. Only for articles with
-     a canonical URL. */}}
+     sharing, so it never appears without JavaScript. Only with a ShareURL:
+     an article's canonical URL, never a newsletter's (articleRow.ShareURL,
+     and articleHandler's for the article page). */}}
 {{define "share-button"}}
-{{with .Article.CanonicalURL}}<button class="share-button" type="button" aria-label="Share" title="Share" data-share-url="{{.}}" data-share-title="{{$.Article.DisplayTitle}}" hidden>{{template "icon-share"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button>{{end}}
+{{with .ShareURL}}<button class="share-button" type="button" aria-label="Share" title="Share" data-share-url="{{.}}" data-share-title="{{$.Article.DisplayTitle}}" hidden>{{template "icon-share"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button>{{end}}
 {{end}}
 
-{{/* The actions on an article: Star, Share and Save, in one group. */}}
+{{/* The actions on an article row: Star, Share and Save, in one group.
+     The article page writes the same group, with a newsletter's Reply. */}}
 {{define "article-actions"}}
 <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}</div>
 {{end}}

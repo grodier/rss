@@ -80,6 +80,14 @@
     overflow-wrap: anywhere;
   }
 
+  /* A newsletter's sender address, without Inter's contextual alternates,
+     which draw the x in a random part like k7x2m9 as a multiplication sign
+     (see "Newsletters" in docs/decisions.md). */
+  .sender-address {
+    overflow-wrap: anywhere;
+    font-variant-ligatures: no-contextual;
+  }
+
   .profile .fetch-error {
     margin-block-start: 0.875rem;
     padding: 0.625rem 0.875rem;

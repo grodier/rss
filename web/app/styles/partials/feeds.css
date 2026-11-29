@@ -102,6 +102,13 @@
     text-decoration: underline;
   }
 
+  /* A newsletter's sender, whose address can be long: one line, cut short. */
+  .feed-sender {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* A site page's feeds: a compact list without avatars, as the site's
      is in the head just above, so a site's few feeds fit on a phone's
      first screen with its posts. */

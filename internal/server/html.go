@@ -22,13 +22,15 @@ import (
 const avatarTones = 6
 
 var templateFuncs = template.FuncMap{
-	"asset":       asset,
-	"assetTags":   assetTags,
-	"avatar":      avatar,
-	"avatarTone":  avatarTone,
-	"debugPanel":  newDebugPanel,
-	"discoverRow": newDiscoverRow,
-	"emptyState":  newEmptyState,
+	"asset":          asset,
+	"assetTags":      assetTags,
+	"avatar":         avatar,
+	"avatarTone":     avatarTone,
+	"feedAvatar":     feedAvatar,
+	"debugPanel":     newDebugPanel,
+	"discoverRow":    newDiscoverRow,
+	"emptyState":     newEmptyState,
+	"emptyStateForm": newEmptyStateForm,
 	"followButton": func(feedID, label, returnTo string, following bool) followButton {
 		return followButton{FeedID: feedID, Label: label, ReturnTo: returnTo, Following: following}
 	},
@@ -50,6 +52,14 @@ type emptyState struct {
 	Lead    string
 	Line    string // "" for none
 	Actions []emptyAction
+	// Form is one primary button that posts, in place of Actions.
+	Form *emptyForm
+}
+
+// emptyForm is an empty state's button that posts to Action, sending
+// ReturnTo as return_to, so the reader comes back.
+type emptyForm struct {
+	Label, Action, ReturnTo string
 }
 
 type emptyAction struct {
@@ -76,6 +86,18 @@ func newEmptyState(icon, lead, line string, actions ...string) (emptyState, erro
 	for i := 0; i < len(actions); i += 2 {
 		e.Actions = append(e.Actions, emptyAction{Label: actions[i], Href: actions[i+1], Primary: i == 0})
 	}
+	return e, nil
+}
+
+// newEmptyStateForm builds an emptyState in a template whose one action
+// posts: label is its button's, action where it posts, and returnTo where
+// the handler sends the reader back to.
+func newEmptyStateForm(icon, lead, line, label, action, returnTo string) (emptyState, error) {
+	e, err := newEmptyState(icon, lead, line)
+	if err != nil {
+		return emptyState{}, err
+	}
+	e.Form = &emptyForm{Label: label, Action: action, ReturnTo: returnTo}
 	return e, nil
 }
 
@@ -162,6 +184,16 @@ type avatarView struct {
 // (from siteIconURLs) or "".
 func avatar(id, name, iconURL string) avatarView {
 	return avatarView{Tone: avatarTone(id), Letter: monogram(name), IconURL: iconURL}
+}
+
+// feedAvatar is a feed's avatar: its site's, except that a newsletter's
+// tint comes from the feed's own ID, since every newsletter belongs to the
+// one internal site (#832).
+func feedAvatar(feed rss.Feed, name, iconURL string) avatarView {
+	if feed.IsNewsletter() {
+		return avatar(feed.ID, name, "")
+	}
+	return avatar(feed.SiteID, name, iconURL)
 }
 
 // avatarTone picks the avatar tint for an ID, from 1 to avatarTones: a site's

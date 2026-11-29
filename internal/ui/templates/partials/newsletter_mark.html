@@ -1,0 +1,5 @@
+{{/* The envelope that marks a newsletter wherever its name appears (#832):
+     inside the name's link, so it stays with the name when the line wraps,
+     with a visually hidden "Newsletter" for screen readers. avatars.css
+     styles it. */}}
+{{define "newsletter-mark"}}<span class="newsletter-mark">{{template "icon-mail"}}<span class="visually-hidden">Newsletter</span></span>{{end}}

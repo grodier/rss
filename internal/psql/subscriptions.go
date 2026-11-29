@@ -221,7 +221,7 @@ func (r *SubscriptionRepository) Following(ctx context.Context, userID string, l
 	stmt := `SELECT count(DISTINCT f.site_id),
 			count(*) FILTER (WHERE f.last_attempt_at IS NULL),
 			(array_agg(COALESCE(NULLIF(sub.title, ''), NULLIF(f.title, ''), NULLIF(s.title, ''), s.host)
-				ORDER BY lower(COALESCE(NULLIF(s.title, ''), s.host)), s.host,
+				ORDER BY ` + subscriptionSourceOrder + `, s.host,
 					lower(COALESCE(NULLIF(sub.title, ''), f.title)), f.url)
 				FILTER (WHERE f.last_attempt_at IS NULL))[1:$2]
 		FROM subscriptions sub
@@ -304,17 +304,24 @@ func (r *SubscriptionRepository) Rename(ctx context.Context, userID, feedID, tit
 	return execOne(ctx, r.DB, stmt, userID, feedID, title)
 }
 
-// ListByUser returns userID's subscriptions ordered by site (title, else host),
-// then feed name (the user's, else the feed's title) and URL.
+// ListByUser returns userID's subscriptions ordered by site (title, else
+// host), a newsletter by its own name (subscriptionSourceOrder), then feed
+// name (the user's, else the feed's title) and URL.
 func (r *SubscriptionRepository) ListByUser(ctx context.Context, userID string) ([]rss.Subscription, error) {
 	stmt := `SELECT ` + qualifiedFeedColumns + `, ` + subscriptionColumns + `, latest.at
 		` + subscriptionsFrom + `
 		WHERE sub.user_id = $1
-		ORDER BY lower(COALESCE(NULLIF(s.title, ''), s.host)), s.host,
+		ORDER BY ` + subscriptionSourceOrder + `, s.host,
 			lower(COALESCE(NULLIF(sub.title, ''), f.title)), f.url`
 
 	return r.list(ctx, userID, stmt, userID)
 }
+
+// subscriptionSourceOrder orders subscriptions by their source as the reader
+// knows it: a web feed by its site's name, and a newsletter by its own,
+// since its internal site isn't one they know (#832).
+const subscriptionSourceOrder = `lower(CASE WHEN f.owner_id IS NULL THEN COALESCE(NULLIF(s.title, ''), s.host)
+			ELSE COALESCE(NULLIF(sub.title, ''), f.title) END)`
 
 // subscriptionsFrom is the FROM clause of ListByUser and Search: the
 // subscriptions with their feeds, sites and latest article's time.

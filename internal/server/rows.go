@@ -25,6 +25,25 @@ type articleRow struct {
 	Eager    bool             // load the card image at once: the first row with an image on a list's first page
 	Follow   *followButton    // Follow in the foot, for a feed the reader doesn't follow; a section's Recent posts only
 	NoAvatar bool             // name Feed without its avatar; a site's page, whose head has the site's
+	// Newsletter marks a row of a newsletter feed's own page, whose Feed is
+	// zero; elsewhere Feed says so (see IsNewsletter).
+	Newsletter bool
+}
+
+// IsNewsletter reports whether the row's article is in a reader's
+// newsletter feed.
+func (r articleRow) IsNewsletter() bool {
+	return r.Newsletter || r.Feed.IsNewsletter()
+}
+
+// ShareURL is the link the row's Share button shares (the share-button
+// partial): the article's canonical URL, or "" for no Share, as for a
+// newsletter's article, whose links can be personal (#832).
+func (r articleRow) ShareURL() string {
+	if r.IsNewsletter() {
+		return ""
+	}
+	return r.Article.CanonicalURL
 }
 
 // Byline returns the row's authors for its kicker (rss.Article.ShortByline),
@@ -58,7 +77,8 @@ func markFirstImageEager(rows []articleRow) {
 func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	var siteIDs []string
 	for _, row := range rows {
-		if row.Feed.ID != "" {
+		// A newsletter's internal site has no icon.
+		if row.Feed.ID != "" && !row.Feed.IsNewsletter() {
 			siteIDs = append(siteIDs, row.Feed.SiteID)
 		}
 	}
@@ -67,7 +87,9 @@ func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	}
 	icons := s.pageIcons(r, siteIDs)
 	for i := range rows {
-		rows[i].Icon = icons[rows[i].Feed.SiteID]
+		if !rows[i].Feed.IsNewsletter() {
+			rows[i].Icon = icons[rows[i].Feed.SiteID]
+		}
 	}
 }
 

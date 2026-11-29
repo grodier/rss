@@ -36,6 +36,23 @@
       <div class="flash">{{.}}</div>
       {{end}}
 
+      {{- /* The Newsletters kind starts with the reader's address as a
+           Settings row: its label, the address and Copy (copy-field.ts), as
+           on Settings › Newsletters (#827), a hint, and Manage. */}}
+      {{with .Address}}
+      <div class="settings-action feeds-address">
+        <span class="settings-stack">
+          <label class="settings-label" for="newsletter-address">Your address</label>
+          <span class="copy-field">
+            <input class="address-text" type="text" id="newsletter-address" value="{{.}}" size="{{len .}}" readonly spellcheck="false" aria-describedby="newsletter-address-hint" />
+            <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>
+          </span>
+          <span class="hint" id="newsletter-address-hint">Sign up to newsletters with it, or forward them to it.</span>
+        </span>
+        <a class="btn btn-sm" href="/settings/newsletters">Manage<span class="visually-hidden"> newsletters</span></a>
+      </div>
+      {{end}}
+
       {{if .Total}}
       {{if .Count}}
       <form class="page-search" role="search" method="get" action="/feeds" data-feeds-filter>
@@ -71,10 +88,15 @@
           {{range .Subs}}
           {{$name := or .Title .Feed.Title .Feed.Url}}
           <li class="feed-row my-feed" data-filter="{{.Filter}}"{{if .Hidden}} hidden{{end}}>
-            {{template "avatar" (avatar .Feed.SiteID $name (index $.Icons .Feed.SiteID))}}
+            {{template "avatar" (feedAvatar .Feed $name (index $.Icons .Feed.SiteID))}}
             <div>
-              <a class="feed-row-title" href="/feeds/{{.Feed.ID}}">{{$name}}</a>
-              {{if and (not $grouped) (ne $site $name)}}
+              <a class="feed-row-title" href="/feeds/{{.Feed.ID}}">{{$name}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
+              {{if .Feed.IsNewsletter}}
+              {{- /* From its sender, since its site is the internal one,
+                   which has no page to link to: on one line, cut short
+                   with the whole address in its title (feeds.css). */}}
+              {{with .Feed.SenderAddress}}<p class="feed-site feed-sender" title="{{.}}">From <span class="sender-address">{{.}}</span></p>{{end}}
+              {{else if and (not $grouped) (ne $site $name)}}
               <p class="feed-site">From <a href="/sites/{{$siteID}}">{{$siteName}}</a></p>
               {{else if and (not $grouped) $platform}}
               <p class="feed-site">On {{$platform}}</p>
@@ -99,8 +121,10 @@
         </ul>
       </section>
       {{else}}
-      {{with .None}}
-      <p class="empty">{{.}}</p>
+      {{if and (eq .Kind "newsletters") (not .Address)}}
+      {{template "empty-state" (emptyStateForm "mail" "Read newsletters with your feeds" "Get an address to sign up to newsletters with, or to forward them to. Each newsletter becomes a feed you follow." "Get your address" "/settings/newsletters/address" "/feeds?kind=newsletters")}}
+      {{else if .None}}
+      <p class="empty">{{.None}}</p>
       {{else}}
       {{template "empty-state" (emptyState "feeds" "You're not following any feeds yet." "" "Find sites in Discover" "/discover")}}
       {{end}}

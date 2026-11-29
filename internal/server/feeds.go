@@ -100,10 +100,25 @@ type feedKind struct {
 	None string
 }
 
+// kindNewsletters is My feeds' Newsletters kind (#832): the reader's
+// newsletter feeds, which no other kind lists. It's only for readers with
+// rss.FeatureNewsletters, who always get the choice.
+const kindNewsletters discovery.Kind = "newsletters"
+
 var feedKinds = []feedKind{
 	{discovery.KindWebsites, "Websites", "You don't follow any websites."},
 	{discovery.KindVideos, "Videos", "You don't follow any video channels."},
 	{discovery.KindSocial, "Social", "You don't follow any social accounts."},
+	{kindNewsletters, "Newsletters", "Newsletters you sign up to with your address show up here."},
+}
+
+// subscriptionKind is the kind of My feeds that lists sub: Newsletters for a
+// newsletter feed, else its site's (discovery.KindOf).
+func subscriptionKind(sub rss.Subscription) discovery.Kind {
+	if sub.Feed.IsNewsletter() {
+		return kindNewsletters
+	}
+	return discovery.KindOf(sub.Site.Host)
 }
 
 // feedKindOf returns the kind named k in a URL, and false for an unknown
@@ -123,9 +138,13 @@ type kindLink struct {
 	Current    bool
 }
 
-// myFeedFilter is the text My feeds' search matches for sub (myFeed.Filter).
+// myFeedFilter is the text My feeds' search matches for sub (myFeed.Filter):
+// for a newsletter, its sender's address in place of the internal site.
 func myFeedFilter(sub rss.Subscription) string {
 	name := cmp.Or(sub.Title, sub.Feed.Title, sub.Feed.Url)
+	if sub.Feed.IsNewsletter() {
+		return strings.ToLower(strings.Join([]string{name, sub.Feed.Title, sub.Feed.SenderAddress}, "\n"))
+	}
 	return strings.ToLower(strings.Join([]string{name, sub.Feed.Title, sub.Site.Title, sub.Site.Host}, "\n"))
 }
 
@@ -133,10 +152,17 @@ func myFeedFilter(sub rss.Subscription) string {
 // with sort=updated, the feeds whose latest article is newest first. A
 // search q hides the rows that don't match their name, feed title, site
 // title or host. A kind leaves out the other kinds' feeds; the filter that
-// chooses it shows when the user's feeds span two or more kinds.
+// chooses it shows when the user's feeds span two or more kinds, and always
+// for a reader with newsletters, whose Newsletters kind starts with their
+// address. Newsletters are never grouped: their internal site isn't one the
+// reader knows.
 func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := s.authenticatedUserID(r)
+	newsletters := s.hasFeature(r, rss.FeatureNewsletters)
 	kind, _ := feedKindOf(r.URL.Query().Get("kind"))
+	if kind.Kind == kindNewsletters && !newsletters {
+		kind = feedKind{}
+	}
 	sort := r.URL.Query().Get("sort")
 	if sort != feedsSortUpdated {
 		sort = ""
@@ -155,31 +181,52 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 
 	// The kinds the user follows, over all their feeds, then only the
 	// chosen kind's feeds.
+	// A reader who lost newsletters still sees their newsletter feeds in
+	// All, but under no kind.
 	has := map[discovery.Kind]bool{}
 	for _, sub := range subs {
-		has[discovery.KindOf(sub.Site.Host)] = true
+		if k := subscriptionKind(sub); k != kindNewsletters || newsletters {
+			has[k] = true
+		}
 	}
 	if kind.Kind != "" {
 		subs = slices.DeleteFunc(subs, func(sub rss.Subscription) bool {
-			return discovery.KindOf(sub.Site.Host) != kind.Kind
+			return subscriptionKind(sub) != kind.Kind
 		})
 	}
 	// A user with no feeds at all gets the page's empty state, not a
-	// filter, whatever the URL's kind.
+	// filter, whatever the URL's kind, unless they have newsletters: the
+	// Newsletters choice is their way in.
 	var kinds []kindLink
-	if total > 0 && (len(has) > 1 || kind.Kind != "") {
+	if newsletters || (total > 0 && (len(has) > 1 || kind.Kind != "")) {
 		kinds = append(kinds, kindLink{Label: "All", URL: feedsURL("", sort, q), Current: kind.Kind == ""})
 		for _, fk := range feedKinds {
 			// The current kind is listed even when the user has none of
-			// it, so the filter says where they are.
-			if has[fk.Kind] || fk.Kind == kind.Kind {
+			// it, so the filter says where they are, and so is Newsletters
+			// for a reader with them.
+			if has[fk.Kind] || fk.Kind == kind.Kind || (fk.Kind == kindNewsletters && newsletters) {
 				kinds = append(kinds, kindLink{Label: fk.Label, URL: feedsURL(fk.Kind, sort, q), Current: fk.Kind == kind.Kind})
 			}
 		}
 	}
 	var none string
-	if total > 0 && len(subs) == 0 {
+	if len(subs) == 0 && (total > 0 || kind.Kind == kindNewsletters) {
 		none = kind.None
+	}
+
+	// The Newsletters kind starts with the reader's address, or, before
+	// they have one, Get your address.
+	var address string
+	if kind.Kind == kindNewsletters {
+		a, err := s.services.NewsletterService.CurrentAddress(r.Context(), userID)
+		switch {
+		case errors.Is(err, rss.ErrNoRecord):
+		case err != nil:
+			s.serverErrorHTML(w, r, err)
+			return
+		default:
+			address = a.Email(s.config.NewsletterDomain)
+		}
 	}
 
 	var sites []siteSubscriptions
@@ -193,9 +240,10 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 			sites = append(sites, siteSubscriptions{Site: sub.Site, Subs: []myFeed{{Subscription: sub}}})
 		}
 	} else {
-		// subs is ordered by site, so a site's feeds are consecutive.
+		// subs is ordered by site, so a site's feeds are consecutive, and
+		// newsletters by their own names (ListByUser).
 		for _, sub := range subs {
-			if n := len(sites); n > 0 && sites[n-1].Site.ID == sub.Site.ID {
+			if n := len(sites); n > 0 && sites[n-1].Site.ID == sub.Site.ID && !sub.Feed.IsNewsletter() {
 				sites[n-1].Subs = append(sites[n-1].Subs, myFeed{Subscription: sub})
 				sites[n-1].Grouped = true
 				continue
@@ -229,9 +277,12 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		afterGroup = sites[i].Grouped
 	}
 
-	siteIDs := make([]string, len(sites))
-	for i, site := range sites {
-		siteIDs[i] = site.Site.ID
+	// A newsletter's internal site has no icon.
+	var siteIDs []string
+	for _, site := range sites {
+		if site.Site.Host != rss.NewsletterSiteHost {
+			siteIDs = append(siteIDs, site.Site.ID)
+		}
 	}
 
 	data := struct {
@@ -259,6 +310,9 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		// ReturnTo brings Edit subscription back to this kind and sort.
 		ReturnTo string
 		Box      searchBox
+		// Address is the reader's newsletter address on the Newsletters
+		// kind; "" elsewhere or before they have one.
+		Address string
 	}{
 		Nav:              s.nav(r, "feeds"),
 		Sites:            sites,
@@ -284,6 +338,7 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 			ClearURL:    feedsURL(kind.Kind, sort, ""),
 			InPlace:     true,
 		},
+		Address: address,
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "feeds.html", data); err != nil {
@@ -345,7 +400,7 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 
 	rows := make([]articleRow, len(articles))
 	for i, a := range articles {
-		rows[i] = articleRow{Article: a, ReturnTo: r.URL.RequestURI()}
+		rows[i] = articleRow{Article: a, ReturnTo: r.URL.RequestURI(), Newsletter: feed.IsNewsletter()}
 	}
 
 	userID, _ := s.authenticatedUserID(r)
@@ -406,7 +461,6 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		Feed:   feed,
 		Name:   sub.Title,
 		Site:   site,
-		Icons:  s.pageIcons(r, []string{site.ID}),
 		Rows:   rows,
 		Before: !before.IsZero(),
 		Next:   next,
@@ -417,6 +471,9 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		RefreshPending: pending,
 		Flash:          flash,
 		Debug:          debug,
+	}
+	if !feed.IsNewsletter() { // its internal site has no icon to look up
+		data.Icons = s.pageIcons(r, []string{site.ID})
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "feed.html", data); err != nil {

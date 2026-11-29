@@ -17,8 +17,8 @@
     <main class="column">
       <article class="reader">
         <p class="reader-meta">
-          {{template "avatar" (avatar .Feed.SiteID (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
-          <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}</a>
+          {{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
+          <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
         </p>
         {{- /* A post (the feed gave no title) has no headline of its own: its
              heading names it for the outline without repeating its text. */}}
@@ -28,7 +28,11 @@
           {{- if and .Article.Authors (not .Article.PublishedAt.IsZero)}} <span aria-hidden="true">·</span> {{end}}
           {{- if not .Article.PublishedAt.IsZero}}{{if .Article.PublishedDateOnly}}{{template "local-day" .Article.PublishedAt}}{{else}}{{template "local-time" .Article.PublishedAt}}{{end}}{{end -}}
         </p>{{end}}
-        {{template "article-actions" .}}
+        {{- /* The article's actions (partials/save_button.html), then a
+             newsletter's Reply by email, an icon button like them. */}}
+        <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}
+          {{- with .Reply}}<a class="reply-button" href="{{.}}" aria-label="Reply by email" title="Reply by email">{{template "icon-reply"}}</a>{{end -}}
+        </div>
         {{with .Debug}}
         <details class="debug" id="debug"{{if .Open}} open{{end}}>
           <summary>Debug: article</summary>
@@ -45,12 +49,16 @@
             <summary>Raw content ({{.ContentSize}})</summary>
             <pre class="debug-pre">{{.RawContent}}</pre>
           </details>
+          {{- /* A newsletter is never fetched, nor its pages (the debug
+               inspectors answer 404). */}}
+          {{if not $.Feed.IsNewsletter}}
           <form class="debug-inspect" action="/debug/feeds/{{$.Feed.ID}}/inspect" method="post">
             <input type="hidden" name="item" value="{{$.Article.ExternalID}}">
             <button class="btn-sm" type="submit">Source item</button>
           </form>
           <p class="debug-note">Fetches the feed now and shows this article's item, if the feed still lists it.</p>
-          {{if $.Article.URL}}
+          {{end}}
+          {{if and $.Article.URL (not $.Feed.IsNewsletter)}}
           <form class="debug-inspect" action="/debug/articles/{{$.Article.ID}}/inspect-page" method="post">
             <button class="btn-sm" type="submit">Inspect page</button>
           </form>
@@ -89,7 +97,12 @@
         {{else}}
         <p class="empty">This article has no text in its feed.</p>
         {{end}}
-        {{if .Article.URL}}
+        {{if not .Article.URL}}
+        {{else if .Feed.IsNewsletter}}
+        {{- /* A newsletter's link is its view-online page: its site is the
+             internal one, which has no page to name. */}}
+        <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
+        {{else}}
         <p class="reader-foot"><a class="btn btn-truncate" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
         {{end}}
       </article>

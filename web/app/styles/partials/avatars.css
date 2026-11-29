@@ -59,4 +59,17 @@
     background: var(--tone-6-bg);
     color: var(--tone-6);
   }
+
+  /* The envelope after a newsletter's name (partials/newsletter_mark.html),
+     in the muted color, so it marks the name without competing with it.
+     Its drawn envelope is about 0.6em high at this size, under the cap
+     height, and centered on the capitals, whatever the name's face. */
+  .newsletter-mark .icon {
+    display: inline-block;
+    inline-size: 1.15em;
+    block-size: 1.15em;
+    vertical-align: -0.22em;
+    color: var(--text-3);
+    stroke-width: 1.75;
+  }
 }

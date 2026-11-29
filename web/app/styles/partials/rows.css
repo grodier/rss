@@ -57,6 +57,25 @@
     text-decoration: underline;
   }
 
+  /* A newsletter's name in the kicker (article_row.html): the name is cut,
+     never its envelope. A flex box doesn't take its link's underline, so
+     the name draws its own. */
+  .newsletter-name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25em;
+    max-inline-size: 100%;
+  }
+
+  .newsletter-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .article-feed:hover .newsletter-name-text {
+    text-decoration: underline;
+  }
+
   .article-card {
     position: relative;
     border-radius: var(--radius);
@@ -590,7 +609,8 @@
 
   /* Article actions: icon-only Star, Share and Save, in one row, each
      button a square around its icon. Under the card on rows, under the
-     title on the article page. */
+     title on the article page, where a newsletter adds Reply by email, a
+     link drawn as one of them. */
   .article-actions {
     display: flex;
     align-items: center;
@@ -599,7 +619,8 @@
 
   .save-button,
   .star-button,
-  .share-button {
+  .share-button,
+  .reply-button {
     display: inline-flex;
     align-items: center;
     padding: 0.375rem;
@@ -608,6 +629,7 @@
     background: none;
     color: var(--text-3);
     font: inherit;
+    text-decoration: none;
     cursor: pointer;
     transition:
       background-color var(--duration-quick) var(--ease-out),
@@ -621,21 +643,24 @@
 
   .save-button:hover,
   .star-button:hover,
-  .share-button:hover {
+  .share-button:hover,
+  .reply-button:hover {
     background: var(--surface);
     color: var(--text);
   }
 
   .save-button:focus-visible,
   .star-button:focus-visible,
-  .share-button:focus-visible {
+  .share-button:focus-visible,
+  .reply-button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
 
   .save-button .icon,
   .star-button .icon,
-  .share-button .icon {
+  .share-button .icon,
+  .reply-button .icon {
     inline-size: 1.125rem;
     block-size: 1.125rem;
     stroke-width: 2;

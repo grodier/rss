@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/grodier/rss/internal/fetch"
 	"github.com/grodier/rss/internal/rss"
 )
 
@@ -157,6 +159,54 @@ func TestLookupCreateRequestArgs(t *testing.T) {
 		if gotHomePage != tt.want {
 			t.Errorf("%q: homePage = %v, want %v", tt.q, gotHomePage, tt.want)
 		}
+	}
+}
+
+func TestLookupCreateResolvesOwner(t *testing.T) {
+	const watch = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+	const oembed = "https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DdQw4w9WgXcQ"
+	tests := []struct {
+		name             string
+		fetcher          *fakeFetcher
+		wantKey, wantURL string
+	}{
+		{
+			name: "resolved",
+			fetcher: &fakeFetcher{resp: &fetch.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{},
+				Body:       []byte(`{"author_url":"https://www.youtube.com/@name"}`),
+			}},
+			wantKey: "youtube.com/@name",
+			wantURL: "https://www.youtube.com/@name",
+		},
+		{
+			name:    "fetch fails",
+			fetcher: &fakeFetcher{err: errors.New("connection refused")},
+			wantKey: "youtube.com",
+			wantURL: watch,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotKey, gotURL string
+			store := &fakeLookupStore{
+				requestFn: func(_ context.Context, siteKey, url string, _ bool, _, _ time.Duration) (rss.Lookup, error) {
+					gotKey, gotURL = siteKey, url
+					return rss.Lookup{ID: testLookupID, Status: rss.LookupPending}, nil
+				},
+				getByIDFn: noGetByID(t),
+			}
+			s := newTestServerWith(t, Services{LookupService: store, Fetcher: tt.fetcher})
+			s.lookupWait = 0
+			assertRedirect(t, postLookup(t, s, watch), "/lookups/"+testLookupID)
+			if gotKey != tt.wantKey || gotURL != tt.wantURL {
+				t.Errorf("Request called with %q, %q, want %q, %q", gotKey, gotURL, tt.wantKey, tt.wantURL)
+			}
+			if want := []string{oembed}; !slices.Equal(tt.fetcher.urls, want) {
+				t.Errorf("fetched %q, want %q", tt.fetcher.urls, want)
+			}
+		})
 	}
 }
 

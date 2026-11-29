@@ -412,6 +412,8 @@ All requests to URLs a user can influence (websites to look up, feeds and the pa
 
 Site icons are downloaded through their own `fetch.Client`, with bodies capped at 256 KiB (`siteicon.MaxBytes`); the home page they're found on goes through the shared one.
 
+`POST /lookups` can make one request through the shared `fetch.Client` (`Services.Fetcher`) before it queues the lookup: YouTube's oEmbed endpoint, to resolve a video's link to its channel (`discovery.Owner`), within 2 s (`ownerTimeout`).
+
 Inspectors (debug mode) fetch through the shared `fetch.Client` too (`Services.Fetcher`), synchronously in the request, with a 30 s budget (`inspectTimeout`) and an extended write deadline; they save nothing.
 
 The admin's Refresh now (`feedRefreshHandler`) fetches a feed through its own `fetch.Client`, with the same rules, within 8 s.

@@ -89,7 +89,7 @@ CI (`.github/workflows/ci.yml`) builds the assets, then runs exactly these (plus
 - `internal/refresh`: refreshes feeds in the background when they're due
 - `internal/siteicon`: finds, checks and stores sites' icons in the background (`Runner`)
 - `internal/enrich`: fetches the web pages of articles missing an image, title or excerpt and stores their Open Graph metadata in the background (`Runner`)
-- `internal/sanitize`: makes untrusted article HTML safe to render (bluemonday)
+- `internal/sanitize`: makes untrusted article HTML safe to render (bluemonday), and cleans newsletters' email HTML into article content first (`Email`)
 - `internal/password`: Argon2id password hashing and verification
 - `internal/textcut`: cuts untrusted text to a size in bytes as valid UTF-8 without NUL bytes, for storing (Postgres text) or showing it
 - `internal/token`: one-time tokens for email links (random token, SHA-256 hash to store)

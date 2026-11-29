@@ -370,7 +370,6 @@
     inline-size: auto;
     block-size: 1.25em;
     vertical-align: -0.25em;
-    border-radius: var(--radius-sm);
   }
 
   /* A newsletter's footer (sanitize's quietFooter): its unsubscribe link and
@@ -382,7 +381,6 @@
     color: var(--text-2);
     font-family: var(--font);
     font-size: 0.8125rem;
-    line-height: 1.5;
   }
 
   .article-body .email-foot > * + * {

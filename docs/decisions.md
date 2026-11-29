@@ -688,6 +688,9 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   The owner asked for it, so a reader who signed up is led to the page where they act.
 - **Newsletters are read in Paper's typography only** (#831): email HTML is cleaned (layout tables unwrapped, hidden text and tracking pixels removed), then sanitized like feed HTML, so newsletters follow the reader's theme and layout.
   Rejected: the email's own design in a sandboxed frame, alone or as "Show original" (needs its own CSP, ignores Dark); it's in the backlog if testers need it.
+- **The email pass reads styles only to find what's hidden, and errs towards keeping text** (#831): `display:none`, `visibility:hidden`, `max-height:0`, `opacity:0`, `font-size:0` and `hidden` hide an element, and its first one's text is the preheader.
+  Two of #831's list are narrowed, since they would drop visible content: `font-size:0` with a descendant that sets a font size again isn't hidden (layouts zero it on a row to close the gaps between inline-block columns), and `mso-hide:all` alone isn't (it hides only in Outlook, whose own version sits in a conditional comment the pass removes).
+  A table is data, and stays a table, if it has a `<th>` or two or more rows of two or more text cells with no nested table: one row of two text cells is usually a byline and a date side by side.
 - **Real images load as feed images do; tracking pixels are removed** (#831).
   Unwrapping tracked links and an image proxy for newsletters are in the backlog.
 - **Feed first** (#836, #837): Substack, Ghost, Buttondown and beehiiv newsletters have feeds, which are better for the reader.

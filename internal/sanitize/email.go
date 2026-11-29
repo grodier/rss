@@ -60,15 +60,10 @@ func preheader(n *html.Node) string {
 // plain links. If raw can't be parsed it returns "", since the email's
 // relative links would otherwise reach the policy.
 func cleanEmail(raw, title string) string {
-	root, err := parse(raw)
+	root, err := cleanTree(raw, title)
 	if err != nil {
 		return ""
 	}
-	layout := classifyTables(root)
-	strip(root)
-	flatten(root, layout)
-	dropBlank(root)
-	dropTitle(root, title)
 	markIcons(root)
 	quietFooter(root)
 	var b strings.Builder
@@ -78,6 +73,21 @@ func cleanEmail(raw, title string) string {
 		}
 	}
 	return b.String()
+}
+
+// cleanTree parses raw and removes what's made for mail clients, as
+// cleanEmail describes, up to the footer's treatment.
+func cleanTree(raw, title string) (*html.Node, error) {
+	root, err := parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	layout := classifyTables(root)
+	strip(root)
+	flatten(root, layout)
+	dropBlank(root)
+	dropTitle(root, title)
+	return root, nil
 }
 
 // headOnly are the elements that belong in a document's head, which the

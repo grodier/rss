@@ -256,7 +256,7 @@ func TestEmailFooter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		root, err := parse(cleanEmail(string(raw), f.subject))
+		root, err := cleanTree(string(raw), f.subject)
 		if err != nil {
 			t.Fatal(err)
 		}

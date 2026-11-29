@@ -16,26 +16,63 @@ func decide(t *testing.T, name string) rss.NewsletterDecision {
 
 func TestDecideOutcomes(t *testing.T) {
 	tests := []struct {
-		fixture string
-		want    rss.Outcome
+		fixture    string
+		outcome    rss.Outcome
+		holdNow    bool
+		kind       rss.HeldKind // how the store holds it when it isn't an article
+		unverified bool
+		link       bool // carries a link to confirm with
 	}{
-		{"fail.eml", rss.OutcomeFailedAuth},
-		{"from-app.eml", rss.OutcomeFailedAuth},
-		{"forged-manual-forward.eml", rss.OutcomeFailedAuth},
-		{"forged-confirmation.eml", rss.OutcomeFailedAuth},
-		{"gmail-forwarding.eml", rss.OutcomeHeld},
-		// For the store: it finds or starts the feed.
-		{"pass.eml", ""},
-		{"manual-forward.eml", ""},
-		{"confirmation.eml", ""},
-		{"other.eml", ""},
+		{fixture: "from-app.eml", outcome: rss.OutcomeFailedAuth},
+		// Failed authentication is held, before anything else.
+		{fixture: "fail.eml", holdNow: true, kind: rss.HeldOther, unverified: true},
+		{fixture: "forged-manual-forward.eml", holdNow: true, kind: rss.HeldOther, unverified: true},
+		{fixture: "forged-confirmation.eml", holdNow: true, kind: rss.HeldOther, unverified: true},
+		{fixture: "gmail-forwarding.eml", holdNow: true, kind: rss.HeldForwarding, link: true},
+		// For the store: it finds or starts the feed, or holds it.
+		{fixture: "pass.eml", kind: rss.HeldOther},
+		{fixture: "manual-forward.eml", kind: rss.HeldOther},
+		{fixture: "confirmation.eml", kind: rss.HeldConfirmation, link: true},
+		{fixture: "substack-confirmation.eml", kind: rss.HeldConfirmation, link: true},
+		{fixture: "mailchimp-confirmation.eml", kind: rss.HeldConfirmation, link: true},
+		{fixture: "other.eml", kind: rss.HeldOther},
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
-			if got := decide(t, tt.fixture).Outcome; got != tt.want {
-				t.Errorf("Outcome = %q, want %q", got, tt.want)
+			d := decide(t, tt.fixture)
+			if d.Outcome != tt.outcome || d.HoldNow != tt.holdNow {
+				t.Fatalf("Outcome %q, HoldNow %v; want %q, %v", d.Outcome, d.HoldNow, tt.outcome, tt.holdNow)
+			}
+			if tt.outcome != "" {
+				return
+			}
+			h := d.Hold
+			if h.Kind != tt.kind || h.Unverified != tt.unverified || (h.ActionURL != "") != tt.link {
+				t.Errorf("Hold = %+v; want kind %q, unverified %v, a link %v", h, tt.kind, tt.unverified, tt.link)
+			}
+			if h.FromAddress == "" || h.OrgDomain == "" || !strings.Contains(h.Reason, "verdict=") {
+				t.Errorf("Hold = %+v; want its From, organizational domain and a reason with the verdict", h)
+			}
+			if d.Article.ExternalID == "" {
+				t.Errorf("Article = %+v; want it set, for held mail too", d.Article)
 			}
 		})
+	}
+}
+
+func TestDecideHoldReason(t *testing.T) {
+	if got := decide(t, "other.eml").Hold.Reason; !strings.HasPrefix(got, "No unsubscribe header; verdict=") {
+		t.Errorf("other mail's reason = %q", got)
+	}
+	if got := decide(t, "confirmation.eml").Hold.Reason; !strings.HasPrefix(got, "Subject looks like a confirmation; verdict=") {
+		t.Errorf("a confirmation's reason = %q", got)
+	}
+	if got := decide(t, "fail.eml").Hold.Reason; !strings.HasPrefix(got, "Its sender failed authentication; verdict=fail") {
+		t.Errorf("failed mail's reason = %q", got)
+	}
+	e := load(t, "confirmation.eml")
+	if got := Decide(e, testReader, testNewsletter, time.Now()).Hold.Reason; strings.Contains(got, e.Subject) {
+		t.Errorf("reason %q carries the subject", got)
 	}
 }
 
@@ -47,8 +84,8 @@ func TestDecideStartsFeed(t *testing.T) {
 	}{
 		{"a newsletter", load(t, "pass.eml"), true},
 		{"a manual forward", load(t, "manual-forward.eml"), true},
-		// A confirmation is a newsletter until #833 holds them, when it
-		// carries list headers.
+		// A confirmation carrying list headers may start a feed, when the
+		// store doesn't hold it as a confirmation.
 		{"a confirmation with List-Unsubscribe", load(t, "confirmation.eml"), true},
 		{"other mail", load(t, "other.eml"), false},
 	}
@@ -133,21 +170,26 @@ func TestDecideManualForward(t *testing.T) {
 	}
 }
 
-// Kind and Sender are set whatever the outcome, for #833's blocks (checked
-// by sender before authentication) and held mail.
+// Kind and Sender are set for failed mail, for blocks (checked by sender
+// before authentication) and held mail.
 func TestDecideKeepsKindAndSender(t *testing.T) {
 	d := decide(t, "fail.eml")
-	if d.Outcome != rss.OutcomeFailedAuth || d.Kind != string(Failed) || d.Sender != "news@example.com" {
-		t.Errorf("a failed email: Outcome %q, Kind %q, Sender %q; want failed_auth, failed and its sender", d.Outcome, d.Kind, d.Sender)
+	if !d.HoldNow || d.Kind != string(Failed) || d.Sender != "news@example.com" {
+		t.Errorf("a failed email: HoldNow %v, Kind %q, Sender %q; want held, failed and its sender", d.HoldNow, d.Kind, d.Sender)
 	}
 }
 
 func TestDecideRefusedSenders(t *testing.T) {
 	// Without a From, DMARC can't pass; with no policy and DKIM from some
-	// domain it's PassVia, which would be keyed " via <domain>".
+	// domain it's PassVia, which would be keyed " via <domain>". It's
+	// dropped: there's no sender to show or block.
 	noFrom := load(t, "pass-via.eml")
 	noFrom.From, noFrom.FromName = "", ""
 	noFrom.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none; arc=none"}
+	if d := Decide(noFrom, testReader, testNewsletter, time.Now()); d.Outcome != rss.OutcomeFailedAuth || d.Sender != "" {
+		t.Errorf("no From: Outcome %q (Sender %q), want failed_auth", d.Outcome, d.Sender)
+	}
+
 	// Mail the reader sends themselves, with list headers, would be keyed by
 	// their own address.
 	own := load(t, "pass.eml")
@@ -158,6 +200,10 @@ func TestDecideRefusedSenders(t *testing.T) {
 	forged := load(t, "manual-forward.eml")
 	forged.ListUnsubscribe = "<https://attacker.example/u>"
 	forged.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none header.from=inbox.example; arc=none"}
+	// A confirmation from the reader's own address is their own mail too.
+	ownConfirm := load(t, "confirmation.eml")
+	ownConfirm.From = testReader
+	ownConfirm.AuthenticationResults = own.AuthenticationResults
 
 	// The reader's own post to a mailing list they subscribed their
 	// newsletter address to: keyed by the list, but From is the reader.
@@ -165,10 +211,10 @@ func TestDecideRefusedSenders(t *testing.T) {
 	ownOnList.From, ownOnList.ListID = testReader, "list.inbox.example"
 	ownOnList.AuthenticationResults = own.AuthenticationResults
 
-	for name, e := range map[string]rss.Email{"no From": noFrom, "the reader's own mail": own, "a forward without DMARC": forged, "the reader's post to a list": ownOnList} {
+	for name, e := range map[string]rss.Email{"the reader's own mail": own, "a forward without DMARC": forged, "the reader's own confirmation": ownConfirm, "the reader's post to a list": ownOnList} {
 		d := Decide(e, testReader, testNewsletter, time.Now())
-		if d.Outcome != rss.OutcomeHeld {
-			t.Errorf("%s: Outcome %q (Sender %q), want held", name, d.Outcome, d.Sender)
+		if d.Outcome != "" || !d.HoldNow || d.Hold.Kind != rss.HeldOther || d.StartsFeed {
+			t.Errorf("%s: Outcome %q, HoldNow %v, Hold.Kind %q, StartsFeed %v; want held now as other mail", name, d.Outcome, d.HoldNow, d.Hold.Kind, d.StartsFeed)
 		}
 	}
 }

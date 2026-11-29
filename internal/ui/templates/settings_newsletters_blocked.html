@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"{{template "html-theme" .Nav}}>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Paper Round - blocked senders</title>
+  {{template "assets" "settings"}}
+  {{template "app-head" .Nav}}
+</head>
+
+<body>
+  <div class="shell">
+    {{template "app-nav" .Nav}}
+
+    <main class="column">
+      <header class="page-head">
+        <a class="head-kicker" href="/settings/newsletters">Newsletters</a>
+        <h1>Blocked senders</h1>
+      </header>
+
+      {{with .Flash}}
+      <div class="flash">{{.}}</div>
+      {{end}}
+
+      <p class="settings-intro">Mail from these senders never reaches you. Newsletters you unfollowed are listed too, so you can undo either here.</p>
+
+      <div class="list-head"><h2>Blocked</h2></div>
+      {{with .Blocked}}
+      <ul class="settings-list" role="list">
+        {{range .}}
+        <li class="settings-action">
+          <span class="settings-stack">
+            <span class="settings-label settings-email">{{.Sender}}</span>
+            <span class="hint">Blocked {{template "since-date" .BlockedAt}}</span>
+          </span>
+          <form action="/settings/newsletters/blocked/unblock" method="post">
+            <input type="hidden" name="sender" value="{{.Sender}}" />
+            <button class="btn-sm" type="submit">Unblock</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">You haven't blocked anyone.</p>
+      {{end}}
+
+      <div class="list-head"><h2>Unfollowed newsletters</h2></div>
+      {{with .Unfollowed}}
+      <ul class="settings-list" role="list">
+        {{range .}}
+        <li class="settings-action">
+          <span class="settings-stack">
+            <a class="settings-label" href="/feeds/{{.ID}}">{{or .Title .SenderAddress}} {{template "newsletter-mark"}}</a>
+            <span class="hint settings-email">From {{or .SenderAddress .Sender}}</span>
+          </span>
+          <form action="/feeds/{{.ID}}/subscribe" method="post">
+            <input type="hidden" name="return_to" value="/settings/newsletters/blocked" />
+            <button class="btn-sm" type="submit">Follow again</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty">You haven't unfollowed any newsletters.</p>
+      {{end}}
+    </main>
+  </div>
+</body>
+
+</html>

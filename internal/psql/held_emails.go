@@ -1,0 +1,334 @@
+package psql
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+
+	"github.com/grodier/rss/internal/rss"
+	"github.com/grodier/rss/internal/textcut"
+)
+
+// Mail held for the reader instead of their timeline (#833; "Newsletters"
+// in docs/decisions.md): held_emails rows, which SaveNewsletter makes and
+// Settings › Newsletters lists, and newsletter_blocks.
+
+// heldContentMax caps a held email's HTML, as Parse caps the body.
+const heldContentMax = 1 << 20
+
+// heldMaxListed caps how many held emails the page lists: other mail is
+// kept 30 days and inbound mail is capped per reader, so a reader seldom
+// has this many.
+const heldMaxListed = 200
+
+// heldKept is the condition on held_emails h for mail received within how
+// long its kind is kept: rss.HeldOtherFor for other mail,
+// rss.HeldConfirmationFor otherwise.
+var heldKept = `h.received_at > now() - make_interval(secs => CASE h.kind WHEN 'other' THEN ` +
+	strconv.Itoa(int(rss.HeldOtherFor.Seconds())) + ` ELSE ` + strconv.Itoa(int(rss.HeldConfirmationFor.Seconds())) + ` END)`
+
+// heldLive is the condition on held_emails h for $1's mail still waiting:
+// not done, and kept (heldKept).
+var heldLive = `h.user_id = $1 AND h.done_at IS NULL AND ` + heldKept
+
+// deleteExpiredHeld deletes userID's held mail that's done or past its
+// keeping time. There's no sweeper: SaveNewsletter calls it for the reader
+// of each email it processes, and the page leaves such rows out.
+func deleteExpiredHeld(ctx context.Context, q querier, userID string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM held_emails h WHERE h.user_id = $1 AND NOT (`+heldLive+`)`, userID)
+	return err
+}
+
+// holdEmail holds d's email for userID as h says. An email processed twice
+// (its inbound row couldn't be deleted) is held once, by its external ID.
+func holdEmail(ctx context.Context, q querier, userID string, d rss.NewsletterDecision, h rss.NewsletterHold) (rss.Outcome, error) {
+	a := d.Article
+	_, err := q.ExecContext(ctx, `INSERT INTO held_emails (user_id, kind, sender, from_name, from_address,
+			subject, excerpt, image_url, content, external_id, action_url, reason, unverified, received_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, coalesce($14, now()))
+		ON CONFLICT (user_id, external_id) DO NOTHING`,
+		userID, h.Kind, d.Sender, h.FromName, h.FromAddress, a.Title, a.Excerpt, a.ImageURL,
+		textcut.Bytes(a.Content, heldContentMax), a.ExternalID, h.ActionURL, h.Reason, h.Unverified, sql.NullTime{Time: a.PublishedAt, Valid: !a.PublishedAt.IsZero()})
+	if err != nil {
+		return "", err
+	}
+	if h.Unverified {
+		return rss.OutcomeFailedAuth, nil
+	}
+	return rss.OutcomeHeld, nil
+}
+
+// senderAddressDomains returns the organizational domains of userID's
+// newsletter feeds' sender addresses.
+func senderAddressDomains(ctx context.Context, q querier, userID string) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT sender_address FROM feeds WHERE owner_id = $1 AND sender_address <> ''`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	domains := map[string]bool{}
+	for rows.Next() {
+		var addr string
+		if err := rows.Scan(&addr); err != nil {
+			return nil, err
+		}
+		domains[rss.OrgDomain(addr)] = true
+	}
+	return domains, rows.Err()
+}
+
+// followsDomain reports whether one of userID's newsletter feeds has a
+// sender address whose organizational domain is domain.
+func followsDomain(ctx context.Context, q querier, userID, domain string) (bool, error) {
+	domains, err := senderAddressDomains(ctx, q, userID)
+	return domain != "" && domains[domain], err
+}
+
+// confirmationsDone marks userID's waiting confirmations from domain, an
+// organizational domain, done: a newsletter from it has arrived.
+func confirmationsDone(ctx context.Context, q querier, userID, domain string) error {
+	if domain == "" {
+		return nil
+	}
+	rows, err := q.QueryContext(ctx, `SELECT h.id, h.from_address FROM held_emails h
+		WHERE h.kind = 'confirmation' AND `+heldLive, userID)
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for rows.Next() {
+		var id, from string
+		if err := rows.Scan(&id, &from); err != nil {
+			rows.Close()
+			return err
+		}
+		if rss.OrgDomain(from) == domain {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err = q.ExecContext(ctx, `UPDATE held_emails SET done_at = now() WHERE user_id = $1 AND id = ANY($2)`, userID, ids)
+	return err
+}
+
+// heldColumns are held_emails h's columns as scanHeld reads them, with the
+// reader's feed for its sender (f) and whether it's from the reader (u).
+const heldColumns = `h.id, h.user_id, h.kind, h.sender, h.from_name, h.from_address, h.subject, h.excerpt,
+	h.image_url, h.content, h.external_id, h.action_url, h.reason, h.unverified, h.received_at,
+	coalesce(f.id::text, ''), h.sender = lower(u.email)`
+
+// heldFrom joins what heldColumns reads.
+const heldFrom = `held_emails h
+	JOIN users u ON u.id = h.user_id
+	LEFT JOIN feeds f ON f.owner_id = h.user_id AND f.sender = h.sender`
+
+func scanHeld(row interface{ Scan(...any) error }) (rss.HeldEmail, error) {
+	var h rss.HeldEmail
+	err := row.Scan(&h.ID, &h.UserID, &h.Kind, &h.Sender, &h.FromName, &h.FromAddress, &h.Subject, &h.Excerpt,
+		&h.ImageURL, &h.Content, &h.ExternalID, &h.ActionURL, &h.Reason, &h.Unverified, &h.ReceivedAt, &h.FeedID, &h.FromReader)
+	return h, err
+}
+
+// HeldEmails returns the mail waiting for userID, newest first: not done
+// and not expired, at most heldMaxListed.
+func (r *NewsletterRepository) HeldEmails(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE `+heldLive+`
+		ORDER BY h.received_at DESC, h.id DESC
+		LIMIT `+strconv.Itoa(heldMaxListed), userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var held []rss.HeldEmail
+	for rows.Next() {
+		h, err := scanHeld(rows)
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, h)
+	}
+	return held, rows.Err()
+}
+
+// HeldEmail returns userID's waiting held email id; rss.ErrNoRecord when
+// it's done, expired, another reader's, or there's none.
+func (r *NewsletterRepository) HeldEmail(ctx context.Context, userID, id string) (rss.HeldEmail, error) {
+	h, err := scanHeld(r.DB.QueryRowContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE h.id = $2 AND `+heldLive, userID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.HeldEmail{}, rss.ErrNoRecord
+	}
+	return h, err
+}
+
+// HeldDone marks userID's held email id done: confirmed (its link pinged)
+// or dismissed. Done twice is fine; rss.ErrNoRecord when it's expired,
+// another reader's, or there's none.
+func (r *NewsletterRepository) HeldDone(ctx context.Context, userID, id string) error {
+	return execOne(ctx, r.DB, `UPDATE held_emails h SET done_at = coalesce(h.done_at, now())
+		WHERE h.id = $2 AND h.user_id = $1 AND `+heldKept, userID, id)
+}
+
+// FollowHeld is Follow sender: it makes userID's newsletter feed for the
+// held email id's sender (titled with its From's name, else its domain),
+// follows it, makes the email its first article and marks the email done,
+// returning the feed's ID. The sender's later mail, with or without list
+// headers, joins the feed. A feed the reader already has for the sender is
+// followed and used instead. rss.ErrCannotFollow when the email can't be
+// followed (rss.HeldEmail.CanFollow, but a feed of the sender's may
+// exist); rss.ErrNoRecord when it's done, expired, another reader's, or
+// there's none.
+func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string) (string, error) {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	// The error after a successful Commit is expected and ignored.
+	defer tx.Rollback()
+
+	h, err := scanHeld(tx.QueryRowContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE h.id = $2 AND `+heldLive+` FOR UPDATE OF h`, userID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", rss.ErrNoRecord
+	}
+	if err != nil {
+		return "", err
+	}
+	if h.Unverified || h.FromReader || h.Kind == rss.HeldForwarding {
+		return "", rss.ErrCannotFollow
+	}
+	feedID, followed, err := ownedFeed(ctx, tx, userID, h.Sender)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		title := h.FromName
+		if title == "" {
+			title = rss.OrgDomain(h.FromAddress)
+		}
+		if feedID, err = createOwnedFeed(ctx, tx, userID, h.Sender, title); err != nil {
+			return "", err
+		}
+		fields := rss.NewsletterFields{SenderAddress: h.FromAddress, ReplyTo: h.FromAddress}
+		if err := updateNewsletterFeed(ctx, tx, feedID, fields, "sorted=followed from held mail"); err != nil {
+			return "", err
+		}
+	case err != nil:
+		return "", err
+	case !followed:
+		if _, err := tx.ExecContext(ctx, `INSERT INTO subscriptions (user_id, feed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, feedID); err != nil {
+			return "", err
+		}
+	}
+
+	article := rss.Article{
+		ExternalID:  h.ExternalID,
+		ImageURL:    h.ImageURL,
+		Title:       h.Subject,
+		Content:     h.Content,
+		Excerpt:     h.Excerpt,
+		PublishedAt: h.ReceivedAt,
+	}
+	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE held_emails SET done_at = now() WHERE id = $1`, h.ID); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM newsletter_blocks WHERE user_id = $1 AND sender = $2`, userID, h.Sender); err != nil {
+		return "", err
+	}
+	return feedID, tx.Commit()
+}
+
+// BlockHeld is Block: it adds the held email id's sender to userID's
+// blocks, so their mail is dropped, and deletes the sender's held mail.
+// rss.ErrSenderHasFeed when the reader has a feed for the sender (they
+// unfollow it instead) and rss.ErrCannotFollow for mail from the reader
+// themselves; rss.ErrNoRecord when the email is expired, another reader's,
+// or there's none.
+func (r *NewsletterRepository) BlockHeld(ctx context.Context, userID, id string) error {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// The error after a successful Commit is expected and ignored.
+	defer tx.Rollback()
+
+	h, err := scanHeld(tx.QueryRowContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE h.id = $2 AND `+heldLive, userID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.ErrNoRecord
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case h.FeedID != "":
+		return rss.ErrSenderHasFeed
+	case h.FromReader:
+		return rss.ErrCannotFollow
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO newsletter_blocks (user_id, sender) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, h.Sender); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM held_emails WHERE user_id = $1 AND sender = $2`, userID, h.Sender); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Unblock removes sender from userID's blocks. Unblocking a sender that
+// isn't blocked is fine.
+func (r *NewsletterRepository) Unblock(ctx context.Context, userID, sender string) error {
+	_, err := r.DB.ExecContext(ctx, `DELETE FROM newsletter_blocks WHERE user_id = $1 AND sender = $2`, userID, sender)
+	return err
+}
+
+// BlockedSenders returns userID's blocked senders, most recently blocked
+// first.
+func (r *NewsletterRepository) BlockedSenders(ctx context.Context, userID string) ([]rss.BlockedSender, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT sender, blocked_at FROM newsletter_blocks
+		WHERE user_id = $1 ORDER BY blocked_at DESC, sender`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var blocked []rss.BlockedSender
+	for rows.Next() {
+		var b rss.BlockedSender
+		if err := rows.Scan(&b.Sender, &b.BlockedAt); err != nil {
+			return nil, err
+		}
+		blocked = append(blocked, b)
+	}
+	return blocked, rows.Err()
+}
+
+// UnfollowedNewsletters returns userID's newsletter feeds they don't
+// follow, whose mail is muted, by title.
+func (r *NewsletterRepository) UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT `+feedColumns+` FROM feeds
+		WHERE owner_id = $1
+		AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = $1 AND s.feed_id = feeds.id)
+		ORDER BY lower(title), id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var feeds []rss.Feed
+	for rows.Next() {
+		f, err := scanFeed(rows)
+		if err != nil {
+			return nil, err
+		}
+		feeds = append(feeds, f)
+	}
+	return feeds, rows.Err()
+}

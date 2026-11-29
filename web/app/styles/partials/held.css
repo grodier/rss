@@ -1,0 +1,82 @@
+/* Mail held for the reader (#833): Settings › Newsletters' Waiting for you
+   and Other mail, and a held email's page. */
+@layer components {
+  .held-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .held-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .held-row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .held-row-subject {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .held-row-subject:hover {
+    text-decoration: underline;
+  }
+
+  .held-row-action {
+    flex: none;
+  }
+
+  .held-unverified {
+    color: var(--danger);
+  }
+
+  .held-intro {
+    padding-block: 0.75rem;
+    border-block-end: 1px solid var(--border);
+    font-size: 0.875rem;
+  }
+
+  .held-section + .held-section {
+    margin-block-start: 1rem;
+  }
+
+  .held-back {
+    margin-block-end: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .held-address {
+    color: var(--text-3);
+    font-variant-ligatures: no-contextual;
+  }
+
+  .held-warning {
+    margin-block: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+    color: var(--on-danger-bg);
+  }
+
+  .held-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block: 1rem 1.5rem;
+  }
+}

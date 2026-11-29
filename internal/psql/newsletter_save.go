@@ -9,22 +9,32 @@ import (
 )
 
 // SaveNewsletter carries out d, what newsletter.Decide decided about an
-// email for userID, in one transaction (#886; "Newsletters" in
+// email for userID, in one transaction (#886, #833; "Newsletters" in
 // docs/decisions.md). A decision that is already an Outcome stores nothing
-// and is returned as it is. Otherwise, the first that applies:
+// and is returned as it is. Otherwise it first deletes the reader's expired
+// held mail (deleteExpiredHeld), then the first that applies:
 //
-//  1. The reader has a feed for d.Sender: an article of it, as
+//  1. The reader blocked d.Sender: nothing, as rss.OutcomeBlocked.
+//  2. d.HoldNow: held as d.Hold says, as rss.OutcomeFailedAuth when it's
+//     unverified, else rss.OutcomeHeld.
+//  3. The reader has a feed for d.Sender: an article of it, as
 //     rss.OutcomeNewsletter, or nothing, as rss.OutcomeMuted, when they've
-//     unfollowed it.
-//  2. d.StartsFeed: a new feed the reader follows, with this email as its
+//     unfollowed it. A manual forward ends here or below, never held.
+//  4. A confirmation when none of the reader's newsletter feeds has a
+//     sender address with the same organizational domain as its From: held
+//     as a confirmation, as rss.OutcomeHeld. A platform's confirmation and
+//     its newsletter usually have different senders, so it's by domain.
+//  5. d.StartsFeed: a new feed the reader follows, with this email as its
 //     first article, as rss.OutcomeNewsletter.
-//  3. Otherwise nothing, as rss.OutcomeHeld, until #833 holds it.
+//  6. Otherwise held as other mail, as rss.OutcomeHeld.
 //
-// When d.UpdatesFeed, the feed's fields take d.Fields and its note d.Note
-// with how it was sorted. The article is placed as news at its PublishedAt,
-// the time received (placeAsNews), never as backlog. A view-online link an
-// earlier issue of the feed already has is dropped from it, so issues never
-// collapse into each other as copies.
+// An article from a sender (not a manual forward) marks the reader's held
+// confirmations from its organizational domain done: the newsletter they
+// confirmed has arrived. When d.UpdatesFeed, the feed's fields take
+// d.Fields and its note d.Note with how it was sorted. The article is placed
+// as news at its PublishedAt, the time received (placeAsNews), never as
+// backlog. A view-online link an earlier issue of the feed already has is
+// dropped from it, so issues never collapse into each other as copies.
 //
 // It returns rss.ErrNoRecord when d needs storing and the reader no longer
 // exists, and an error for a decision to store without a Sender, which
@@ -53,6 +63,33 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 	if err != nil {
 		return "", err
 	}
+	if err := deleteExpiredHeld(ctx, tx, userID); err != nil {
+		return "", err
+	}
+
+	outcome, err := sortNewsletter(ctx, tx, userID, d)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return outcome, nil
+}
+
+// sortNewsletter is SaveNewsletter's rules, in its transaction.
+func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.NewsletterDecision) (rss.Outcome, error) {
+	var blocked bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM newsletter_blocks WHERE user_id = $1 AND sender = $2)`,
+		userID, d.Sender).Scan(&blocked); err != nil {
+		return "", err
+	}
+	if blocked {
+		return rss.OutcomeBlocked, nil
+	}
+	if d.HoldNow {
+		return holdEmail(ctx, tx, userID, d, d.Hold)
+	}
 
 	sorted := "existing feed"
 	feedID, followed, err := ownedFeed(ctx, tx, userID, d.Sender)
@@ -62,9 +99,22 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 	case err == nil:
 	case !errors.Is(err, sql.ErrNoRows):
 		return "", err
-	case !d.StartsFeed:
-		return rss.OutcomeHeld, nil
 	default:
+		hold := d.Hold
+		if hold.Kind == rss.HeldConfirmation {
+			follows, err := followsDomain(ctx, tx, userID, hold.OrgDomain)
+			if err != nil {
+				return "", err
+			}
+			if !follows {
+				return holdEmail(ctx, tx, userID, d, hold)
+			}
+			hold.Kind = rss.HeldOther
+			hold.Reason += "; a newsletter feed has its domain"
+		}
+		if !d.StartsFeed {
+			return holdEmail(ctx, tx, userID, d, hold)
+		}
 		sorted = "new feed"
 		if feedID, err = createOwnedFeed(ctx, tx, userID, d.Sender, d.FeedTitle); err != nil {
 			return "", err
@@ -73,6 +123,9 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 
 	if d.UpdatesFeed {
 		if err := updateNewsletterFeed(ctx, tx, feedID, d.Fields, d.Note+" sorted="+sorted); err != nil {
+			return "", err
+		}
+		if err := confirmationsDone(ctx, tx, userID, d.Hold.OrgDomain); err != nil {
 			return "", err
 		}
 	}
@@ -93,9 +146,6 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 		}
 	}
 	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
-		return "", err
-	}
-	if err := tx.Commit(); err != nil {
 		return "", err
 	}
 	return rss.OutcomeNewsletter, nil

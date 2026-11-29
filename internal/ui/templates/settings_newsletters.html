@@ -51,6 +51,31 @@
           </form>
         </li>
       </ul>
+
+      {{/* Held mail (#833): confirmations first, then other mail, then
+           Blocked senders. */}}
+      <section class="held-section" aria-labelledby="held-waiting">
+        <div class="list-head"><h2 id="held-waiting">Waiting for you</h2></div>
+        {{with .Waiting}}
+        <ul class="held-list" role="list">{{range .}}{{template "held-row" .}}{{end}}</ul>
+        {{else}}
+        <p class="empty">Nothing is waiting. When a newsletter asks you to confirm your subscription, it waits here.</p>
+        {{end}}
+      </section>
+
+      <section class="held-section" aria-labelledby="held-other">
+        <div class="list-head"><h2 id="held-other">Other mail</h2></div>
+        <p class="settings-intro held-intro">Mail that doesn't look like a newsletter waits here for 30 days and never reaches your timeline.</p>
+        {{with .Other}}
+        <ul class="held-list" role="list">{{range .}}{{template "held-row" .}}{{end}}</ul>
+        {{else}}
+        <p class="empty">No other mail.</p>
+        {{end}}
+      </section>
+
+      <ul class="settings-list settings-group" role="list">
+        <li><a class="settings-row" href="/settings/newsletters/blocked"><span class="settings-label">Blocked senders</span>{{template "icon-chevron"}}</a></li>
+      </ul>
       {{else}}
       <p class="settings-intro">Get an address to sign up to newsletters with, or to forward them to. Each newsletter becomes a feed you follow, and your own email address stays private.</p>
       <ul class="settings-list" role="list">

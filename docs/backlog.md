@@ -861,6 +861,11 @@ Newsletters (planned in #839):
   One worker by default parses each email and saves it in a transaction; a burst (a big newsletter going to many readers at once) queues behind it.
   *Signal:* the oldest unprocessed `inbound_emails` row is more than 5 minutes old, or the runner's job metrics show a growing backlog.
   *Fix:* more workers (`-newsletter-workers`), which `SKIP LOCKED` already allows.
+- [ ] **Sorting an email reads the reader's held mail and newsletter feeds** (#833).
+  Each email deletes the reader's done and expired `held_emails` rows (no sweeper), and a confirmation, or an article from a sender, reads the reader's newsletter feeds' sender addresses or waiting confirmations to compare organizational domains in Go, as Postgres has no public suffix list.
+  Settings › Newsletters lists at most 200 held emails, which the 30-day keeping time and the per-reader inbound cap keep short.
+  *Signal:* the newsletter runner's job durations grow with readers' numbers of newsletter feeds, or `deleteExpiredHeld` shows up in `pg_stat_statements`.
+  *Fix:* store each feed's and held email's organizational domain in a column, indexed, and sweep expired held mail in the background.
 - [ ] **The confirmation notice adds a query to Home and My feeds** (#847).
   For readers with newsletters, each view looks for their newest waiting confirmation in `held_emails` (indexed by reader).
   *Signal:* the query shows up in `pg_stat_statements` by total time, or Home's p95 rises after #833.

@@ -2,7 +2,11 @@ package rss
 
 import (
 	"errors"
+	"net/url"
+	"strings"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 // NewsletterAddress is a reader's address for newsletters (a
@@ -49,6 +53,12 @@ var (
 	// ErrInboundFull is a received email that would take a reader's waiting
 	// emails over InboundPendingMaxBytes.
 	ErrInboundFull = errors.New("rss: too much inbound email waiting")
+	// ErrCannotFollow is Follow sender on a held email that can't make a
+	// feed (see HeldEmail.CanFollow).
+	ErrCannotFollow = errors.New("rss: this email's sender can't be followed")
+	// ErrSenderHasFeed is Block on a sender the reader has a feed for, which
+	// unfollowing stops instead.
+	ErrSenderHasFeed = errors.New("rss: the sender has a feed")
 )
 
 // InboundMaxBytes is the largest email POST /inbound/email accepts.
@@ -115,21 +125,26 @@ type InboundEmail struct {
 // NewsletterDecision is what internal/newsletter decides about a received
 // email before anything is looked up (newsletter.Decide), for the store to
 // carry out (psql's SaveNewsletter): an Outcome when its rules end there,
-// else the feed the email belongs to and what to save in it.
+// else the feed the email belongs to, what to save in it, and how to hold it
+// when it isn't saved.
 type NewsletterDecision struct {
-	// Outcome is set when Decide's rules end there: OutcomeFailedAuth or
-	// OutcomeHeld, which the store doesn't store today. Empty, the store
-	// decides from the reader's feeds. #833 puts reader blocks, a database
-	// check by Sender, before these and holds such mail for the reader, so
-	// Kind and Sender are set whatever the Outcome.
+	// Outcome is set when Decide's rules end there and nothing is stored or
+	// blocked: OutcomeFailedAuth for mail claiming to be the app's or
+	// without a From. Empty, the store decides.
 	Outcome Outcome
 	// Kind is what kind of mail it is (newsletter.Kind: "newsletter",
-	// "manual_forward", "failed", …), for the store's own rules and #833's
-	// held mail.
+	// "manual_forward", "failed", …), for the store's own rules.
 	Kind string
 	// Sender is the key of the feed the email belongs to (newsletter.Sender),
-	// set whenever the email has a From.
+	// set whenever the email has a From; blocks are by Sender too.
 	Sender string
+	// HoldNow is whether the store holds the email once it's past the
+	// reader's blocks, whatever their feeds: mail that failed
+	// authentication, Gmail's forwarding confirmation, and mail from the
+	// reader's own address that isn't a forward.
+	HoldNow bool
+	// Hold is how the store holds the email when it isn't an article.
+	Hold NewsletterHold
 	// StartsFeed is whether the email may start a feed when the reader has
 	// none for Sender: a newsletter, a manual forward, or a confirmation
 	// carrying list headers.
@@ -144,6 +159,126 @@ type NewsletterDecision struct {
 	// debug note; never its subject or body.
 	Note    string
 	Article Article
+}
+
+// NewsletterHold is how the store holds an email for the reader instead of
+// their timeline (a held_emails row, #833): the row's fields that aren't the
+// article's.
+type NewsletterHold struct {
+	Kind        HeldKind
+	FromName    string
+	FromAddress string
+	// OrgDomain is From's organizational domain (OrgDomain), which the store
+	// compares with the reader's newsletter feeds' and held confirmations'.
+	OrgDomain string
+	ActionURL string // a confirmation's link to open, "" when there's none
+	// Reason is why it's held and how it was authenticated, for debug mode;
+	// never its subject or body.
+	Reason string
+	// Unverified is mail whose sender failed authentication: it's shown as
+	// unverified and can't be followed.
+	Unverified bool
+}
+
+// HeldKind is what kind of mail a held email is.
+type HeldKind string
+
+const (
+	HeldConfirmation HeldKind = "confirmation" // a sign-up to confirm
+	HeldForwarding   HeldKind = "forwarding"   // Gmail's forwarding confirmation
+	HeldOther        HeldKind = "other"        // anything that isn't a newsletter
+)
+
+// How long held mail waits for the reader: other mail HeldOtherFor, and a
+// confirmation or Gmail's forwarding confirmation HeldConfirmationFor,
+// unless it's done first. The page leaves expired rows out, and the
+// newsletter runner deletes them when it processes the reader's next email.
+const (
+	HeldOtherFor        = 30 * 24 * time.Hour
+	HeldConfirmationFor = 14 * 24 * time.Hour
+)
+
+// HeldEmail is an email held for the reader (a held_emails row), with what
+// the page needs to know about its sender.
+type HeldEmail struct {
+	ID          string
+	UserID      string
+	Kind        HeldKind
+	Sender      string // as Feed.Sender
+	FromName    string
+	FromAddress string
+	Subject     string
+	Excerpt     string
+	ImageURL    string
+	Content     string // the email's HTML: render it only through sanitize.Email
+	ExternalID  string // as Article.ExternalID, for the article Follow sender makes
+	ActionURL   string
+	Reason      string // for debug mode
+	Unverified  bool
+	ReceivedAt  time.Time
+	// FeedID is the reader's newsletter feed for Sender, "" when they have
+	// none: then the email offers Go to its feed instead of Follow sender
+	// and Block.
+	FeedID string
+	// FromReader is mail from the reader's own account address, which
+	// never makes a feed and isn't blocked.
+	FromReader bool
+}
+
+// Name is who the email is from: From's display name, else its address.
+func (h HeldEmail) Name() string {
+	if h.FromName != "" {
+		return h.FromName
+	}
+	return h.FromAddress
+}
+
+// ActionHost is the host of the email's ActionURL without "www.", for
+// "Confirm on <host>"; "" when there's no link.
+func (h HeldEmail) ActionHost() string {
+	u, err := url.Parse(h.ActionURL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Hostname(), "www.")
+}
+
+// CanFollow reports whether Follow sender is offered: the sender passed
+// authentication, has no feed yet, isn't the reader, and the email isn't
+// Gmail's forwarding confirmation.
+func (h HeldEmail) CanFollow() bool {
+	return !h.Unverified && h.FeedID == "" && !h.FromReader && h.Kind != HeldForwarding
+}
+
+// CanBlock reports whether Block is offered: the sender has no feed (one
+// with a feed is stopped by unfollowing it) and isn't the reader.
+func (h HeldEmail) CanBlock() bool {
+	return h.FeedID == "" && !h.FromReader
+}
+
+// BlockedSender is a sender a reader blocked (a newsletter_blocks row).
+type BlockedSender struct {
+	Sender    string
+	BlockedAt time.Time
+}
+
+// OrgDomain returns the organizational domain of an address's or a
+// domain's domain, by the public suffix list: news@mail.example.co.uk and
+// mail.example.co.uk are both example.co.uk. "" for an address without a
+// domain.
+func OrgDomain(addrOrDomain string) string {
+	d := addrOrDomain
+	if at := strings.LastIndex(d, "@"); at >= 0 {
+		d = d[at+1:]
+	}
+	d = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(d)), ".")
+	if d == "" {
+		return ""
+	}
+	if o, err := publicsuffix.EffectiveTLDPlusOne(d); err == nil {
+		return o
+	}
+	return d
 }
 
 // NewsletterFields are a newsletter feed's fields that follow its latest
@@ -162,8 +297,8 @@ type Outcome string
 
 const (
 	OutcomeNewsletter Outcome = "newsletter"  // saved as an article of a feed the reader follows
-	OutcomeHeld       Outcome = "held"        // not a newsletter: dropped until #833 holds it for the reader
-	OutcomeFailedAuth Outcome = "failed_auth" // its sender failed authentication, or it claimed to be the app's
+	OutcomeHeld       Outcome = "held"        // not a newsletter: held for the reader on Settings › Newsletters
+	OutcomeFailedAuth Outcome = "failed_auth" // its sender failed authentication (held as other mail), or it claimed to be the app's or had no From (dropped)
 	OutcomeBlocked    Outcome = "blocked"     // from a blocked sender (#833)
 	OutcomeMuted      Outcome = "muted"       // from a newsletter the reader unfollowed, or for a reader who's gone
 	OutcomeFailed     Outcome = "failed"      // it couldn't be processed, and will be retried

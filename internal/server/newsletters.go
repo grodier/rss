@@ -113,10 +113,16 @@ type newsletterPage struct {
 	Address string
 	// Error is a refusal of Get a new address.
 	Error string
+	// Waiting is the confirmations (and Gmail's forwarding confirmation)
+	// waiting for the reader, and Other their other mail, newest first
+	// (#833).
+	Waiting []rss.HeldEmail
+	Other   []rss.HeldEmail
 }
 
 // settingsNewslettersHandler shows Settings › Newsletters: the reader's
-// address, or Get your address before they have one.
+// address, or Get your address before they have one, then the mail waiting
+// for them (#833).
 func (s *Server) settingsNewslettersHandler(w http.ResponseWriter, r *http.Request) {
 	s.renderSettingsNewsletters(w, r, http.StatusOK, "")
 }
@@ -136,6 +142,18 @@ func (s *Server) renderSettingsNewsletters(w http.ResponseWriter, r *http.Reques
 		return
 	default:
 		data.Address = a.Email(s.config.NewsletterDomain)
+	}
+	held, err := s.services.NewsletterService.HeldEmails(r.Context(), nav.User.ID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	for _, h := range held {
+		if h.Kind == rss.HeldOther {
+			data.Other = append(data.Other, h)
+		} else {
+			data.Waiting = append(data.Waiting, h)
+		}
 	}
 	if err := s.renderHTML(w, status, "settings_newsletters.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)

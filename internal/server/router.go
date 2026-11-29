@@ -143,6 +143,13 @@ func (s *Server) router() http.Handler {
 				r.Use(s.requireFeature(rss.FeatureNewsletters))
 				r.Get("/settings/newsletters", s.settingsNewslettersHandler)
 				r.Post("/settings/newsletters/address", s.settingsNewsletterAddressHandler)
+				// Held mail and blocks (#833).
+				r.Get("/settings/newsletters/held/{id}", s.heldEmailHandler)
+				r.Post("/settings/newsletters/held/{id}/done", s.heldDoneHandler) // Confirm's ping, and Dismiss
+				r.Post("/settings/newsletters/held/{id}/follow", s.heldFollowHandler)
+				r.Post("/settings/newsletters/held/{id}/block", s.heldBlockHandler)
+				r.Get("/settings/newsletters/blocked", s.blockedSendersHandler)
+				r.Post("/settings/newsletters/blocked/unblock", s.unblockHandler)
 			})
 			r.Post("/confirm-email/resend", s.confirmResendHandler)
 

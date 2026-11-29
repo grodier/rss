@@ -1,0 +1,416 @@
+package psql
+
+import (
+	"database/sql"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/grodier/rss/internal/psql/psqltest"
+	"github.com/grodier/rss/internal/rss"
+)
+
+// The tests in this file touch only their own readers' rows, so they're
+// parallel. Like newsletter_save_test.go, they give SaveNewsletter
+// decisions as newsletter.Decide makes them (tested on #845's fixtures in
+// internal/newsletter).
+
+// held returns a decision held as kind: from sender at address, unable to
+// start a feed.
+func held(kind rss.HeldKind, sender, address, messageID string) rss.NewsletterDecision {
+	d := decision(sender, messageID)
+	d.StartsFeed = false
+	d.Fields.SenderAddress = address
+	d.Hold = rss.NewsletterHold{
+		Kind:        kind,
+		FromName:    "Sender " + messageID,
+		FromAddress: address,
+		OrgDomain:   rss.OrgDomain(address),
+		Reason:      "No unsubscribe header; verdict=pass",
+	}
+	if kind == rss.HeldConfirmation {
+		d.Kind = "confirmation"
+		d.Hold.ActionURL = "https://" + rss.OrgDomain(address) + "/confirm?t=" + messageID
+		d.Hold.Reason = "Subject looks like a confirmation; verdict=pass"
+	}
+	return d
+}
+
+// heldEmails returns userID's waiting held mail, failing the test on an
+// error.
+func heldEmails(t *testing.T, db *sql.DB, userID string) []rss.HeldEmail {
+	t.Helper()
+	h, err := NewNewsletterRepository(db).HeldEmails(t.Context(), userID)
+	if err != nil {
+		t.Fatalf("HeldEmails: %v", err)
+	}
+	return h
+}
+
+// articleCount returns how many articles userID's newsletter feeds have.
+func articleCount(t *testing.T, db *sql.DB, userID string) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT count(*) FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE f.owner_id = $1`, userID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestHeldBlockedSenderFirst(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+
+	d := held(rss.HeldOther, "spam@spam.example", "spam@spam.example", "b1")
+	save(t, db, userID, time.Now(), d)
+	h := heldEmails(t, db, userID)
+	if len(h) != 1 || !h[0].CanBlock() {
+		t.Fatalf("held = %+v, want one email that can be blocked", h)
+	}
+	if err := repo.BlockHeld(t.Context(), userID, h[0].ID); err != nil {
+		t.Fatalf("BlockHeld: %v", err)
+	}
+	if h := heldEmails(t, db, userID); len(h) != 0 {
+		t.Errorf("after Block, held = %+v, want the sender's mail deleted", h)
+	}
+
+	// Blocked before anything else: a newsletter, and mail that failed
+	// authentication, from the sender are dropped.
+	news := decision("spam@spam.example", "b2")
+	failed := held(rss.HeldOther, "spam@spam.example", "spam@spam.example", "b3")
+	failed.HoldNow, failed.Hold.Unverified = true, true
+	for name, d := range map[string]rss.NewsletterDecision{"a newsletter": news, "failed mail": failed} {
+		if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeBlocked {
+			t.Errorf("%s from a blocked sender: outcome %q, want blocked", name, got)
+		}
+	}
+	if len(readerFeeds(t, db, userID)) != 0 || len(heldEmails(t, db, userID)) != 0 {
+		t.Error("a blocked sender's mail was stored")
+	}
+	blocked, err := repo.BlockedSenders(t.Context(), userID)
+	if err != nil || len(blocked) != 1 || blocked[0].Sender != "spam@spam.example" {
+		t.Fatalf("BlockedSenders = %+v, %v", blocked, err)
+	}
+
+	// Unblock lets it through.
+	if err := repo.Unblock(t.Context(), userID, "spam@spam.example"); err != nil {
+		t.Fatalf("Unblock: %v", err)
+	}
+	if got := save(t, db, userID, time.Now(), decision("spam@spam.example", "b4")); got != rss.OutcomeNewsletter {
+		t.Errorf("after Unblock: outcome %q, want newsletter", got)
+	}
+}
+
+func TestHeldFailedAuthentication(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+
+	// A forged newsletter carrying List-Unsubscribe: Decide holds it now.
+	d := decision(weekly, "f1")
+	d.HoldNow, d.Hold.Unverified = true, true
+	d.Hold.Reason = "Its sender failed authentication; verdict=fail"
+	if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeFailedAuth {
+		t.Errorf("outcome %q, want failed_auth", got)
+	}
+	if len(readerFeeds(t, db, userID)) != 0 || articleCount(t, db, userID) != 0 {
+		t.Error("failed mail made a feed or an article")
+	}
+	h := heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].Kind != rss.HeldOther || !h[0].Unverified || !strings.Contains(h[0].Reason, "verdict=fail") {
+		t.Fatalf("held = %+v, want it as unverified other mail with the reason", h)
+	}
+	if h[0].CanFollow() {
+		t.Error("unverified mail can be followed")
+	}
+	if _, err := NewNewsletterRepository(db).FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
+		t.Errorf("FollowHeld on unverified mail: %v, want rss.ErrCannotFollow", err)
+	}
+}
+
+func TestHeldGmailForwarding(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+
+	d := held(rss.HeldForwarding, "forwarding-noreply@google.com", "forwarding-noreply@google.com", "g1")
+	d.HoldNow = true
+	d.Hold.ActionURL = "https://mail-settings.google.com/mail/vf-abc"
+	if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeHeld {
+		t.Errorf("outcome %q, want held", got)
+	}
+	h := heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].Kind != rss.HeldForwarding || h[0].ActionURL != d.Hold.ActionURL || h[0].ActionHost() != "mail-settings.google.com" {
+		t.Fatalf("held = %+v, want Gmail's forwarding confirmation with its link", h)
+	}
+	if h[0].CanFollow() {
+		t.Error("Gmail's forwarding confirmation can be followed")
+	}
+}
+
+func TestHeldConfirmations(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+
+	// Substack's confirmation comes from substack.com, Mailchimp's from the
+	// publisher's domain; both may carry list headers.
+	substack := held(rss.HeldConfirmation, "morningledger@substack.com", "morningledger@substack.com", "c1")
+	substack.StartsFeed = true
+	mailchimp := held(rss.HeldConfirmation, "hello@fieldnotes.example", "hello@fieldnotes.example", "c2")
+	for _, d := range []rss.NewsletterDecision{substack, mailchimp} {
+		if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeHeld {
+			t.Errorf("%s: outcome %q, want held", d.Sender, got)
+		}
+	}
+	h := heldEmails(t, db, userID)
+	if len(h) != 2 || len(readerFeeds(t, db, userID)) != 0 {
+		t.Fatalf("held = %+v, want both confirmations and no feeds", h)
+	}
+	for _, e := range h {
+		if e.Kind != rss.HeldConfirmation || !strings.HasPrefix(e.ActionURL, "https://") {
+			t.Errorf("held %+v, want a confirmation with its link", e)
+		}
+	}
+
+	// The newsletter arrives from another substack.com address: Field Notes'
+	// confirmation still waits, The Morning Ledger's is done.
+	issue := decision("ledger.substack.com", "c3")
+	issue.Hold.OrgDomain = "substack.com"
+	issue.Fields.SenderAddress = "morningledger@substack.com"
+	if got := save(t, db, userID, time.Now(), issue); got != rss.OutcomeNewsletter {
+		t.Fatalf("the newsletter: outcome %q", got)
+	}
+	h = heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].FromAddress != "hello@fieldnotes.example" {
+		t.Errorf("held = %+v, want only Field Notes' confirmation", h)
+	}
+
+	// A confirmation from a domain the reader already has a newsletter from
+	// isn't held as a confirmation: it's a newsletter when it may start a
+	// feed, else other mail.
+	again := held(rss.HeldConfirmation, "other@substack.com", "other@substack.com", "c4")
+	if got := save(t, db, userID, time.Now(), again); got != rss.OutcomeHeld {
+		t.Errorf("a confirmation from a followed domain: outcome %q, want held", got)
+	}
+	again2 := held(rss.HeldConfirmation, "third@substack.com", "third@substack.com", "c5")
+	again2.StartsFeed = true
+	if got := save(t, db, userID, time.Now(), again2); got != rss.OutcomeNewsletter {
+		t.Errorf("a confirmation from a followed domain with list headers: outcome %q, want newsletter", got)
+	}
+	var kind, reason string
+	if err := db.QueryRow(`SELECT kind, reason FROM held_emails WHERE user_id = $1 AND sender = 'other@substack.com'`, userID).Scan(&kind, &reason); err != nil {
+		t.Fatal(err)
+	}
+	if kind != string(rss.HeldOther) || !strings.Contains(reason, "a newsletter feed has its domain") {
+		t.Errorf("held as %q (%q), want other mail saying why", kind, reason)
+	}
+}
+
+func TestHeldReceiptIsOther(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+
+	// A receipt from a newsletter the reader follows is an article of its
+	// feed (#829); one from a shop with no feed is held as other mail.
+	receipt := held(rss.HeldOther, "orders@shop.example", "orders@shop.example", "r1")
+	if got := save(t, db, userID, time.Now(), receipt); got != rss.OutcomeHeld {
+		t.Errorf("outcome %q, want held", got)
+	}
+	h := heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].Kind != rss.HeldOther || !h[0].CanFollow() || !h[0].CanBlock() || h[0].FeedID != "" {
+		t.Fatalf("held = %+v, want other mail offering Follow sender and Block", h)
+	}
+	// Processed twice, it's held once.
+	save(t, db, userID, time.Now(), receipt)
+	if h := heldEmails(t, db, userID); len(h) != 1 {
+		t.Errorf("held twice: %d rows", len(h))
+	}
+}
+
+func TestHeldFollowSender(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+
+	save(t, db, userID, time.Now(), held(rss.HeldOther, "friend@friends.example", "friend@friends.example", "s1"))
+	h := heldEmails(t, db, userID)
+	feedID, err := repo.FollowHeld(t.Context(), userID, h[0].ID)
+	if err != nil {
+		t.Fatalf("FollowHeld: %v", err)
+	}
+	feeds := readerFeeds(t, db, userID)
+	f, ok := feeds["friend@friends.example"]
+	if !ok || f.ID != feedID || f.Title != "Sender s1" || f.SenderAddress != "friend@friends.example" {
+		t.Fatalf("feeds = %+v, want the sender's feed titled with its name", feeds)
+	}
+	if articleCount(t, db, userID) != 1 || len(heldEmails(t, db, userID)) != 0 {
+		t.Error("want the email as the feed's first article, and no longer waiting")
+	}
+	if _, err := repo.FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("FollowHeld twice: %v, want rss.ErrNoRecord", err)
+	}
+
+	// The sender's next email, without list headers, is an article.
+	if got := save(t, db, userID, time.Now(), held(rss.HeldOther, "friend@friends.example", "friend@friends.example", "s2")); got != rss.OutcomeNewsletter {
+		t.Errorf("the next email: outcome %q, want newsletter", got)
+	}
+
+	// Other mail from a sender with a feed offers Go to its feed, not
+	// Block. (It can be held from before the feed was made.)
+	if _, err := db.Exec(`INSERT INTO held_emails (user_id, kind, sender, from_address, external_id)
+		VALUES ($1, 'other', 'friend@friends.example', 'friend@friends.example', 'old-receipt')`, userID); err != nil {
+		t.Fatal(err)
+	}
+	h = heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].FeedID != feedID || h[0].CanBlock() || h[0].CanFollow() {
+		t.Fatalf("held = %+v, want it linked to the feed, without Block or Follow sender", h)
+	}
+	if err := repo.BlockHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrSenderHasFeed) {
+		t.Errorf("BlockHeld on a sender with a feed: %v, want rss.ErrSenderHasFeed", err)
+	}
+}
+
+func TestHeldFromTheReader(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+	var email string
+	if err := db.QueryRow(`SELECT email FROM users WHERE id = $1`, userID).Scan(&email); err != nil {
+		t.Fatal(err)
+	}
+
+	d := held(rss.HeldOther, email, email, "o1")
+	d.HoldNow = true
+	save(t, db, userID, time.Now(), d)
+	h := heldEmails(t, db, userID)
+	if len(h) != 1 || !h[0].FromReader || h[0].CanFollow() || h[0].CanBlock() {
+		t.Fatalf("held = %+v, want the reader's own mail, without Follow sender or Block", h)
+	}
+	if _, err := repo.FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
+		t.Errorf("FollowHeld: %v, want rss.ErrCannotFollow", err)
+	}
+	if err := repo.BlockHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
+		t.Errorf("BlockHeld: %v, want rss.ErrCannotFollow", err)
+	}
+}
+
+func TestHeldUnfollowedNewsletters(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+
+	save(t, db, userID, time.Now(), decision(weekly, "u1"))
+	feed := readerFeeds(t, db, userID)[weekly]
+	if _, err := db.Exec(`DELETE FROM subscriptions WHERE user_id = $1 AND feed_id = $2`, userID, feed.ID); err != nil {
+		t.Fatal(err)
+	}
+	unfollowed, err := repo.UnfollowedNewsletters(t.Context(), userID)
+	if err != nil || len(unfollowed) != 1 || unfollowed[0].ID != feed.ID {
+		t.Fatalf("UnfollowedNewsletters = %+v, %v; want the feed", unfollowed, err)
+	}
+	if got := save(t, db, userID, time.Now(), decision(weekly, "u2")); got != rss.OutcomeMuted {
+		t.Errorf("unfollowed: outcome %q, want muted", got)
+	}
+
+	// Follow again (Subscribe) resumes its mail.
+	if err := NewSubscriptionRepository(db).Subscribe(t.Context(), userID, feed.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := save(t, db, userID, time.Now(), decision(weekly, "u3")); got != rss.OutcomeNewsletter {
+		t.Errorf("followed again: outcome %q, want newsletter", got)
+	}
+	if unfollowed, _ := repo.UnfollowedNewsletters(t.Context(), userID); len(unfollowed) != 0 {
+		t.Errorf("UnfollowedNewsletters after following = %+v", unfollowed)
+	}
+}
+
+func TestHeldExpiry(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+
+	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
+	// Saving deletes expired rows, so the old ones are inserted after.
+	for _, tt := range []struct {
+		kind rss.HeldKind
+		at   time.Time
+		id   string
+	}{
+		{rss.HeldOther, ago(rss.HeldOtherFor - time.Hour), "kept-other"},
+		{rss.HeldConfirmation, ago(rss.HeldConfirmationFor - time.Hour), "kept-confirmation"},
+	} {
+		d := held(tt.kind, tt.id+"@x.example", tt.id+"@x.example", tt.id)
+		d.HoldNow = true
+		save(t, db, userID, tt.at, d)
+	}
+	for _, tt := range []struct {
+		kind rss.HeldKind
+		at   time.Time
+	}{
+		{rss.HeldOther, ago(rss.HeldOtherFor + time.Hour)},
+		{rss.HeldConfirmation, ago(rss.HeldConfirmationFor + time.Hour)},
+		{rss.HeldForwarding, ago(rss.HeldConfirmationFor + time.Hour)},
+	} {
+		if _, err := db.Exec(`INSERT INTO held_emails (user_id, kind, sender, from_address, external_id, received_at)
+			VALUES ($1, $2, 'old@x.example', 'old@x.example', $3, $4)`, userID, tt.kind, "old-"+string(tt.kind), tt.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var dismissed string
+	for _, h := range heldEmails(t, db, userID) {
+		if h.FromAddress == "kept-confirmation@x.example" {
+			dismissed = h.ID
+		}
+	}
+	h := heldEmails(t, db, userID)
+	if len(h) != 2 {
+		t.Fatalf("held = %+v, want the two still kept", h)
+	}
+	if _, err := repo.HeldEmail(t.Context(), userID, h[0].ID); err != nil {
+		t.Errorf("HeldEmail of a kept email: %v", err)
+	}
+
+	// Done (dismissed or confirmed) leaves the page; done twice is fine.
+	for range 2 {
+		if err := repo.HeldDone(t.Context(), userID, dismissed); err != nil {
+			t.Fatalf("HeldDone: %v", err)
+		}
+	}
+	if _, err := repo.HeldEmail(t.Context(), userID, dismissed); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("HeldEmail of a done email: %v, want rss.ErrNoRecord", err)
+	}
+	if len(heldEmails(t, db, userID)) != 1 {
+		t.Error("a done email is still listed")
+	}
+
+	// The reader's next email deletes the expired and done rows.
+	var rows int
+	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
+	if rows != 5 {
+		t.Fatalf("%d rows before the next email, want 5", rows)
+	}
+	save(t, db, userID, time.Now(), decision(weekly, "next"))
+	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
+	if rows != 1 {
+		t.Errorf("%d rows after the next email, want the one still kept", rows)
+	}
+
+	// Another reader's held email isn't theirs.
+	other := newTestUser(t, db)
+	keptID := heldEmails(t, db, userID)[0].ID
+	if _, err := repo.HeldEmail(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("HeldEmail of another reader's: %v, want rss.ErrNoRecord", err)
+	}
+	if err := repo.HeldDone(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("HeldDone of another reader's: %v, want rss.ErrNoRecord", err)
+	}
+}

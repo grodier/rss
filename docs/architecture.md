@@ -216,7 +216,9 @@ The routes email links open (`/signup`, `/confirm-email`, `/email-change`, `/wai
 | `POST /settings/log-out-others`, `/settings/debug` | yes | Log out other devices; turn debug mode on or off |
 | `GET /settings/export`, `GET /settings/subscriptions.opml` | yes | OPML export |
 | `GET, POST /settings/import`, `GET /settings/imports/{id}` | yes | OPML import, and an import's progress |
-| `GET /settings/newsletters`, `POST /settings/newsletters/address` | yes, and `requireFeature` (newsletters and `-newsletter-domain`; else 404) | Settings › Newsletters: the reader's address; get it, or a new one |
+| `GET /settings/newsletters`, `POST /settings/newsletters/address` | yes, and `requireFeature` (newsletters and `-newsletter-domain`; else 404) | Settings › Newsletters: the reader's address; get it, or a new one; and their held mail |
+| `GET /settings/newsletters/held/{id}`, `POST …/held/{id}/done`, `…/follow`, `…/block` | yes, and `requireFeature` | A held email (`held_emails`, the reader's own, else 404); `done` is Confirm's ping (204) and Dismiss's form (redirect), `follow` makes and follows the sender's feed, `block` blocks the sender |
+| `GET /settings/newsletters/blocked`, `POST /settings/newsletters/blocked/unblock` | yes, and `requireFeature` | Blocked senders (`newsletter_blocks`) with Unblock, and unfollowed newsletters with Follow again (`POST /feeds/{id}/subscribe`) |
 | `POST /confirm-email/resend` | yes | Email a new confirmation link |
 | `POST /debug/feeds/{id}/inspect`, `/debug/articles/{id}/inspect-page`, `/debug/sites/{id}/discover` | yes | Debug inspectors; save nothing |
 
@@ -258,6 +260,8 @@ users ──< user_tokens
 users ──< user_features (one row per feature a reader has beyond the base app)
 users ──< newsletter_addresses (one current, and the retired ones still receiving)
 newsletter_addresses ──< inbound_emails (received emails waiting for the newsletter runner)
+users ──< held_emails (mail held for the reader: confirmations, Gmail's forwarding confirmation, other mail)
+users ──< newsletter_blocks (senders whose mail is dropped)
 users ──< feeds (owner_id: a reader's newsletter feeds, all on the one internal site, host "newsletters")
 waitlist (no foreign keys: an entry is an address, not an account)
 waitlist ──< invites >── users   (both nullable: the entry it was sent to, the account made with it)
@@ -326,10 +330,13 @@ site_key_rules   (one row: the site-key rules version whose re-key last finished
   `InboundRepository.Store` locks the reader's `users` row, then sums the bytes waiting across all their addresses before inserting, so two emails at once can't both fit under the 50 MiB cap (`rss.InboundPendingMaxBytes`).
   `ResolveAddress` takes a current address, or one retired within `rss.NewsletterRetiredFor`, and checks the reader's `user_features` row in the same query.
   The newsletter runner claims a row with its reader's ID and account address and the address's local part in one statement (`ClaimInbound`), and deletes it once processed (`DeleteInbound`); `next_attempt_at` is both when it's due and the claim's lease.
+- **`held_emails`:** mail held for the reader instead of their timeline (#833), with what Follow sender needs to make its article; other mail is kept 30 days (`rss.HeldOtherFor`), confirmations and Gmail's forwarding confirmation 14 (`rss.HeldConfirmationFor`), until done (`done_at`). There's no sweeper: `SaveNewsletter` deletes the reader's done and expired rows when it processes their next email (`deleteExpiredHeld`), and the page leaves them out (`heldLive`). A unique `(user_id, external_id)` holds an email processed twice once.
+- **`newsletter_blocks`:** a reader's blocked senders, by sender key (`feeds.sender`'s), only for senders without a feed; their mail is dropped before any other rule.
 - **Saving a received email** (#886) is two steps, so the rules that protect readers are tested without a database: `newsletter.Decide` judges the email and returns an `rss.NewsletterDecision`, and `InboundRepository.SaveNewsletter` carries it out, without importing `internal/newsletter`.
-  `Decide` drops mail from the app or failing authentication (`failed_auth`), and Gmail's forwarding confirmation, mail without a From and mail from the reader's own address that isn't a hand-forward (`held`, until #833 holds them); a hand-forward counts only with DMARC passing for the reader's address (`Classify`).
-  Otherwise it decides the feed's key (`feeds.sender`, unique per owner), whether the email may start a feed (a newsletter, a hand-forward, or a confirmation carrying list headers), the feed's title and fields, and the article.
-  `SaveNewsletter`, in one transaction with a key-share lock on the reader's `users` row (so the account isn't deleted under it), adds the article to the reader's feed for that key, or drops it (`muted`) when they've unfollowed it, or starts the feed when the decision allows, or drops it (`held`).
+  `Decide` drops mail from the app or without a From (`failed_auth`), and marks mail failing authentication, Gmail's forwarding confirmation and mail from the reader's own address that isn't a hand-forward to be held whatever the reader's feeds (`HoldNow`); a hand-forward counts only with DMARC passing for the reader's address (`Classify`).
+  Otherwise it decides the feed's key (`feeds.sender`, unique per owner), whether the email may start a feed (a newsletter, a hand-forward, or a confirmation carrying list headers), the feed's title and fields, the article, and how to hold it (`rss.NewsletterHold`: a confirmation with its link, or other mail, with the reason).
+  `SaveNewsletter`, in one transaction with a key-share lock on the reader's `users` row (so the account isn't deleted under it), deletes the reader's expired held mail, then drops mail from a blocked sender (`blocked`), holds `HoldNow` mail (`failed_auth` when unverified, else `held`), adds the article to the reader's feed for that key, or drops it (`muted`) when they've unfollowed it, holds a confirmation when none of the reader's newsletter feeds has a sender address in its organizational domain (`rss.OrgDomain`, compared in Go, as Postgres has no public suffix list), starts the feed when the decision allows, or holds it as other mail (`held`).
+  An article from a sender marks the reader's held confirmations from its organizational domain done.
   A new feed is inserted with `ON CONFLICT (owner_id, sender) DO NOTHING` and selected again, so two first emails at once make one feed; its subscription is inserted directly, since a new newsletter feed has nothing to place and is never enriched.
   The feed's newsletter fields follow its latest email that isn't a hand-forward (the schema's comments say which); its unsubscribe fields come only from mail sent to the reader's address (`ToReader`), and mail forwarded from their inbox marks it forwarded instead.
   The article is saved with `savePlacedArticles(…, placeAsNews)`: at the time received, as news, never backlog, whatever `staleFeedAfter` would say of a feed that gets an issue a week; a view-online link an earlier issue of the feed already has is dropped, so issues never collapse into each other as copies.

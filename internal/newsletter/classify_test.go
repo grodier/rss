@@ -81,6 +81,9 @@ func TestConfirmLink(t *testing.T) {
 		{"gmail-forwarding.eml", GmailForwarding, "https://mail-settings.google.com/mail/vf-%5BABC123%5D-cmVhZGVy"},
 		// The first link whose text or URL looks like confirming.
 		{"confirmation.eml", Confirmation, "https://example.com/s/abc123?t=9"},
+		// Substack's link says so in its text; Mailchimp's only in its URL.
+		{"substack-confirmation.eml", Confirmation, "https://morningledger.substack.com/api/v1/email-confirm?token=abc123"},
+		{"mailchimp-confirmation.eml", Confirmation, "https://fieldnotes.us1.list-manage.com/subscribe/confirm?u=abc&id=def&e=xyz"},
 		{"pass.eml", Newsletter, ""},
 	}
 	for _, tt := range tests {

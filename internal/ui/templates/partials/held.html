@@ -1,0 +1,48 @@
+{{/* Mail held for the reader on Settings › Newsletters (#833), and a held
+     email's page. Data is an rss.HeldEmail. Confirm opens the publisher's
+     page in a new tab, never followed by us, and pings the email done
+     (read-pings.ts sends it as a beacon, as Firefox sends no pings). */}}
+
+{{define "held-confirm"}}<a class="btn btn-primary btn-sm" href="{{.ActionURL}}" target="_blank" rel="noopener noreferrer" ping="/settings/newsletters/held/{{.ID}}/done">Confirm on {{.ActionHost}} ↗</a>{{end}}
+
+{{define "held-dismiss"}}
+<form action="/settings/newsletters/held/{{.ID}}/done" method="post">
+  <input type="hidden" name="return_to" value="/settings/newsletters" />
+  <button class="btn-sm" type="submit">Dismiss</button>
+</form>
+{{end}}
+
+{{/* A held email's page's actions: what can be done about it. */}}
+{{define "held-actions"}}
+<div class="held-actions">
+  {{if .ActionURL}}{{template "held-confirm" .}}{{end}}
+  {{if .CanFollow}}
+  <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">
+    <button class="btn-sm{{if not .ActionURL}} btn-primary{{end}}" type="submit">Follow sender</button>
+  </form>
+  {{end}}
+  {{if .FeedID}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>{{end}}
+  {{if ne .Kind "other"}}{{template "held-dismiss" .}}{{end}}
+  {{if .CanBlock}}
+  <form action="/settings/newsletters/held/{{.ID}}/block" method="post">
+    <input type="hidden" name="return_to" value="/settings/newsletters" />
+    <button class="btn-sm btn-danger-quiet" type="submit">Block</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+
+{{/* A row on Settings › Newsletters: who it's from, what it's about and
+     when it came, then one action: Confirm for a confirmation, else Open. */}}
+{{define "held-row"}}
+<li class="held-row">
+  {{template "avatar" (avatar .Sender .Name "")}}
+  <span class="held-row-text">
+    <a class="held-row-subject" href="/settings/newsletters/held/{{.ID}}">{{or .Subject "(No subject)"}}</a>
+    <span class="hint">{{.Name}} · {{template "since-date" .ReceivedAt}}{{if .Unverified}} · <span class="held-unverified">Couldn't verify sender</span>{{end}}</span>
+  </span>
+  <span class="held-row-action">
+    {{if .ActionURL}}{{template "held-confirm" .}}{{else}}<a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">Open</a>{{end}}
+  </span>
+</li>
+{{end}}

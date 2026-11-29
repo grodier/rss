@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"{{template "html-theme" .Nav}}>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Paper Round - {{or .Held.Subject "Held email"}}</title>
+  {{template "assets" "held"}}
+  {{template "app-head" .Nav}}
+  {{template "reading-font"}}
+</head>
+
+<body>
+  <div class="shell">
+    {{template "app-nav" .Nav}}
+
+    <main class="column">
+      {{with .Flash}}
+      <div class="flash">{{.}}</div>
+      {{end}}
+      {{$h := .Held}}
+      <article class="reader held-email">
+        <p class="held-back"><a href="/settings/newsletters">Newsletters</a></p>
+        <p class="reader-meta">
+          {{template "avatar" (avatar $h.Sender $h.Name "")}}
+          <span class="held-from"><span class="held-name">{{$h.Name}}</span>{{if $h.FromName}} <span class="held-address">{{$h.FromAddress}}</span>{{end}}</span>
+        </p>
+        <h1>{{or $h.Subject "(No subject)"}}</h1>
+        <p class="reader-dateline">{{template "local-time" $h.ReceivedAt}}</p>
+        {{if $h.Unverified}}
+        <p class="held-warning" role="note"><strong>We couldn't verify who sent this.</strong> It may not be from {{$h.FromAddress}}. Don't open its links or reply with personal details.</p>
+        {{end}}
+        {{template "held-actions" $h}}
+        {{with .Debug}}{{template "debug-panel" (debugPanel "held email" .)}}{{end}}
+        {{if .Body}}
+        <div class="article-body">{{.Body}}</div>
+        {{else}}
+        <p class="empty">This email has no text.</p>
+        {{end}}
+      </article>
+    </main>
+  </div>
+</body>
+
+</html>

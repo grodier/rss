@@ -134,7 +134,13 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Saved             bool
 		Starred           bool
 		ReturnTo          string
-		Debug             *articleDebugView
+		// ShareURL is what Share shares, "" for no Share: never a
+		// newsletter's links, which can be personal (#832).
+		ShareURL string
+		// Reply is Reply by email's mailto: link, for a newsletter whose
+		// Reply-To parses; "" for none.
+		Reply string
+		Debug *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
 		Article:           article,
@@ -150,6 +156,12 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Starred:           starred[article.ID],
 		ReturnTo:          r.URL.RequestURI(),
 		Debug:             debug,
+	}
+	if feed.IsNewsletter() {
+		data.Reply = replyURL(feed.ReplyTo, article.DisplayTitle())
+		data.Icons = nil // its internal site has no icon
+	} else {
+		data.ShareURL = article.CanonicalURL
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "article.html", data); err != nil {

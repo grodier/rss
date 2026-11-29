@@ -366,6 +366,42 @@
     margin-block-start: 0.125rem;
   }
 
+  /* My feeds' Newsletters kind starts with the reader's address (#832):
+     one quiet line, "Your address", the address in the text's color with
+     its icon-only Copy (settings.css's .address-text), and a link to
+     Settings › Newsletters at the end. It wraps under its label on phones. */
+  .feeds-address {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
+    padding: 0.875rem 1rem 1rem;
+    color: var(--text-2);
+    font-size: 0.875rem;
+  }
+
+  .feeds-address-label {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  .feeds-address .copy-field {
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 0.125rem;
+    min-inline-size: 0;
+  }
+
+  .feeds-address .copy-button {
+    margin-block: -0.5rem;
+  }
+
+  .feeds-address-settings {
+    margin-inline-start: auto;
+    color: var(--text-2);
+  }
+
   /* The address as text that selects whole on focus (copy-field.ts), not a
      field to type in. It's as wide as the address (size, and field-sizing
      where it's supported), so Copy follows it. */

@@ -59,4 +59,16 @@
     background: var(--tone-6-bg);
     color: var(--tone-6);
   }
+
+  /* The envelope after a newsletter's name (partials/newsletter_mark.html):
+     the name's size, in the muted color, so it marks the name without
+     competing with it. */
+  .newsletter-mark .icon {
+    display: inline-block;
+    inline-size: 0.95em;
+    block-size: 0.95em;
+    vertical-align: -0.1em;
+    color: var(--text-3);
+    stroke-width: 2;
+  }
 }

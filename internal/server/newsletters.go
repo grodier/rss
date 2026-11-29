@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/mail"
+	"net/url"
 	"strings"
 
 	"github.com/grodier/rss/internal/httpserve"
@@ -205,4 +207,20 @@ func (s *Server) settingsNewsletterAddressHandler(w http.ResponseWriter, r *http
 	default:
 		s.serverErrorHTML(w, r, err)
 	}
+}
+
+// replyURL is Reply by email's mailto: link for a newsletter's article
+// (#832): to the feed's Reply-To (rss.Feed.ReplyTo, which is From when the
+// email had none), with the subject "Re: <title>". Only the address's
+// addr-spec is used, escaped, so a Reply-To like a@x?bcc=y can't add
+// fields; one that doesn't parse gives "", for no link.
+func replyURL(replyTo, title string) string {
+	addr, err := mail.ParseAddress(replyTo)
+	if err != nil {
+		return ""
+	}
+	// RFC 6068 wants spaces as %20: some mail apps show a + as is.
+	subject := strings.ReplaceAll(url.Values{"subject": {"Re: " + title}}.Encode(), "+", "%20")
+	u := url.URL{Scheme: "mailto", Opaque: url.PathEscape(addr.Address), RawQuery: subject}
+	return u.String()
 }

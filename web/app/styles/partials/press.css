@@ -22,10 +22,15 @@
     border-color: color-mix(in srgb, var(--text) 40%, transparent);
   }
 
-  :is(.save-button, .star-button, .share-button, .row-icon-btn, .reorder-handle, .password-toggle):active:not(
-      :disabled,
-      [aria-disabled="true"]
-    ) {
+  :is(
+      .save-button,
+      .star-button,
+      .share-button,
+      .reply-button,
+      .row-icon-btn,
+      .reorder-handle,
+      .password-toggle
+    ):active:not(:disabled, [aria-disabled="true"]) {
     background: var(--surface);
   }
 
@@ -72,12 +77,13 @@
       transition-duration: var(--duration-press);
     }
 
-    :is(.save-button, .star-button, .share-button, .row-icon-btn, .reorder-handle, .password-toggle) .icon,
+    :is(.save-button, .star-button, .share-button, .reply-button, .row-icon-btn, .reorder-handle, .password-toggle)
+      .icon,
     .rail-links a .icon {
       transition: transform var(--duration-quick) var(--ease-out);
     }
 
-    :is(.save-button, .star-button, .share-button, .row-icon-btn, .reorder-handle):active:not(
+    :is(.save-button, .star-button, .share-button, .reply-button, .row-icon-btn, .reorder-handle):active:not(
         :disabled,
         [aria-disabled="true"]
       )

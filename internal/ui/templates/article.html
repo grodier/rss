@@ -17,8 +17,8 @@
     <main class="column">
       <article class="reader">
         <p class="reader-meta">
-          {{template "avatar" (avatar .Feed.SiteID (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
-          <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}</a>
+          {{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
+          <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
         </p>
         {{- /* A post (the feed gave no title) has no headline of its own: its
              heading names it for the outline without repeating its text. */}}
@@ -28,7 +28,11 @@
           {{- if and .Article.Authors (not .Article.PublishedAt.IsZero)}} <span aria-hidden="true">·</span> {{end}}
           {{- if not .Article.PublishedAt.IsZero}}{{if .Article.PublishedDateOnly}}{{template "local-day" .Article.PublishedAt}}{{else}}{{template "local-time" .Article.PublishedAt}}{{end}}{{end -}}
         </p>{{end}}
-        {{template "article-actions" .}}
+        {{- /* The article's actions (partials/save_button.html), then a
+             newsletter's Reply by email, an icon button like them. */}}
+        <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}
+          {{- with .Reply}}<a class="reply-button" href="{{.}}" aria-label="Reply by email" title="Reply by email">{{template "icon-reply"}}</a>{{end -}}
+        </div>
         {{with .Debug}}
         <details class="debug" id="debug"{{if .Open}} open{{end}}>
           <summary>Debug: article</summary>
@@ -89,7 +93,12 @@
         {{else}}
         <p class="empty">This article has no text in its feed.</p>
         {{end}}
-        {{if .Article.URL}}
+        {{if not .Article.URL}}
+        {{else if .Feed.IsNewsletter}}
+        {{- /* A newsletter's link is its view-online page: its site is the
+             internal one, which has no page to name. */}}
+        <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Read online ↗</a></p>
+        {{else}}
         <p class="reader-foot"><a class="btn btn-truncate" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
         {{end}}
       </article>

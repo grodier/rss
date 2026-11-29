@@ -21,7 +21,7 @@
 
       <section class="profile">
         <div class="profile-top">
-          {{template "avatar" (avatar .Feed.SiteID (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
+          {{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
           {{if or .Follow.Following .Feed.GoneAt.IsZero}}
           <div class="head-actions">
             {{if .Follow.Following}}<a class="btn btn-sm" href="/feeds/{{.Feed.ID}}/edit?return_to=/feeds/{{.Feed.ID}}">Edit</a>{{end}}
@@ -29,6 +29,16 @@
           </div>
           {{end}}
         </div>
+        {{if .Feed.IsNewsletter}}
+        {{- /* A newsletter (#832): who sends it, and nothing about fetching,
+             since it arrives by email. Its internal site has no page. */}}
+        <h1>{{or .Name .Feed.Title .Feed.Url}} {{template "newsletter-mark"}}</h1>
+        {{if .Name}}<p class="profile-sub">Feed title “{{or .Feed.Title .Feed.Url}}”</p>{{end}}
+        <p class="facts">
+          {{with .Feed.SenderAddress}}<span>{{template "icon-mail"}}<span>From <span class="sender-address">{{.}}</span></span></span>{{end}}
+          {{if .Feed.Forwarded}}<span>{{template "icon-forward"}}<span>Forwarded from your inbox</span></span>{{end}}
+        </p>
+        {{else}}
         <h1>{{or .Name .Feed.Title .Feed.Url}}</h1>
         <p class="profile-sub">From <a href="/sites/{{.Site.ID}}">{{siteName .Site}}</a>{{if .Name}} · Feed title “{{or .Feed.Title .Feed.Url}}”{{end}}</p>
         {{with .Feed.Description}}
@@ -43,7 +53,9 @@
           <span>{{template "icon-activity"}}<span>{{postingRate .Feed.PostsPerWeek}}</span></span>
           {{end}}
         </p>
-        {{if not .Feed.GoneAt.IsZero}}
+        {{end}}
+        {{if .Feed.IsNewsletter}}
+        {{else if not .Feed.GoneAt.IsZero}}
         <p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it.</p>
         {{else}}
         {{if eq .Feed.ConsecutiveFailures 1}}

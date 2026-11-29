@@ -26,6 +26,7 @@ var templateFuncs = template.FuncMap{
 	"assetTags":   assetTags,
 	"avatar":      avatar,
 	"avatarTone":  avatarTone,
+	"feedAvatar":  feedAvatar,
 	"debugPanel":  newDebugPanel,
 	"discoverRow": newDiscoverRow,
 	"emptyState":  newEmptyState,
@@ -162,6 +163,16 @@ type avatarView struct {
 // (from siteIconURLs) or "".
 func avatar(id, name, iconURL string) avatarView {
 	return avatarView{Tone: avatarTone(id), Letter: monogram(name), IconURL: iconURL}
+}
+
+// feedAvatar is a feed's avatar: its site's, except that a newsletter's
+// tint comes from the feed's own ID, since every newsletter belongs to the
+// one internal site (#832).
+func feedAvatar(feed rss.Feed, name, iconURL string) avatarView {
+	if feed.IsNewsletter() {
+		return avatar(feed.ID, name, "")
+	}
+	return avatar(feed.SiteID, name, iconURL)
 }
 
 // avatarTone picks the avatar tint for an ID, from 1 to avatarTones: a site's

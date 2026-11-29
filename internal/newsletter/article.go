@@ -5,12 +5,12 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/grodier/rss/internal/ingest"
 	"github.com/grodier/rss/internal/rss"
+	"github.com/grodier/rss/internal/sanitize"
 	"golang.org/x/net/html"
 )
 
@@ -34,16 +34,11 @@ func ViewOnlineURL(e rss.Email) string {
 	return ""
 }
 
-// maxPixel is the largest an image can be, in either dimension, and still be
-// a tracking pixel or a spacer rather than a picture.
-const maxPixel = 3
-
 // FirstImage returns the email's first real image: the first <img> with an
-// absolute http(s) src that isn't a tracking pixel or spacer (3 px or less
-// wide or tall, by its attributes or inline style), "" when there's none. It
-// becomes the article's image, so Cards show newsletters with pictures;
-// enrichment never fetches a newsletter's links. #831's
-// sanitize.IsTrackingPixel replaces the size check once it merges.
+// absolute http(s) src that isn't a tracking pixel or spacer (see
+// sanitize.IsTrackingPixel), "" when there's none. It becomes the article's
+// image, so Cards show newsletters with pictures; enrichment never fetches a
+// newsletter's links.
 func FirstImage(e rss.Email) string {
 	z := html.NewTokenizer(strings.NewReader(e.HTML))
 	for {
@@ -58,55 +53,31 @@ func FirstImage(e rss.Email) string {
 		if tok.Data != "img" {
 			continue
 		}
-		var src, width, height, style string
+		var src string
 		for _, a := range tok.Attr {
-			switch a.Key {
-			case "src":
+			if a.Key == "src" {
 				src = strings.TrimSpace(a.Val)
-			case "width":
-				width = a.Val
-			case "height":
-				height = a.Val
-			case "style":
-				style = a.Val
 			}
 		}
 		if !strings.HasPrefix(src, "https://") && !strings.HasPrefix(src, "http://") {
 			continue
 		}
-		if tiny(width) || tiny(height) || tiny(styleValue(style, "width")) || tiny(styleValue(style, "height")) {
+		if sanitize.IsTrackingPixel(tok.Attr) {
 			continue
 		}
 		return src
 	}
 }
 
-// tiny reports whether a size, "1", "1px" or " 0 ", is maxPixel or less. An
-// empty or unreadable size isn't tiny.
-func tiny(size string) bool {
-	size = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(size)), "px")
-	n, err := strconv.ParseFloat(strings.TrimSpace(size), 64)
-	return err == nil && n <= maxPixel
-}
-
-// styleValue returns a property's value in an inline style, "" when it's
-// not there.
-func styleValue(style, property string) string {
-	for _, decl := range strings.Split(style, ";") {
-		k, v, ok := strings.Cut(decl, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(k), property) {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
-}
-
-// Excerpt returns the article's excerpt: the text of the email's first
-// paragraph with any, else its first line of text, cut as feeds' excerpts
-// are (rss.Shorten to ingest.ExcerptLen). #831's sanitize.Preheader comes
-// first once it merges.
+// Excerpt returns the article's excerpt: the email's preheader (see
+// sanitize.Preheader), the preview text its sender wrote for it, else the
+// text of its first paragraph with any, else its first line of text, cut as
+// feeds' excerpts are (rss.Shorten to ingest.ExcerptLen).
 func Excerpt(e rss.Email) string {
-	text := firstParagraph(e.HTML)
+	text := sanitize.Preheader(e.HTML)
+	if text == "" {
+		text = firstParagraph(e.HTML)
+	}
 	if text == "" {
 		for _, line := range strings.Split(htmlText(e.HTML), "\n") {
 			if text = strings.Join(strings.Fields(line), " "); text != "" {

@@ -1,0 +1,26 @@
+<html><head><meta charset="utf-8"><style>body{font-family:Georgia,serif} pre{background:#f4f4f4}</style></head><body>
+<div class="email-body-content" style="max-width:600px;margin:0 auto">
+<div style="display:none;font-size:0;max-height:0">Notes from a week of fixing a slow query, with the plan that fixed it.</div>
+<p>Hello again,</p>
+<p>This week I chased a slow query in a side project, and the fix turned out to be a single index. Here's what I looked at, in order, in case it saves you an afternoon.</p>
+<h2>The symptom</h2>
+<p>The archive page took four seconds. The query behind it read the whole table:</p>
+<pre><code class="language-sql">SELECT id, title FROM posts
+WHERE author_id = $1
+ORDER BY published_at DESC
+LIMIT 20;</code></pre>
+<h2>What the plan said</h2>
+<p>A sequential scan, as expected. Here's the before and after:</p>
+<table><thead><tr><th>Plan</th><th>Rows read</th><th>Time</th></tr></thead><tbody><tr><td>Before</td><td>412,000</td><td>3.9 s</td></tr><tr><td>After</td><td>20</td><td>0.4 ms</td></tr></tbody></table>
+<p>The index was on <code>(author_id, published_at DESC)</code>. If you want the long version, I wrote it up <a href="https://quietbytes.example.dev/posts/one-index">on the blog</a>, and there's an <a href="#appendix">appendix below</a>.</p>
+<ol><li>Read the plan before guessing.</li><li>Index the order you sort by.</li><li>Check the plan again.</li></ol>
+<p>Thanks for reading,<br>Priya</p>
+<hr>
+<p id="appendix"><em>Appendix:</em> the table had no index on <code>published_at</code> at all, which surprised me more than it should have.</p>
+</div>
+<div class="footer" style="font-size:12px;color:#666;text-align:center;margin-top:32px">
+<p>You're receiving this because you subscribed to Quiet Bytes. <a href="https://buttondown.example.com/unsubscribe/00000000-0000-0000-0000-000000000000">Unsubscribe</a> · <a href="https://buttondown.example.com/quietbytes/archive/one-index">View in browser</a></p>
+<p><a href="https://buttondown.example.com/refer/quietbytes">Powered by Buttondown</a>, the easiest way to start and grow your newsletter.</p>
+</div>
+<img src="https://buttondown.example.com/emails/00000000/open" alt="" style="width:1px;height:1px">
+</body></html>

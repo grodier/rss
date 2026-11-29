@@ -363,6 +363,34 @@
     color: var(--text-3);
   }
 
+  /* A newsletter's small images (sanitize's markIcons) sit in their line,
+     at the height of the text. */
+  .article-body img.email-icon {
+    display: inline-block;
+    inline-size: auto;
+    block-size: 1.25em;
+    vertical-align: -0.25em;
+  }
+
+  /* A newsletter's footer (sanitize's quietFooter): its unsubscribe link and
+     address, set apart as small, quiet text after a rule. */
+  .article-body .email-foot {
+    margin-block-start: 2.5rem;
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--border);
+    color: var(--text-2);
+    font-family: var(--font);
+    font-size: 0.8125rem;
+  }
+
+  .article-body .email-foot > * + * {
+    margin-block-start: 0.75em;
+  }
+
+  .article-body .email-foot a {
+    color: inherit;
+  }
+
   /* A short centered rule, like a section break in print. */
   .article-body hr {
     inline-size: 4rem;

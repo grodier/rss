@@ -219,6 +219,25 @@ func TestArticleHandlerRelativeURLsUseFeedURLWithoutArticleURL(t *testing.T) {
 	assertBodyContains(t, rr.Body.String(), `src="https://example.com/pic.png"`)
 }
 
+// A newsletter's article gets the email pass: its hidden preview text goes,
+// and a relative link isn't resolved into a link inside the app.
+func TestArticleHandlerNewsletter(t *testing.T) {
+	content := `<div style="display:none">Preview text</div><p>Body <a href="/settings/delete">text</a>.</p>`
+	newsletter := articleServer(t, rss.Article{Title: "Issue 1", Content: content}, nil, nil, nil)
+	newsletter.services.FeedService = &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
+		return rss.Feed{ID: id, Title: "Letters", OwnerID: "u1", SiteID: testSiteID}, nil
+	}}
+	body := serveArticle(t, newsletter, testArticleID).Body.String()
+	if strings.Contains(body, "Preview text") || strings.Contains(body, "/settings/delete") {
+		t.Errorf("a newsletter shows its hidden text or a relative link: %s", body)
+	}
+	assertBodyContains(t, body, "Body text.")
+
+	// A feed's article doesn't: its relative link resolves.
+	body = serveArticle(t, articleServer(t, rss.Article{Title: "Issue 1", Content: content}, nil, nil, nil), testArticleID).Body.String()
+	assertBodyContains(t, body, `href="https://example.com/settings/delete"`)
+}
+
 func TestArticleHandlerLeadImage(t *testing.T) {
 	const image = "https://example.com/lead.jpg"
 	tests := []struct {

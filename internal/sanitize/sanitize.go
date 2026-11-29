@@ -30,6 +30,8 @@ func newPolicy() *bluemonday.Policy {
 	p.AllowAttrs("data-social").Matching(regexp.MustCompile(`^(x|bluesky)$`)).OnElements("figure")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^social-(foot|missing)$`)).OnElements("p")
 	p.AllowAttrs("class").Matching(regexp.MustCompile(`^social-(name|handle|network)$`)).OnElements("span")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^email-foot$`)).OnElements("aside")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^email-icon$`)).OnElements("img")
 	p.AllowAttrs("data-local").Matching(regexp.MustCompile(`^$`)).OnElements("time")
 	p.AllowAttrs("data-embed").Matching(regexp.MustCompile(`^(youtube|vimeo)$`)).OnElements("figure")
 	p.AllowAttrs("data-lang").Matching(languageNames).OnElements("pre")

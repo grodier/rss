@@ -50,6 +50,8 @@ func TestFirstImage(t *testing.T) {
 		{`<img src="https://e.example/a.png" width="3">`, ""},
 		{`<img src="https://e.example/a.png" height="0px">`, ""},
 		{`<img src="https://e.example/a.png" style="height:1px">`, ""},
+		{`<img src="https://e.us1.list-manage.com/track/open.php?u=a"><img src="https://e.example/b.png">`, "https://e.example/b.png"}, // an unsized open pixel
+		{`<img src="https://e.example/spacer.gif" width="20"><img src="https://e.example/b.png">`, "https://e.example/b.png"},
 		{`<img src="data:image/gif;base64,R0lG">`, ""},
 		{`<p>No images.</p>`, ""},
 	}
@@ -69,6 +71,10 @@ func TestExcerpt(t *testing.T) {
 	// A text email is wrapped in paragraphs by Parse.
 	if got, want := Excerpt(load(t, "text-only.eml")), "Un café <noir>. Second line."; got != want {
 		t.Errorf("Excerpt(text) = %q, want %q", got, want)
+	}
+	// The preheader comes first: the sender wrote it as the preview.
+	if got, want := Excerpt(rss.Email{HTML: `<div style="display:none">Preview &zwnj;&nbsp;&zwnj;</div><p>First paragraph.</p>`}), "Preview"; got != want {
+		t.Errorf("Excerpt(preheader) = %q, want %q", got, want)
 	}
 	// No paragraphs: the first line of text.
 	if got, want := Excerpt(rss.Email{HTML: "<div>\n<span>  First line </span><br>Second</div>"}), "First line"; got != want {

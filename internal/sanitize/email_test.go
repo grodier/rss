@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/email/*.golden.html")
@@ -236,5 +237,49 @@ func TestEmailDocument(t *testing.T) {
 		`<body><!--[if mso]><table><tr><td>Outlook only</td></tr></table><![endif]--><p>Body.</p></body></html>`)
 	if got != "<p>Body.</p>" {
 		t.Errorf("Email = %q, want only the body's paragraph", got)
+	}
+}
+
+func TestEmailFooter(t *testing.T) {
+	// Where each fixture's footer starts ("" for a row of icons), and the
+	// last text before it.
+	starts := map[string][2]string{
+		"substack":   {"© 2026 Marin Holt", "Share"},
+		"ghost":      {"Night Trains, Weekly © 2026", "Join the discussion"},
+		"beehiiv":    {"", "Share Field Notes"},
+		"buttondown": {"You're receiving this", "Appendix"},
+		"mailchimp":  {"", "See all events"},
+		"kit":        {"12 Example Road", "Draw something small today"},
+	}
+	for _, f := range emailFixtures {
+		raw, err := os.ReadFile(filepath.Join("testdata", "email", f.name+".html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		root, err := parse(cleanEmail(string(raw), f.subject))
+		if err != nil {
+			t.Fatal(err)
+		}
+		foot := footer(root)
+		if len(foot) == 0 {
+			t.Errorf("%s: no footer", f.name)
+			continue
+		}
+		want := starts[f.name]
+		first := visibleText(textContent(foot[0]))
+		if foot[0].DataAtom != atom.Hr && !strings.HasPrefix(first, want[0]) {
+			t.Errorf("%s: footer starts with %q, want %q", f.name, first, want[0])
+		}
+		if prev := foot[0].PrevSibling; prev == nil || !strings.Contains(textContent(prev), want[1]) {
+			t.Errorf("%s: the block before the footer isn't the one with %q", f.name, want[1])
+		}
+	}
+
+	// No unsubscribe, or nothing before it: no footer.
+	for _, raw := range []string{`<p>One.</p><p>Two.</p>`, `<p>Unsubscribe here.</p>`} {
+		root, _ := parse(raw)
+		if foot := footer(root); foot != nil {
+			t.Errorf("footer(%q) = %d blocks, want none", raw, len(foot))
+		}
 	}
 }

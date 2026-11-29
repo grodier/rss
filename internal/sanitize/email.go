@@ -425,7 +425,12 @@ func flatten(n *html.Node, layout map[*html.Node]bool) {
 			case c.DataAtom == atom.Font:
 				unwrap(c)
 			case c.DataAtom == atom.Table && !layout[c]:
-			case unwrapped[c.DataAtom] && !inDataTable(c, layout):
+			case inDataTable(c, layout):
+			case c.DataAtom == atom.Td, c.DataAtom == atom.Th:
+				// Left for its row (see unwrapRow).
+			case c.DataAtom == atom.Tr:
+				unwrapRow(c)
+			case unwrapped[c.DataAtom]:
 				paragraphs(c)
 				unwrap(c)
 			}
@@ -435,6 +440,67 @@ func flatten(n *html.Node, layout map[*html.Node]bool) {
 	if n.Parent == nil {
 		paragraphs(n)
 	}
+}
+
+// unwrapRow replaces the layout row tr with its cells' content: one line
+// (see joinRow), or each cell's content in turn.
+func unwrapRow(tr *html.Node) {
+	if joinRow(tr) {
+		return
+	}
+	for c := tr.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode && (c.DataAtom == atom.Td || c.DataAtom == atom.Th) {
+			paragraphs(c)
+			unwrap(c)
+		}
+		c = next
+	}
+	paragraphs(tr)
+	unwrap(tr)
+}
+
+// joinRow replaces the layout row tr with one paragraph of its cells'
+// content, a space between cells, when every cell holds only text and inline
+// elements (see isPhrasing): a line split into cells, like an avatar beside
+// a name or a row of icons and links, reads as one line. It reports whether
+// it did.
+func joinRow(tr *html.Node) bool {
+	var cells []*html.Node
+	for c := tr.FirstChild; c != nil; c = c.NextSibling {
+		switch {
+		case c.Type == html.ElementNode && (c.DataAtom == atom.Td || c.DataAtom == atom.Th):
+			for k := c.FirstChild; k != nil; k = k.NextSibling {
+				if k.Type != html.CommentNode && !isPhrasing(k) {
+					return false
+				}
+			}
+			if !isBlankNode(c) {
+				cells = append(cells, c)
+			}
+		case c.Type == html.TextNode && isBlankText(c), c.Type == html.CommentNode:
+		default:
+			return false
+		}
+	}
+	if len(cells) < 2 {
+		return false
+	}
+	p := newElement(atom.P)
+	for i, cell := range cells {
+		if i > 0 {
+			p.AppendChild(&html.Node{Type: html.TextNode, Data: " "})
+		}
+		for k := cell.FirstChild; k != nil; {
+			next := k.NextSibling
+			cell.RemoveChild(k)
+			p.AppendChild(k)
+			k = next
+		}
+	}
+	tr.Parent.InsertBefore(p, tr)
+	tr.Parent.RemoveChild(tr)
+	return true
 }
 
 // inDataTable reports whether n, a table part, belongs to a data table: a
@@ -666,4 +732,109 @@ func dropTitle(root *html.Node, title string) {
 			return
 		}
 	}
+}
+
+// unsubscribeWords match the text or address of a link that unsubscribes or
+// manages a subscription, which every bulk email's footer holds.
+var unsubscribeWords = regexp.MustCompile(`(?i)unsubscribe|opt[ -]?out|(?:email|subscription|your) preferences|manage (?:your )?subscription|update your profile|disable_email`)
+
+// footerWords match the other things an email's footer says.
+var footerWords = regexp.MustCompile(`(?i)©|&copy;|\bcopyright\b|all rights reserved|you(?:'re| are) receiving|you received this|(?:was|were) sent to|our mailing address|powered by|built with|sent (?:by|with)|view (?:it |this (?:email |post )?)?(?:online|in (?:your |a )?browser)|start writing|get the app|forwarded this|\b[A-Z]{2} \d{5}\b|\b\d{5}(?:-\d{4})?\b`)
+
+// footer returns the blocks of root that make the email's footer, in order:
+// from the last block with an unsubscribe link or words (see
+// unsubscribeWords) to the end, and the blocks right before it that read
+// like a footer (see isFooterBlock). It returns nil when there is no
+// unsubscribe block, or when the footer would be the whole email.
+func footer(root *html.Node) []*html.Node {
+	bs := blocks(root)
+	last := -1
+	for i, b := range bs {
+		if mentionsUnsubscribe(b) {
+			last = i
+		}
+	}
+	if last < 0 {
+		return nil
+	}
+	start := last
+	for start > 0 && isFooterBlock(bs[start-1]) {
+		start--
+	}
+	if start == 0 {
+		return nil
+	}
+	return bs[start:]
+}
+
+// mentionsUnsubscribe reports whether the block n's text, or the address of
+// a link in it, is about unsubscribing (see unsubscribeWords).
+func mentionsUnsubscribe(n *html.Node) bool {
+	if unsubscribeWords.MatchString(textContent(n)) {
+		return true
+	}
+	var walk func(*html.Node) bool
+	walk = func(n *html.Node) bool {
+		if n.Type == html.ElementNode && n.DataAtom == atom.A {
+			if href, ok := attr(n, "href"); ok && unsubscribeWords.MatchString(href) {
+				return true
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(n)
+}
+
+// isFooterBlock reports whether the block n reads like part of a footer: a
+// rule, a short block whose text has footer words (see footerWords), or a
+// block of links with no text of their own (a row of social icons).
+func isFooterBlock(n *html.Node) bool {
+	if n.Type != html.ElementNode {
+		return false
+	}
+	if n.DataAtom == atom.Hr {
+		return true
+	}
+	text := visibleText(textContent(n))
+	if len(text) <= 400 && footerWords.MatchString(text) {
+		return true
+	}
+	return onlyLinks(n) && len(text) <= 80
+}
+
+// onlyLinks reports whether n is a row of links: everything it shows is
+// inside links, and it holds two or more, or links with no text (icons). A
+// lone link with text is a call to action, not a footer's row.
+func onlyLinks(n *html.Node) bool {
+	links, texts := 0, 0
+	var walk func(*html.Node) bool
+	walk = func(n *html.Node) bool {
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case c.Type == html.TextNode:
+				if strings.Trim(visibleText(c.Data), " ·|•-–—") != "" {
+					return false
+				}
+			case c.Type != html.ElementNode:
+			case c.DataAtom == atom.A:
+				links++
+				if visibleText(textContent(c)) != "" {
+					texts++
+				}
+			case c.DataAtom == atom.Img:
+				return false
+			default:
+				if !walk(c) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return walk(n) && (links >= 2 || links > texts)
 }

@@ -679,7 +679,7 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   The address is a row's value under "Your address", in the text's color with an icon-only Copy right after it, and "Replace your address" is a row with its hint and Get a new address; before there's an address, one row says "None yet" beside Get your address.
   It looks like the rest of Settings, is compact on phones (the planning prototype's filled box was heavy and tall there), and #833's sections can follow as more rows.
   Rejected: the address as the page's subject, in the display face under the head (it reads as a profile, and would compete with #833's sections), and the share page's copy field with Home's centered empty state (the prototype's heavy box and stacked center).
-  #832's address line on My feeds' Newsletters view and #836's site pages reuse the treatment: the address as text, then the icon-only Copy (`copy-field.ts`, with `data-copy-what`).
+  #832's address row on My feeds' Newsletters view and #836's site pages reuse the treatment: the address as text, then the icon-only Copy (`copy-field.ts`, with `data-copy-what`).
   Addresses turn off Inter's contextual alternates (`font-variant-ligatures: no-contextual`), which drew the x in `sam.k7x2m9` as a multiplication sign.
 - **Newsletters from new senders are followed automatically; everything else waits** (#829, #833).
   The reader signed up on purpose, so a newsletter's first issue goes straight to the timeline.
@@ -716,6 +716,12 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   A newsletter forwarded from the reader's own inbox is never unsubscribed from here: its unsubscribe link belongs to their inbox, so the feed is marked as forwarded and unfollowing only stops it in Paper Round (#829, #835).
 - **Replying opens the reader's own mail app** (#832): a `mailto:` link to the newsletter's Reply-To.
   No reader we looked at sends replies; sending from the app would make every address a way to send mail, and replies to replies would come back as articles.
+- **A newsletter reads like everything else, marked only by an envelope after its name** (#832, the owner's picks at its design checkpoint: prototype A's article page and prototype B's My feeds, of three prototypes).
+  The envelope follows the name in a row's kicker and "Also in" line, on the article page, the feed page and My feeds, inside the name's link, and a long name is cut before it, never it.
+  The article page adds Reply by email as an icon beside Star and Save, at their weight, with no sender line: the envelope already says it's a newsletter, and its feed page says who sends it.
+  Its link to the email's page on the web reads "Open web version ↗": "Read online" (the planning prototype's) reads oddly to someone already online, and naming the link's host would often show a mail platform's tracking domain.
+  In My feeds a newsletter's row says "From <its sender's address>" where a web feed names its site, on one line cut short with the whole address in its title, and the Newsletters kind starts with the address as a Settings row (#827's treatment, with a hint and Manage), which explains itself to a reader who was just given newsletters.
+  Rejected: Reply as a text link beside the web version or as a small outlined button, the sender's address in the dateline or on its own line ("Newsletter from" repeated the envelope), only the sender's domain in My feeds, and the address as one quiet line or only a Copy address button beside the kinds' tabs.
 - **We never forward mail out** (#834).
   Readers who want newsletters in both places subscribe with their own address and forward a copy with their mail app's filter, which the forwarding guide explains.
   Forwarding out would fail senders' authentication, put our sending domain's reputation behind every newsletter, and use up the email provider's limits.
@@ -1282,6 +1288,7 @@ A modern, minimal look modelled on social timelines, from the redesign in #181, 
   - The logo is a file the stylesheet uses as a mask in the text color, not inline SVG or a `data:` URL, which the CSP blocks (see "Frontend assets"); X's and Bluesky's are the app's only third-party logos, as video previews name their site in words.
   - Rejected: an attributed pull quote in the article's own blockquote style (it looked like the author's own quote, the problem being fixed), click-to-load of X's own embed (it lets X track the reader once clicked, needs a frame host in the CSP and a script, and X's hosts couldn't be tested), a letter avatar and a picture placeholder (above), the card at the column's start (a ragged gap beside it) and a tinted panel without a border (it read as an aside, and nearly vanished in Dark).
 - **Avatars are letters on a tint chosen by site** (`avatarTone`), so a site's feeds share a color, for sites without a usable icon (below).
+- **A newsletter's avatar takes its tint from the feed, not the site** (#832): every newsletter belongs to the one internal site, so by site they would all share one color.
 - **Site icons replace the letter where a site has a usable one** (planned in #309, issues #304, #305):
   - We keep our own copy and serve it from `/sites/{id}/icon?v={hash}`, rather than loading it from the publisher: publishers don't see who's reading, hotlink blocking doesn't break it, and we have to download it anyway to know its real size.
   - Only PNG, JPEG, GIF and ICO up to 256 KiB, served with a sandboxing CSP and `nosniff`.

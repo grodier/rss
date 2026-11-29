@@ -249,7 +249,7 @@ Each with when it pays off:
 - [ ] **Email chrome that still reads as content** (#831's fixtures).
   Platform action rows (Substack's Like, Comment, Restack), sponsor blocks with no label of their own, and share buttons before the footer come through as ordinary links and paragraphs; the email pass has no general rule for them that wouldn't catch real links.
   Footer detection reads English words only, and an icon is known only by its width and height attributes, so a retina icon sized by CSS shows as a picture.
-- [ ] **Pictures beside their text in newsletters** (#831's design checkpoint, option B).
+- [ ] **Pictures beside their text in newsletters** (rejected for now at #831's design checkpoint, option B).
   A thumbnail beside its blurb (link cards, sponsors, event teasers) is flattened into picture, then text; a side-by-side figure would keep the pairing, if testers' newsletters lean on it.
 - [ ] **Merge two newsletter senders into one feed.**
   A newsletter that moves platform, or sends from two addresses, becomes a second feed (#886 keys by `List-Id`, else From); "Merge into…" on its feed page would move its articles and send its sender to the other feed.

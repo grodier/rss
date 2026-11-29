@@ -104,8 +104,8 @@ var headOnly = map[atom.Atom]bool{
 
 // strip removes, under n, comments, head-only elements (see headOnly),
 // hidden elements (see isHidden), tracking pixels and spacers (see
-// IsTrackingPixel), and every href and src that isn't absolute (see
-// keepURLs).
+// IsTrackingPixel), every href and src that isn't absolute (see keepURLs),
+// and the sender's classes and data attributes (see dropMarkers).
 func strip(n *html.Node) {
 	for c := n.FirstChild; c != nil; {
 		next := c.NextSibling
@@ -119,6 +119,7 @@ func strip(n *html.Node) {
 			n.RemoveChild(c)
 		default:
 			keepURLs(c)
+			dropMarkers(c)
 			strip(c)
 		}
 		c = next
@@ -221,7 +222,8 @@ func isZero(v string) bool {
 }
 
 // pixels reads a size given as a number with an optional "px": "1", "1px",
-// " 0 ". ok is false for anything else, like "100%" or "auto".
+// " 0 ", or a zero in any unit. ok is false for anything else, like "100%"
+// or "auto".
 func pixels(v string) (float64, bool) {
 	v = strings.TrimSpace(strings.ToLower(v))
 	v = strings.TrimSpace(strings.TrimSuffix(v, "px"))
@@ -230,14 +232,16 @@ func pixels(v string) (float64, bool) {
 	}
 	n, err := strconv.ParseFloat(v, 64)
 	if err != nil {
-		// "0em", "0rem", "0%": zero in any unit.
-		if strings.TrimLeft(v, "0.") != v && strings.Trim(strings.TrimLeft(v, "0."), "a-z%") == "" {
+		if zeroLength.MatchString(v) {
 			return 0, true
 		}
 		return 0, false
 	}
 	return n, true
 }
+
+// zeroLength matches a zero in any unit: "0em", "0.0rem", "0%".
+var zeroLength = regexp.MustCompile(`^(?:0+\.?0*|\.0+)(?:[a-z]+|%)$`)
 
 // maxPixel is the largest an image can be, in either dimension, and still be
 // a tracking pixel or a spacer rather than a picture.
@@ -324,6 +328,24 @@ func keepURLs(n *html.Node) {
 			removeAttrs(n, key)
 		}
 	}
+}
+
+// dropMarkers removes n's class and data-* attributes, except the lazy
+// loaders' sources keepURLs checked and a code block's class, which names
+// its language (see labelCode): the policy lets a few classes and data
+// attributes through for the markup this package makes (post cards, video
+// previews, newsletter icons and footers), which a sender mustn't be able to
+// fake, like a video preview of their choosing.
+func dropMarkers(n *html.Node) {
+	code := n.DataAtom == atom.Pre || n.DataAtom == atom.Code
+	attrs := n.Attr[:0]
+	for _, a := range n.Attr {
+		keep := a.Namespace != "" || (a.Key != "class" && !strings.HasPrefix(a.Key, "data-")) || slices.Contains(lazyAttrs, a.Key) || (code && a.Key == "class")
+		if keep {
+			attrs = append(attrs, a)
+		}
+	}
+	n.Attr = attrs
 }
 
 // isAbsolute reports whether v is an absolute http(s) URL with a host, or,
@@ -761,8 +783,10 @@ func dropTitle(root *html.Node, title string) {
 // manages a subscription, which every bulk email's footer holds.
 var unsubscribeWords = regexp.MustCompile(`(?i)unsubscribe|opt[ -]?out|(?:email|subscription|your) preferences|manage (?:your )?subscription|update your profile|disable_email`)
 
-// footerWords match the other things an email's footer says.
-var footerWords = regexp.MustCompile(`(?i)©|&copy;|\bcopyright\b|all rights reserved|you(?:'re| are) receiving|you received this|(?:was|were) sent to|our mailing address|powered by|built with|sent (?:by|with)|view (?:it |this (?:email |post )?)?(?:online|in (?:your |a )?browser)|start writing|get the app|forwarded this|\b[A-Z]{2} \d{5}\b|\b\d{5}(?:-\d{4})?\b`)
+// footerWords match the other things an email's footer says, a US postal
+// address's state and ZIP code among them; a lone number isn't one, since
+// the last paragraph of a letter may well hold one.
+var footerWords = regexp.MustCompile(`(?i)©|&copy;|\bcopyright\b|all rights reserved|you(?:'re| are) receiving|you received this|(?:was|were) sent to|our mailing address|powered by|built with|sent (?:by|with)|view (?:it |this (?:email |post )?)?(?:online|in (?:your |a )?browser)|start writing|get the app|forwarded this|\b[A-Z]{2},? \d{5}(?:-\d{4})?\b`)
 
 // footer returns the blocks of root that make the email's footer, in order:
 // from the last block with an unsubscribe link or words (see

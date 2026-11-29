@@ -68,6 +68,7 @@ func TestEmailHidden(t *testing.T) {
 	styles := []string{
 		"display:none", "DISPLAY: none !important", "visibility:hidden",
 		"max-height:0", "max-height:0px", "opacity:0", "font-size:0", "font-size:0px",
+		"max-height:0em", "font-size:0.0rem", "max-height:0%",
 	}
 	for _, style := range styles {
 		raw := `<div style="` + style + `">Secret preview</div><p>Body.</p>`
@@ -411,5 +412,35 @@ func TestEmailQuietFooter(t *testing.T) {
 	got = email(`<p>By Ines • <a href="https://e.example/web">View in browser</a></p><p>Body text that is long enough.</p><p><a href="https://e.example/unsub">Unsubscribe</a></p>`)
 	if !strings.HasPrefix(got, "<p>By Ines") {
 		t.Errorf("Email = %q, want the byline kept in place", got)
+	}
+}
+
+// The sender can't fake the classes and data attributes the policy lets
+// through for this package's own markup.
+func TestEmailDropsSenderMarkers(t *testing.T) {
+	got := email(`<figure class="embed" data-embed="youtube" data-embed-id="abc"><img src="https://e.example/p.jpg" width="600" alt="P"></figure>` +
+		`<p><img src="https://e.example/big.jpg" width="600" class="email-icon" alt="Big"></p>` +
+		`<aside class="email-foot">Not a footer.</aside>` +
+		`<p><img data-src="https://e.example/lazy.jpg" width="600" alt="Lazy"></p>`)
+	for _, gone := range []string{"class=", "data-embed"} {
+		if strings.Contains(got, gone) {
+			t.Errorf("Email kept the sender's %q: %s", gone, got)
+		}
+	}
+	if !strings.Contains(got, `src="https://e.example/lazy.jpg"`) {
+		t.Errorf("Email lost a lazy image's source: %s", got)
+	}
+}
+
+// A short paragraph with a number, right before the footer, stays in the
+// article.
+func TestEmailFooterNumber(t *testing.T) {
+	root, err := cleanTree(`<p>Hello, this is the letter.</p><p>We planted 12000 trees.</p><p>© 2026 Example · <a href="https://e.example/unsubscribe">Unsubscribe</a></p>`, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foot := footer(root)
+	if len(foot) != 1 || !strings.Contains(textContent(foot[0]), "Unsubscribe") {
+		t.Errorf("footer = %d blocks, want only the unsubscribe line", len(foot))
 	}
 }

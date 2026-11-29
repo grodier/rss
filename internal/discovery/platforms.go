@@ -48,6 +48,11 @@ type platform struct {
 	// a Tumblr blog's path on tumblr.com names the blog's own host. Nil, or
 	// nil returned: u is left as it is.
 	address func(u *url.URL, segs []string) *url.URL
+
+	// ownerURL, if set, returns the address of the oEmbed request that
+	// names the owner of u, a post or video on the platform, or "" when u
+	// isn't one (see Owner).
+	ownerURL func(u *url.URL) string
 }
 
 // platforms are the hosts with their own rules, in no particular order.
@@ -68,6 +73,15 @@ var platforms = []platform{
 		feeds:    youtubeFeeds,
 		aliases:  []string{"m.youtube.com"},
 		mainHost: "www.youtube.com",
+		ownerURL: youtubeOwnerURL,
+	},
+	{
+		// YouTube's short links, youtu.be/ID, name a video, whose channel
+		// is the site a lookup follows (Owner). The host keys like any.
+		host:     "youtu.be",
+		name:     "YouTube",
+		kind:     KindVideos,
+		ownerURL: youtubeOwnerURL,
 	},
 	{
 		host:     "reddit.com",

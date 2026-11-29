@@ -86,7 +86,7 @@ func TestExcerpt(t *testing.T) {
 
 func TestArticle(t *testing.T) {
 	received := time.Date(2026, 11, 28, 7, 30, 0, 0, time.FixedZone("x", -5*3600))
-	a := Article(load(t, "view-online.eml"), received)
+	a := article(load(t, "view-online.eml"), received)
 	if a.ExternalID != "<issue-42@news.example.com>" {
 		t.Errorf("ExternalID = %q, want the Message-ID", a.ExternalID)
 	}
@@ -107,31 +107,31 @@ func TestArticle(t *testing.T) {
 	// replay and different for another email.
 	e := load(t, "view-online.eml")
 	e.MessageID = ""
-	id := Article(e, received).ExternalID
-	if !strings.HasPrefix(id, "sha256:") || Article(e, received.Add(time.Hour)).ExternalID != id {
+	id := article(e, received).ExternalID
+	if !strings.HasPrefix(id, "sha256:") || article(e, received.Add(time.Hour)).ExternalID != id {
 		t.Errorf("ExternalID without a Message-ID = %q, want a hash that ignores the time received", id)
 	}
 	e.Subject = "Another issue"
-	if Article(e, received).ExternalID == id {
+	if article(e, received).ExternalID == id {
 		t.Error("two different emails share an external ID")
 	}
 }
 
 func TestFeedTitle(t *testing.T) {
 	e := load(t, "view-online.eml")
-	if got := FeedTitle(e, Newsletter); got != "Example Weekly" {
+	if got := feedTitle(e, Newsletter); got != "Example Weekly" {
 		t.Errorf("FeedTitle = %q, want From's display name", got)
 	}
 	e.FromName = ""
-	if got := FeedTitle(e, Newsletter); got != "Example Weekly" {
+	if got := feedTitle(e, Newsletter); got != "Example Weekly" {
 		t.Errorf("FeedTitle without a display name = %q, want List-Id's description", got)
 	}
 	e.ListName = ""
-	if got := FeedTitle(e, Newsletter); got != "news.example.com" {
+	if got := feedTitle(e, Newsletter); got != "news.example.com" {
 		t.Errorf("FeedTitle without either = %q, want From's domain", got)
 	}
 	// A manual forward: the forwarded sender's domain, not the reader's name.
-	if got := FeedTitle(load(t, "manual-forward.eml"), ManualForward); got != "news.example.org" {
+	if got := feedTitle(load(t, "manual-forward.eml"), ManualForward); got != "news.example.org" {
 		t.Errorf("FeedTitle of a manual forward = %q, want the forwarded sender's domain", got)
 	}
 }
@@ -139,10 +139,10 @@ func TestFeedTitle(t *testing.T) {
 func TestUnsubscribe(t *testing.T) {
 	e := load(t, "view-online.eml")
 	// The https entry, after the mailto: one.
-	if got := UnsubscribeURL(e); got != "https://news.example.com/u/abc123" {
+	if got := unsubscribeURL(e); got != "https://news.example.com/u/abc123" {
 		t.Errorf("UnsubscribeURL = %q", got)
 	}
-	if !OneClickUnsubscribe(e) {
+	if !oneClickUnsubscribe(e) {
 		t.Error("OneClickUnsubscribe = false, want true")
 	}
 	for _, tt := range []struct {
@@ -155,23 +155,23 @@ func TestUnsubscribe(t *testing.T) {
 		{"https://example.com/u", "List-Unsubscribe=One-Click", "", false}, // not in <…>
 	} {
 		e := rss.Email{ListUnsubscribe: tt.list, ListUnsubscribePost: tt.post}
-		if got := UnsubscribeURL(e); got != tt.url {
-			t.Errorf("UnsubscribeURL(%q) = %q, want %q", tt.list, got, tt.url)
+		if got := unsubscribeURL(e); got != tt.url {
+			t.Errorf("unsubscribeURL(%q) = %q, want %q", tt.list, got, tt.url)
 		}
-		if got := OneClickUnsubscribe(e); got != tt.oneClick {
-			t.Errorf("OneClickUnsubscribe(%q, %q) = %v", tt.list, tt.post, got)
+		if got := oneClickUnsubscribe(e); got != tt.oneClick {
+			t.Errorf("oneClickUnsubscribe(%q, %q) = %v", tt.list, tt.post, got)
 		}
 	}
 }
 
 func TestNoteHoldsNoText(t *testing.T) {
 	e := load(t, "view-online.eml")
-	note := Note(e, Pass, Newsletter, true, "newsletter")
-	if strings.Contains(note, e.Subject) || strings.Contains(note, "long read") {
-		t.Errorf("the note %q holds the email's subject or body", note)
+	got := note(e, Pass, Newsletter, true)
+	if strings.Contains(got, e.Subject) || strings.Contains(got, "long read") {
+		t.Errorf("the note %q holds the email's subject or body", got)
 	}
-	if !strings.Contains(note, `list-id="weekly.news.example.com"`) || !strings.Contains(note, "verdict=pass") {
-		t.Errorf("note = %q", note)
+	if !strings.Contains(got, `list-id="weekly.news.example.com"`) || !strings.Contains(got, "verdict=pass") {
+		t.Errorf("note = %q", got)
 	}
 }
 

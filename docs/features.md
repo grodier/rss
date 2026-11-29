@@ -379,8 +379,8 @@ Newsletter feeds are already private before anything makes them: a feed with an 
 No list or search across readers shows one (#846): Discover's search, sign-up matching, the picking page and catalog, shared timelines, site pages and the admin's lists leave them out, and the OPML export leaves out the reader's own, which the Export page says to readers with newsletters.
 Mail to the newsletter domain arrives at Cloudflare Email Routing, whose Worker (`infra/email-worker/worker.ts`) signs the raw message and posts it to `POST /inbound/email`, then answers the sender from the status (see "Inbound email" in `infra/README.md`): the handler checks the signature, then works out the reader from `X-Inbound-To` (lowercased, at `-newsletter-domain`, without a `+tag`) with `InboundRepository.ResolveAddress`, which takes a current address or one retired within 30 days of a reader who still has newsletters.
 Past the per-address and per-reader limits, it stores the raw message as an `inbound_emails` row (`InboundRepository.Store`) and answers 202; a replay of an email still waiting is a 202 that stores nothing, and everything else is a status the adapter turns into an SMTP answer (see "Inbound email" under "Security measures" in architecture.md).
-Nothing processes the rows yet: #829's runner will, reading each with `internal/newsletter` and saving it with `InboundRepository.SaveNewsletter` (#886), which is built and tested but not yet called.
-It decides what the email becomes: `Parse` reads the raw message, `Authenticate` takes only the topmost `Authentication-Results` with Cloudflare's authserv-id (`AuthServID`, from real mail), and `Classify` checks that verdict before anything else, so a forged email can't pose as a forward, a confirmation or a newsletter; `Sender` keys the feed and `ToReader` tells mail sent to the address from mail forwarded from the reader's inbox, whose `List-Unsubscribe` isn't the newsletter's.
+Nothing processes the rows yet: #829's runner will, judging each with `newsletter.Decide` and saving it with `InboundRepository.SaveNewsletter` (#886), which are built and tested but not yet called.
+`Decide` judges the email without the database: `Parse` reads the raw message, `Authenticate` takes only the topmost `Authentication-Results` with Cloudflare's authserv-id (`AuthServID`, from real mail), and `Classify` checks that verdict before anything else, so a forged email can't pose as a forward, a confirmation or a newsletter; `Sender` keys the feed and `ToReader` tells mail sent to the address from mail forwarded from the reader's inbox, whose `List-Unsubscribe` isn't the newsletter's.
 Locally, `make inbound/post to=<address> file=<message.eml>` posts a signed `.eml` file (see README).
 
 **Start at:**
@@ -388,7 +388,7 @@ Locally, `make inbound/post to=<address> file=<message.eml>` posts a signed `.em
 1. `internal/server/newsletters.go` (`requireFeature`, `newsletterLocalPart`, the two handlers) and `settings_newsletters.html`.
 2. `internal/psql/newsletters.go` (`NewAddress`).
 3. `infra/email-worker/worker.ts`, `internal/server/inbound.go` (`inboundEmailHandler`) and `internal/psql/inbound.go` (`ResolveAddress`, `Store`).
-4. `internal/newsletter` (`Authenticate`, `Classify`, and `Article` in `article.go`), with its fixtures in `testdata`, and `internal/psql/newsletter_save.go` (`SaveNewsletter`).
+4. `internal/newsletter` (`Decide`, `Authenticate`, `Classify`), with its fixtures in `testdata`, and `internal/psql/newsletter_save.go` (`SaveNewsletter`).
 5. `internal/validator/newsletter.go`, and its callers in `internal/server/user.go`, `email_change.go`, `waitlist.go` and `internal/admin/invites.go`.
 6. `FeedRepository.GetVisible` and `ArticleRepository.GetVisible` (`internal/psql`), and the server's `visibleFeed` and `visibleArticle` (`helpers.go`), which every route that takes a feed or article ID uses.
 

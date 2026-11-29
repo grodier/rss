@@ -4,46 +4,33 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
-	"time"
 
-	"github.com/grodier/rss/internal/newsletter"
 	"github.com/grodier/rss/internal/rss"
 )
 
-// SaveNewsletter decides what e, an email received at receivedAt for
-// userID's newsletter address address, becomes, and saves it, in one
-// transaction (#886; "Newsletters" in docs/decisions.md). After
-// newsletter.Authenticate and newsletter.Classify, the first that applies:
+// SaveNewsletter carries out d, what newsletter.Decide decided about an
+// email for userID, in one transaction (#886; "Newsletters" in
+// docs/decisions.md). A decision that is already an Outcome stores nothing
+// and is returned as it is. Otherwise, the first that applies:
 //
-//  1. Mail claiming to come from the app, or whose sender failed
-//     authentication: dropped, as OutcomeFailedAuth.
-//  2. Gmail's forwarding confirmation: dropped, as OutcomeHeld, until #833
-//     holds it for the reader.
-//  3. The reader has a feed for its sender (newsletter.Sender; for a manual
-//     forward, the forwarded block's sender): an article of it, as
-//     OutcomeNewsletter, or dropped as OutcomeMuted when they've unfollowed
-//     it.
-//  4. A newsletter, a manual forward, or a confirmation carrying
-//     List-Unsubscribe or List-Id (accepted while only testers have
-//     access): a new feed the reader follows, with this email as its first
-//     article.
-//  5. Anything else: dropped, as OutcomeHeld, until #833 holds it.
+//  1. The reader has a feed for d.Sender: an article of it, as
+//     rss.OutcomeNewsletter, or nothing, as rss.OutcomeMuted, when they've
+//     unfollowed it.
+//  2. d.StartsFeed: a new feed the reader follows, with this email as its
+//     first article, as rss.OutcomeNewsletter.
+//  3. Otherwise nothing, as rss.OutcomeHeld, until #833 holds it.
 //
-// Mail without a From, or whose sender key is the reader's own address,
-// never makes or joins a feed (OutcomeHeld). A view-online link an earlier
-// issue of the feed already has is dropped from the article, so issues never
+// When d.UpdatesFeed, the feed's fields take d.Fields and its note d.Note
+// with how it was sorted. The article is placed as news at its PublishedAt,
+// the time received (placeAsNews), never as backlog. A view-online link an
+// earlier issue of the feed already has is dropped from it, so issues never
 // collapse into each other as copies.
 //
-// A feed's sender address, Reply-To, unsubscribe fields, forwarded flag and
-// note follow its latest email, except a manual forward's, whose From is the
-// reader. The unsubscribe fields are set only from an email sent to address
-// (newsletter.ToReader): one auto-forwarded from the reader's own inbox
-// marks the feed forwarded instead, since its List-Unsubscribe is their
-// inbox's. The article is placed as news at receivedAt (placeAsNews).
-//
 // It returns rss.ErrNoRecord when the reader no longer exists.
-func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address string, receivedAt time.Time, e rss.Email) (rss.Outcome, error) {
+func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d rss.NewsletterDecision) (rss.Outcome, error) {
+	if d.Outcome != "" {
+		return d.Outcome, nil
+	}
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -51,11 +38,10 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 	// The error after a successful Commit is expected and ignored.
 	defer tx.Rollback()
 
-	// The reader's account address, which Classify and Sender need to
-	// recognize a manual forward. FOR KEY SHARE keeps the account from being
-	// deleted until this commits, without holding up changes to it.
-	var readerEmail string
-	err = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id = $1 FOR KEY SHARE`, userID).Scan(&readerEmail)
+	// FOR KEY SHARE keeps the account from being deleted until this
+	// commits, without holding up changes to it.
+	var exists bool
+	err = tx.QueryRowContext(ctx, `SELECT true FROM users WHERE id = $1 FOR KEY SHARE`, userID).Scan(&exists)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", rss.ErrNoRecord
 	}
@@ -63,48 +49,29 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 		return "", err
 	}
 
-	verdict := newsletter.Authenticate(e)
-	kind := newsletter.Classify(e, verdict, readerEmail)
-	switch kind {
-	case newsletter.FromApp, newsletter.Failed:
-		return rss.OutcomeFailedAuth, nil
-	case newsletter.GmailForwarding:
-		return rss.OutcomeHeld, nil
-	}
-
-	sender := newsletter.Sender(e, verdict, readerEmail)
-	// Mail without a From, or keyed by the reader's own address (mail they
-	// send themselves), never makes or joins a feed.
-	if e.From == "" || sender == "" || strings.EqualFold(sender, readerEmail) {
-		return rss.OutcomeHeld, nil
-	}
-	toReader := newsletter.ToReader(e, address)
-	manual := kind == newsletter.ManualForward
-
 	sorted := "existing feed"
-	feedID, followed, err := ownedFeed(ctx, tx, userID, sender)
+	feedID, followed, err := ownedFeed(ctx, tx, userID, d.Sender)
 	switch {
 	case err == nil && !followed:
 		return rss.OutcomeMuted, nil
 	case err == nil:
 	case !errors.Is(err, sql.ErrNoRows):
 		return "", err
-	case !startsFeed(kind, e):
+	case !d.StartsFeed:
 		return rss.OutcomeHeld, nil
 	default:
 		sorted = "new feed"
-		if feedID, err = createOwnedFeed(ctx, tx, userID, sender, newsletter.FeedTitle(e, kind)); err != nil {
+		if feedID, err = createOwnedFeed(ctx, tx, userID, d.Sender, d.FeedTitle); err != nil {
 			return "", err
 		}
 	}
 
-	if !manual {
-		note := newsletter.Note(e, verdict, kind, toReader, sorted)
-		if err := updateNewsletterFeed(ctx, tx, feedID, e, toReader, note); err != nil {
+	if d.UpdatesFeed {
+		if err := updateNewsletterFeed(ctx, tx, feedID, d.Fields, d.Note+" sorted="+sorted); err != nil {
 			return "", err
 		}
 	}
-	article := newsletter.Article(e, receivedAt)
+	article := d.Article
 	if article.CanonicalURL != "" {
 		// A view-online link an earlier issue of this feed already has isn't
 		// this issue's own page (a "latest issue" or app link): kept, it
@@ -127,20 +94,6 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 		return "", err
 	}
 	return rss.OutcomeNewsletter, nil
-}
-
-// startsFeed reports whether an email of kind starts a new newsletter feed
-// when the reader has none for its sender: a newsletter, a manual forward,
-// or, until #833 holds confirmations, one carrying List-Unsubscribe or
-// List-Id.
-func startsFeed(kind newsletter.Kind, e rss.Email) bool {
-	switch kind {
-	case newsletter.Newsletter, newsletter.ManualForward:
-		return true
-	case newsletter.Confirmation:
-		return e.ListUnsubscribe != "" || e.ListID != ""
-	}
-	return false
 }
 
 // ownedFeed returns userID's newsletter feed for sender, locked for this
@@ -181,22 +134,10 @@ func createOwnedFeed(ctx context.Context, q querier, userID, sender, title strin
 	return feedID, nil
 }
 
-// updateNewsletterFeed sets a newsletter feed's fields from e, its latest
-// email: its sender address and Reply-To (else From), and its note; when e
-// was sent to the reader's address (toReader), its unsubscribe fields, and
-// it's no longer forwarded; else it's forwarded, without unsubscribe fields.
-func updateNewsletterFeed(ctx context.Context, q querier, feedID string, e rss.Email, toReader bool, note string) error {
-	replyTo := e.ReplyTo
-	if replyTo == "" {
-		replyTo = e.From
-	}
-	var unsubscribe string
-	var oneClick bool
-	if toReader {
-		unsubscribe, oneClick = newsletter.UnsubscribeURL(e), newsletter.OneClickUnsubscribe(e)
-	}
+// updateNewsletterFeed sets a newsletter feed's fields and its note.
+func updateNewsletterFeed(ctx context.Context, q querier, feedID string, f rss.NewsletterFields, note string) error {
 	_, err := q.ExecContext(ctx, `UPDATE feeds SET sender_address = $2, reply_to = $3, unsubscribe_url = $4,
 			unsubscribe_one_click = $5, forwarded = $6, last_email_note = $7
-		WHERE id = $1`, feedID, e.From, replyTo, unsubscribe, oneClick, !toReader, note)
+		WHERE id = $1`, feedID, f.SenderAddress, f.ReplyTo, f.UnsubscribeURL, f.UnsubscribeOneClick, f.Forwarded, note)
 	return err
 }

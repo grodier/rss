@@ -155,13 +155,13 @@ func firstParagraph(body string) string {
 	}
 }
 
-// Article returns the article an email becomes, received at receivedAt:
+// article returns the article an email becomes, received at receivedAt:
 // titled with its Subject, its HTML as content, its view-online link as its
 // URL (canonicalized, so a feed's copy of the same post is recognized), its
 // first real image and an excerpt, published and placed at the time
 // received. Its external ID is the Message-ID, else a hash of what the email
 // says, so a replay adds nothing.
-func Article(e rss.Email, receivedAt time.Time) rss.Article {
+func article(e rss.Email, receivedAt time.Time) rss.Article {
 	view := ViewOnlineURL(e)
 	return rss.Article{
 		ExternalID:   externalID(e),
@@ -185,12 +185,12 @@ func externalID(e rss.Email) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// FeedTitle returns the title of a feed first made by e, of kind k (from
+// feedTitle returns the title of a feed first made by e, of kind k (from
 // Classify): From's display name, else List-Id's description, else From's
 // domain. For a manual forward, whose From is the reader and whose
 // forwarded block gives only an address, it's the forwarded sender's
 // domain. Readers can rename it.
-func FeedTitle(e rss.Email, k Kind) string {
+func feedTitle(e rss.Email, k Kind) string {
 	if k == ManualForward {
 		return domain(e.ForwardedFrom)
 	}
@@ -203,10 +203,10 @@ func FeedTitle(e rss.Email, k Kind) string {
 	return domain(e.From)
 }
 
-// UnsubscribeURL returns e's https List-Unsubscribe link, the first of its
+// unsubscribeURL returns e's https List-Unsubscribe link, the first of its
 // <…> entries that is one, "" when there's none (a mailto: one is never
 // used: we never send mail on the reader's behalf).
-func UnsubscribeURL(e rss.Email) string {
+func unsubscribeURL(e rss.Email) string {
 	for _, part := range strings.Split(e.ListUnsubscribe, ",") {
 		part = strings.TrimSpace(part)
 		if !strings.HasPrefix(part, "<") || !strings.HasSuffix(part, ">") {
@@ -219,16 +219,16 @@ func UnsubscribeURL(e rss.Email) string {
 	return ""
 }
 
-// OneClickUnsubscribe reports whether e allows RFC 8058 one-click
+// oneClickUnsubscribe reports whether e allows RFC 8058 one-click
 // unsubscribe: an https List-Unsubscribe and List-Unsubscribe-Post:
 // List-Unsubscribe=One-Click.
-func OneClickUnsubscribe(e rss.Email) bool {
-	return UnsubscribeURL(e) != "" && strings.EqualFold(strings.ReplaceAll(e.ListUnsubscribePost, " ", ""), "List-Unsubscribe=One-Click")
+func oneClickUnsubscribe(e rss.Email) bool {
+	return unsubscribeURL(e) != "" && strings.EqualFold(strings.ReplaceAll(e.ListUnsubscribePost, " ", ""), "List-Unsubscribe=One-Click")
 }
 
-// Note returns what a newsletter feed's debug note records about e: its
-// List-Id, the verdict, its kind, whether it was sent to the reader's
-// address, and how it was sorted. Never its subject or body.
-func Note(e rss.Email, v Verdict, k Kind, toReader bool, sorted string) string {
-	return fmt.Sprintf("list-id=%q verdict=%s kind=%s to-reader=%t sorted=%s", e.ListID, v, k, toReader, sorted)
+// note returns what a newsletter feed's debug note records about e: its
+// List-Id, the verdict, its kind, and whether it was sent to the reader's
+// address (the store adds how it was sorted). Never its subject or body.
+func note(e rss.Email, v Verdict, k Kind, toReader bool) string {
+	return fmt.Sprintf("list-id=%q verdict=%s kind=%s to-reader=%t", e.ListID, v, k, toReader)
 }

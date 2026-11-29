@@ -97,7 +97,7 @@
         {{else if .Feed.IsNewsletter}}
         {{- /* A newsletter's link is its view-online page: its site is the
              internal one, which has no page to name. */}}
-        <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Read online ↗</a></p>
+        <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
         {{else}}
         <p class="reader-foot"><a class="btn btn-truncate" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
         {{end}}

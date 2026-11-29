@@ -277,7 +277,7 @@ Every error page is the same `.solo` panel with a heading, a sentence and "Go to
 | P3 Invalid `before` cursor | `/?before=garbage`, `/feeds/{feed}?before=garbage`, `/saved?before=garbage` | 400 error page | "Bad request" / "That link to older articles isn't valid." (feed pages: "That link to older posts isn't valid.") | Home only | needs work: see H1 |
 | P4 Article with no text in its feed | The `notext` article | Article page, 200 | "This article has no text in its feed." + "Read on {site}" | Yes | ok |
 | P5 Article with no URL | The `nourl` article | Article page, 200, no "Read on" | None | n/a | ok |
-| P5a A newsletter without a view-online link | Post a newsletter with no "View online" link (`make inbound/post`), or clear an issue's URL: `UPDATE articles SET url = '' WHERE feed_id = '{newsletter}'` | Article page, 200, no "Read online" | None | n/a | new in #832, not reviewed |
+| P5a A newsletter without a view-online link | Post a newsletter with no "View online" link (`make inbound/post`), or clear an issue's URL: `UPDATE articles SET url = '' WHERE feed_id = '{newsletter}'` | Article page, 200, no "Open web version" | None | n/a | new in #832, not reviewed |
 | P5b A newsletter whose Reply-To doesn't parse | `UPDATE feeds SET reply_to = 'not an address' WHERE id = '{newsletter}'`, then open one of its issues | Article page, 200, no Reply by email | None | n/a | new in #832, not reviewed |
 | P6 Article with no title, text or URL | The `nothing` article | Article page, 200 | "(untitled)" and P4's text | n/a | ok |
 | P7 Unknown or malformed article | `/articles/{uuid}`, `/articles/abc` | 404 (H2) | As H2 | Home only | ok |

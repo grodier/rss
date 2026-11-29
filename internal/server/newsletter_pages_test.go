@@ -115,11 +115,11 @@ func newsletterArticleServer(t *testing.T, feed rss.Feed, article rss.Article) *
 func TestArticleHandlerNewsletterPage(t *testing.T) {
 	article := rss.Article{Title: "Winter birds & more", Content: "<p>Hello.</p>", URL: "https://fieldnotes.example/p/1", CanonicalURL: "https://fieldnotes.example/p/1"}
 
-	t.Run("reply, read online, no share or site", func(t *testing.T) {
+	t.Run("reply, web version, no share or site", func(t *testing.T) {
 		body := serveArticle(t, newsletterArticleServer(t, testNewsletter(), article), testArticleID).Body.String()
 		assertBodyContains(t, body,
 			`href="mailto:reply@fieldnotes.example?subject=Re%3A%20Winter%20birds%20%26%20more"`,
-			`<a class="btn" href="https://fieldnotes.example/p/1" target="_blank" rel="noopener noreferrer">Read online ↗</a>`,
+			`<a class="btn" href="https://fieldnotes.example/p/1" target="_blank" rel="noopener noreferrer">Open web version ↗</a>`,
 			`Field Notes <span class="newsletter-mark">`,
 		)
 		for _, not := range []string{"share-button", "Read on <", "/sites/", "Newsletters"} {
@@ -148,10 +148,10 @@ func TestArticleHandlerNewsletterPage(t *testing.T) {
 		}
 	})
 
-	t.Run("no view-online link, no Read online", func(t *testing.T) {
+	t.Run("no view-online link, no web version", func(t *testing.T) {
 		body := serveArticle(t, newsletterArticleServer(t, testNewsletter(), rss.Article{Title: "Issue 2", Content: "<p>Hi.</p>"}), testArticleID).Body.String()
-		if strings.Contains(body, "Read online") {
-			t.Errorf("a newsletter without a link has Read online: %s", body)
+		if strings.Contains(body, "Open web version") {
+			t.Errorf("a newsletter without a link has Open web version: %s", body)
 		}
 	})
 
@@ -230,7 +230,11 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 
 	t.Run("All lists newsletters with the envelope, never grouped", func(t *testing.T) {
 		_, body := getNewsletterFeeds(t, newsletterSession, subs, "sam.k7x2m9", "/feeds")
-		assertBodyContains(t, body, `Field Notes <span class="newsletter-mark">`, `Dispatch <span class="newsletter-mark">`, newslettersTab)
+		assertBodyContains(t, body, `Field Notes <span class="newsletter-mark">`, `Dispatch <span class="newsletter-mark">`, newslettersTab,
+			// Its sender in place of a site, cut short with the whole
+			// address in its title.
+			`<p class="feed-site feed-sender" title="ana@fieldnotes.example">From <span class="sender-address">ana@fieldnotes.example</span></p>`,
+			`From <span class="sender-address">news@dispatch.example</span>`)
 		for _, not := range []string{"<h2>", "/sites/" + newsletterSiteID, "From <a", "sam.k7x2m9@"} {
 			if strings.Contains(body, not) {
 				t.Errorf("My feeds contains %q: %s", not, body)
@@ -261,7 +265,11 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 	t.Run("the Newsletters kind lists only newsletters, after the address", func(t *testing.T) {
 		_, body := getNewsletterFeeds(t, newsletterSession, subs, "sam.k7x2m9", "/feeds?kind=newsletters")
 		assertBodyContains(t, body, "Field Notes", "Dispatch",
-			`value="sam.k7x2m9@in.localhost"`, `data-copy="newsletter-address"`, `href="/settings/newsletters"`)
+			`<div class="settings-action feeds-address">`,
+			`value="sam.k7x2m9@in.localhost" size="23" readonly spellcheck="false" aria-describedby="newsletter-address-hint"`,
+			`data-copy="newsletter-address" data-copy-what="your address"`,
+			`<span class="hint" id="newsletter-address-hint">Sign up to newsletters with it, or forward them to it.</span>`,
+			`<a class="btn btn-sm" href="/settings/newsletters">Manage<span class="visually-hidden"> newsletters</span></a>`)
 		if strings.Contains(body, `href="/feeds/`+testFeedID+`"`) {
 			t.Errorf("the Newsletters kind lists a web feed: %s", body)
 		}

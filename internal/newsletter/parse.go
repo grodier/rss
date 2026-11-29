@@ -1,7 +1,9 @@
 // Package newsletter reads received emails and decides what they are: who
 // sent them, whether Cloudflare authenticated that sender, which feed they
-// belong to and what kind of mail they are. It's pure: nothing here touches
-// the database or the network. See "Newsletters" in docs/decisions.md.
+// belong to and what kind of mail they are. Judging is pure: nothing here
+// touches the database or the network, except Runner, which takes waiting
+// emails from a Store, judges them with Decide and has the Store save the
+// result. See "Newsletters" in docs/decisions.md.
 package newsletter
 
 import (

@@ -70,6 +70,7 @@ A flag on the command line wins over its variable, which wins over the default; 
 | `-icon-workers` | `RSS_ICON_WORKERS` | `1` | Background workers that find and store site icons (0–4; 0 disables them) |
 | `-enrich-workers` | `RSS_ENRICH_WORKERS` | `1` | Background workers that fetch articles' web pages for a missing image, title or excerpt (0–4; 0 disables them) |
 | `-mail-workers` | `RSS_MAIL_WORKERS` | `1` | Background workers that send queued emails (0–4; with 0 this instance queues emails but doesn't send them) |
+| `-newsletter-workers` | `RSS_NEWSLETTER_WORKERS` | `1` | Background workers that save received emails as newsletters; they run only with `-newsletter-domain` set (0–4; 0 disables them) |
 | `-base-url` | `RSS_BASE_URL` | `http://localhost:<port>` | Public URL of the app, for links in emails and shared timelines: `http` or `https`, no path (a trailing `/` is dropped), query or fragment. Required in production, where it must be `https` |
 | `-support-email` | `RSS_SUPPORT_EMAIL` | _(empty)_ | Where people can get help: shown on pages and used as the Reply-To of emails (required in production) |
 | `-smtp-host` | `RSS_SMTP_HOST` | _(empty: emails are logged, not sent)_ | SMTP server (required in production) |
@@ -202,7 +203,8 @@ In `web/`, `npm run typecheck` checks the TypeScript (`tsc --noEmit`) and `npm r
 ### Receiving email locally
 
 With `RSS_NEWSLETTER_DOMAIN=in.localhost` and an `RSS_INBOUND_SECRET` in `.env`, `make inbound/post to=<address> file=<message.eml>` signs an `.eml` file as the mail adapter would and posts it to the running app's `POST /inbound/email` (`RSS_INBOUND_URL` overrides the address), printing the status: 202 stored, 404 no such address, 401 a bad signature.
-The address is a reader's from Settings › Newsletters, after the admin turns newsletters on for them; a stored email is an `inbound_emails` row.
+The address is a reader's from Settings › Newsletters, after the admin turns newsletters on for them; a stored email is an `inbound_emails` row, which the newsletter runner saves within seconds as an article of the reader's feed for its sender.
+The fixtures in `internal/newsletter/testdata` carry Cloudflare's passing verdict, so `view-online.eml` makes a newsletter feed, and `fail.eml` is dropped.
 It needs `openssl` and `curl`.
 
 `make db/loadseed` seeds the local database at realistic scale (1,000 feeds, two years of articles, a user with 300 subscriptions) with `tools/loadseed`, then prints how long the timeline, starred, shared and feed queries take, with their plans.

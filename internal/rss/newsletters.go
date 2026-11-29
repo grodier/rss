@@ -100,6 +100,18 @@ type ARCSet struct {
 	Results  string // ARC-Authentication-Results, after its "i=N;"
 }
 
+// InboundEmail is a received email the newsletter runner claimed from
+// inbound_emails, with what newsletter.Decide needs to judge it.
+type InboundEmail struct {
+	ID           string
+	UserID       string    // the reader the email is for
+	AccountEmail string    // the reader's account address (users.email), to recognize a hand-forward
+	LocalPart    string    // the newsletter address it came to, before the @ (newsletter_addresses.local_part)
+	Raw          []byte    // the message as received
+	ReceivedAt   time.Time // when POST /inbound/email stored it
+	Attempts     int       // including this one
+}
+
 // NewsletterDecision is what internal/newsletter decides about a received
 // email before anything is looked up (newsletter.Decide), for the store to
 // carry out (psql's SaveNewsletter): an Outcome when its rules end there,

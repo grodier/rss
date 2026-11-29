@@ -24,6 +24,7 @@ import (
 	"github.com/grodier/rss/internal/lookup"
 	"github.com/grodier/rss/internal/mail"
 	"github.com/grodier/rss/internal/metrics"
+	"github.com/grodier/rss/internal/newsletter"
 	"github.com/grodier/rss/internal/psql"
 	"github.com/grodier/rss/internal/refresh"
 	"github.com/grodier/rss/internal/server"
@@ -130,6 +131,17 @@ func (app *Application) Run() error {
 			Workers: app.config.enrich.workers,
 		}
 		background = append(background, named("enrich runner", runner.Run))
+	}
+	// Received emails wait in inbound_emails only while newsletters are on.
+	if app.config.server.newsletterDomain != "" && app.config.newsletter.workers > 0 {
+		runner := &newsletter.Runner{
+			Store:   psql.NewInboundRepository(db),
+			Domain:  app.config.server.newsletterDomain,
+			Logger:  app.logger,
+			Metrics: jobMetrics,
+			Workers: app.config.newsletter.workers,
+		}
+		background = append(background, named("newsletter runner", runner.Run))
 	}
 	// The server queues emails and wakes this process's mail runner, which
 	// sends them. Without one, another instance's runner sends them.

@@ -23,6 +23,7 @@ type config struct {
 	icons      iconsConfig
 	enrich     enrichConfig
 	mailRunner mailRunnerConfig
+	newsletter newsletterConfig
 	mail       cli.Mail
 }
 
@@ -68,6 +69,11 @@ type mailRunnerConfig struct {
 	workers int
 }
 
+type newsletterConfig struct {
+	// workers run only when serverConfig.newsletterDomain is set.
+	workers int
+}
+
 type dbConfig struct {
 	dsn          string
 	maxOpenConns int
@@ -104,6 +110,9 @@ func defaultConfig() config {
 			workers: 1,
 		},
 		mailRunner: mailRunnerConfig{
+			workers: 1,
+		},
+		newsletter: newsletterConfig{
 			workers: 1,
 		},
 		mail: cli.DefaultMail(),
@@ -153,6 +162,9 @@ func (c config) Validate() error {
 	if c.mailRunner.workers < 0 || c.mailRunner.workers > 4 {
 		errs = append(errs, fmt.Errorf("invalid mail workers %d: must be 0-4", c.mailRunner.workers))
 	}
+	if c.newsletter.workers < 0 || c.newsletter.workers > 4 {
+		errs = append(errs, fmt.Errorf("invalid newsletter workers %d: must be 0-4", c.newsletter.workers))
+	}
 	errs = append(errs, c.mail.Validate(c.env)...)
 	return errors.Join(errs...)
 }
@@ -190,6 +202,7 @@ func parseConfig(args []string, getenv func(string) string, out io.Writer) (conf
 	fs.IntVar(&cfg.icons.workers, "icon-workers", cfg.icons.workers, "Background site icon workers (0-4; 0 disables them)")
 	fs.IntVar(&cfg.enrich.workers, "enrich-workers", cfg.enrich.workers, "Background article enrichment workers (0-4; 0 disables them)")
 	fs.IntVar(&cfg.mailRunner.workers, "mail-workers", cfg.mailRunner.workers, "Background email workers (0-4; 0 queues emails without sending them)")
+	fs.IntVar(&cfg.newsletter.workers, "newsletter-workers", cfg.newsletter.workers, "Background workers that save received emails as newsletters, with -newsletter-domain (0-4; 0 disables them)")
 
 	cfg.mail.RegisterFlags(fs)
 

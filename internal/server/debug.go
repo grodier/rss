@@ -258,6 +258,11 @@ func feedDebugFields(f rss.Feed, d rss.FeedDebug, now time.Time) []debugField {
 		debugField{Name: "refresh_requested_at", Value: debugTime(f.RefreshRequestedAt, now)},
 		debugField{Name: "created_at", Value: debugTime(f.CreatedAt, now)},
 	)
+	if f.IsNewsletter() {
+		// Written by SaveNewsletter from the email's headers' verdicts,
+		// never its subject or body; rendered as escaped text.
+		fields = append(fields, debugField{Name: "last_email_note", Value: f.LastEmailNote, Note: "how its latest email was authenticated and sorted"})
+	}
 	return fields
 }
 

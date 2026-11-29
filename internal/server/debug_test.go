@@ -234,6 +234,15 @@ func TestFeedDebugFieldsStatus(t *testing.T) {
 			t.Error("refresh requested shown without a request")
 		}
 	})
+	t.Run("a newsletter feed's last email note", func(t *testing.T) {
+		f := rss.Feed{ID: "f1", OwnerID: "u1", LastEmailNote: "kind=newsletter dmarc=pass sorted=new feed"}
+		if got, ok := fieldValue(feedDebugFields(f, rss.FeedDebug{}, now), "last_email_note"); !ok || got != f.LastEmailNote {
+			t.Errorf("last_email_note = %q (present %v), want %q", got, ok, f.LastEmailNote)
+		}
+		if _, ok := fieldValue(feedDebugFields(rss.Feed{ID: "f2"}, rss.FeedDebug{}, now), "last_email_note"); ok {
+			t.Error("last_email_note shown on a web feed")
+		}
+	})
 }
 
 func TestSiteDebugFields(t *testing.T) {

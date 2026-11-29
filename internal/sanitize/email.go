@@ -69,6 +69,8 @@ func cleanEmail(raw, title string) string {
 	flatten(root, layout)
 	dropBlank(root)
 	dropTitle(root, title)
+	markIcons(root)
+	quietFooter(root)
 	var b strings.Builder
 	for n := root.FirstChild; n != nil; n = n.NextSibling {
 		if err := html.Render(&b, n); err != nil {
@@ -837,4 +839,56 @@ func onlyLinks(n *html.Node) bool {
 		return true
 	}
 	return walk(n) && (links >= 2 || links > texts)
+}
+
+// maxIcon is the largest an image can be, in both dimensions, and sit in a
+// line of text as an icon (a social network's logo, an avatar by a name).
+const maxIcon = 48
+
+// markIcons gives each image under n that is maxIcon or less wide and tall,
+// by its attributes, the class "email-icon", so it sits in its line instead
+// of on a line of its own as article images do.
+func markIcons(n *html.Node) {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if c.DataAtom == atom.Img && isIcon(c) {
+			setAttr(c, "class", "email-icon")
+		}
+		markIcons(c)
+	}
+}
+
+// isIcon reports whether img is maxIcon or less wide and tall, by its width
+// and height attributes or inline style.
+func isIcon(img *html.Node) bool {
+	style, _ := attr(img, "style")
+	small := func(key string) bool {
+		v, _ := attr(img, key)
+		if px, ok := pixels(v); ok {
+			return px <= maxIcon
+		}
+		px, ok := pixels(styleValue(style, key))
+		return ok && px <= maxIcon
+	}
+	return small("width") && small("height")
+}
+
+// quietFooter moves the email's footer (see footer) into an
+// <aside class="email-foot">, which the article page shows as small, quiet
+// text after a rule: the unsubscribe link and the sender's address stay
+// there for the reader, but don't read as part of the article.
+func quietFooter(root *html.Node) {
+	foot := footer(root)
+	if len(foot) == 0 {
+		return
+	}
+	aside := newElement(atom.Aside)
+	aside.Attr = []html.Attribute{{Key: "class", Val: "email-foot"}}
+	root.InsertBefore(aside, foot[0])
+	for _, b := range foot {
+		root.RemoveChild(b)
+		aside.AppendChild(b)
+	}
 }

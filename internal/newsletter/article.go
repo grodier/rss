@@ -14,13 +14,17 @@ import (
 	"golang.org/x/net/html"
 )
 
-// viewOnlineWords match a view-online link's text: "View online", "Read
-// online", "View this email in your browser", "Open in browser".
-var viewOnlineWords = regexp.MustCompile(`(?i)\b(view|read|open)\b[^.!?]{0,40}\b(online|browser)\b`)
+// viewOnlineWords match a view-online link's whole text: "View online",
+// "Read online", "View this email in your browser", "View in browser",
+// "View this post on the web", "Web version". The whole text, so a sentence
+// that happens to mention a browser ("Open the app in your browser to
+// unsubscribe") isn't one: the link becomes the article's canonical URL, and
+// a link repeated on every issue would collapse them as copies.
+var viewOnlineWords = regexp.MustCompile(`(?i)^\s*(?:(?:view|read)(?:\s+(?:it|this|the))?(?:\s+(?:email|e-mail|post|issue|newsletter|message|edition|version))?\s+(?:online|in\s+(?:(?:your|a|the)\s+)?(?:web\s+)?browser|on\s+the\s+web)|(?:web|browser|online)\s+version)\s*[.!»›→]?\s*$`)
 
 // ViewOnlineURL returns the email's view-online link: its first https link
-// whose text reads like "view online" or "in your browser", "" when there's
-// none. It becomes the article's link.
+// whose whole text reads like "view online" or "view in your browser", ""
+// when there's none. It becomes the article's link.
 func ViewOnlineURL(e rss.Email) string {
 	for _, l := range links(e.HTML) {
 		if l.text != "" && viewOnlineWords.MatchString(l.text) {
@@ -114,34 +118,39 @@ func Excerpt(e rss.Email) string {
 }
 
 // firstParagraph returns the whitespace-collapsed text of the first <p> with
-// any text, "" when there's none.
+// any text, "" when there's none. Inline tags join their text as written
+// ("<b>S</b>ubstack" is "Substack"); a <br> or block tag inside is a space.
 func firstParagraph(body string) string {
 	z := html.NewTokenizer(strings.NewReader(body))
 	depth := 0 // inside a <p>
 	var b strings.Builder
 	for {
-		switch z.Next() {
+		tt := z.Next()
+		switch tt {
 		case html.ErrorToken:
 			return ""
-		case html.StartTagToken:
-			if name, _ := z.TagName(); string(name) == "p" {
-				depth++
-			}
-		case html.EndTagToken:
-			if name, _ := z.TagName(); string(name) == "p" && depth > 0 {
-				depth--
-				if text := strings.Join(strings.Fields(b.String()), " "); depth == 0 && text != "" {
-					return text
-				}
-				if depth == 0 {
-					b.Reset()
-				}
-			}
 		case html.TextToken:
 			if depth > 0 {
 				b.Write(z.Text())
-				b.WriteByte(' ')
 			}
+			continue
+		}
+		name, _ := z.TagName()
+		tag := string(name)
+		switch {
+		case tag == "p" && tt == html.StartTagToken:
+			depth++
+		case tag == "p" && tt == html.EndTagToken && depth > 0:
+			depth--
+			if depth > 0 {
+				continue
+			}
+			if text := strings.Join(strings.Fields(b.String()), " "); text != "" {
+				return text
+			}
+			b.Reset()
+		case depth > 0 && blockTags[tag]:
+			b.WriteByte(' ')
 		}
 	}
 }
@@ -176,12 +185,13 @@ func externalID(e rss.Email) string {
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
-// FeedTitle returns the title of a feed first made by e: From's display
-// name, else List-Id's description, else From's domain. For a manual
-// forward, whose From is the reader and whose forwarded block gives only an
-// address, it's the forwarded sender's domain. Readers can rename it.
-func FeedTitle(e rss.Email, readerEmail string) string {
-	if manualForward(e, readerEmail) {
+// FeedTitle returns the title of a feed first made by e, of kind k (from
+// Classify): From's display name, else List-Id's description, else From's
+// domain. For a manual forward, whose From is the reader and whose
+// forwarded block gives only an address, it's the forwarded sender's
+// domain. Readers can rename it.
+func FeedTitle(e rss.Email, k Kind) string {
+	if k == ManualForward {
 		return domain(e.ForwardedFrom)
 	}
 	if e.FromName != "" {

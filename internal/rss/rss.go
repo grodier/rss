@@ -34,8 +34,9 @@ type Feed struct {
 	// OwnerID is the reader whose newsletter feed this is, the only one who
 	// can see it; "" for a feed fetched from the web (see IsNewsletter).
 	OwnerID string
-	// A newsletter feed's fields (all empty on a web feed), from its latest
-	// email sent to the reader (see psql's SaveNewsletter).
+	// A newsletter feed's fields (all empty on a web feed; see psql's
+	// SaveNewsletter). Sender is set when the feed is made; the rest follow
+	// its latest email that isn't a hand-forward.
 	Sender              string // the key that decides which feed an email joins (newsletter.Sender)
 	SenderAddress       string // that email's From address
 	ReplyTo             string // its Reply-To, else From

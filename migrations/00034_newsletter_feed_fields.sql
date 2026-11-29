@@ -1,7 +1,7 @@
 -- +goose Up
--- A newsletter feed's fields, set by SaveNewsletter from its latest email; '' and false on web feeds.
+-- A newsletter feed's fields, set by SaveNewsletter: sender when the feed is made, the rest from its latest email that isn't a hand-forward; '' and false on web feeds.
 ALTER TABLE feeds ADD COLUMN sender TEXT NOT NULL DEFAULT '';                     -- a newsletter feed's sender key (newsletter.Sender); '' on web feeds
-ALTER TABLE feeds ADD COLUMN sender_address TEXT NOT NULL DEFAULT '';             -- the From address of its latest email sent to the reader
+ALTER TABLE feeds ADD COLUMN sender_address TEXT NOT NULL DEFAULT '';             -- the From address of its latest email that isn't a hand-forward
 ALTER TABLE feeds ADD COLUMN reply_to TEXT NOT NULL DEFAULT '';                   -- that email's Reply-To, else From
 ALTER TABLE feeds ADD COLUMN unsubscribe_url TEXT NOT NULL DEFAULT '';            -- that email's https List-Unsubscribe, only when it was sent to the reader's newsletter address
 ALTER TABLE feeds ADD COLUMN unsubscribe_one_click BOOLEAN NOT NULL DEFAULT false; -- whether that email allowed RFC 8058 one-click (List-Unsubscribe-Post)

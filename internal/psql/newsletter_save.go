@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/grodier/rss/internal/newsletter"
@@ -29,6 +30,11 @@ import (
 //     article.
 //  5. Anything else: dropped, as OutcomeHeld, until #833 holds it.
 //
+// Mail without a From, or whose sender key is the reader's own address,
+// never makes or joins a feed (OutcomeHeld). A view-online link an earlier
+// issue of the feed already has is dropped from the article, so issues never
+// collapse into each other as copies.
+//
 // A feed's sender address, Reply-To, unsubscribe fields, forwarded flag and
 // note follow its latest email, except a manual forward's, whose From is the
 // reader. The unsubscribe fields are set only from an email sent to address
@@ -46,10 +52,10 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 	defer tx.Rollback()
 
 	// The reader's account address, which Classify and Sender need to
-	// recognize a manual forward. FOR SHARE keeps the account from being
-	// deleted until this commits.
+	// recognize a manual forward. FOR KEY SHARE keeps the account from being
+	// deleted until this commits, without holding up changes to it.
 	var readerEmail string
-	err = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id = $1 FOR SHARE`, userID).Scan(&readerEmail)
+	err = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id = $1 FOR KEY SHARE`, userID).Scan(&readerEmail)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", rss.ErrNoRecord
 	}
@@ -67,9 +73,15 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 	}
 
 	sender := newsletter.Sender(e, verdict, readerEmail)
+	// Mail without a From, or keyed by the reader's own address (mail they
+	// send themselves), never makes or joins a feed.
+	if e.From == "" || sender == "" || strings.EqualFold(sender, readerEmail) {
+		return rss.OutcomeHeld, nil
+	}
 	toReader := newsletter.ToReader(e, address)
 	manual := kind == newsletter.ManualForward
 
+	sorted := "existing feed"
 	feedID, followed, err := ownedFeed(ctx, tx, userID, sender)
 	switch {
 	case err == nil && !followed:
@@ -80,18 +92,35 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID, address 
 	case !startsFeed(kind, e):
 		return rss.OutcomeHeld, nil
 	default:
-		if feedID, err = createOwnedFeed(ctx, tx, userID, sender, newsletter.FeedTitle(e, readerEmail)); err != nil {
+		sorted = "new feed"
+		if feedID, err = createOwnedFeed(ctx, tx, userID, sender, newsletter.FeedTitle(e, kind)); err != nil {
 			return "", err
 		}
 	}
 
 	if !manual {
-		note := newsletter.Note(e, verdict, kind, toReader, string(rss.OutcomeNewsletter))
+		note := newsletter.Note(e, verdict, kind, toReader, sorted)
 		if err := updateNewsletterFeed(ctx, tx, feedID, e, toReader, note); err != nil {
 			return "", err
 		}
 	}
-	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{newsletter.Article(e, receivedAt)}, placeAsNews); err != nil {
+	article := newsletter.Article(e, receivedAt)
+	if article.CanonicalURL != "" {
+		// A view-online link an earlier issue of this feed already has isn't
+		// this issue's own page (a "latest issue" or app link): kept, it
+		// would make the issues copies of each other, and the later ones
+		// would collapse behind the first.
+		var repeated bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM articles
+				WHERE feed_id = $1 AND canonical_url = $2 AND external_id <> $3)`,
+			feedID, article.CanonicalURL, article.ExternalID).Scan(&repeated); err != nil {
+			return "", err
+		}
+		if repeated {
+			article.URL, article.CanonicalURL = "", ""
+		}
+	}
+	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {

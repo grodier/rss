@@ -18,7 +18,8 @@ func TestViewOnlineURL(t *testing.T) {
 	if got := ViewOnlineURL(load(t, "confirmation.eml")); got != "" {
 		t.Errorf("ViewOnlineURL without one = %q, want none", got)
 	}
-	for _, text := range []string{"View online", "Read online", "Open in browser", "View in your browser", "READ THIS ISSUE ONLINE"} {
+	for _, text := range []string{"View online", "Read online", "View in browser", "View in your browser", "View this email in your browser",
+		"READ THIS ISSUE ONLINE", "View this post on the web", "Web version", "Read online →"} {
 		e := rss.Email{HTML: `<a href="https://example.com/p">` + text + `</a>`}
 		if ViewOnlineURL(e) == "" {
 			t.Errorf("%q isn't read as a view-online link", text)
@@ -28,6 +29,9 @@ func TestViewOnlineURL(t *testing.T) {
 		`<a href="http://example.com/p">View online</a>`, // not https
 		`<a href="https://example.com/p">Unsubscribe</a>`,
 		`https://example.com/p View online`, // a bare URL has no text
+		// A sentence that mentions a browser or being online isn't one.
+		`<a href="https://example.com/p">Open the app in your browser to unsubscribe</a>`,
+		`<a href="https://example.com/p">Read our privacy policy online</a>`,
 	} {
 		if got := ViewOnlineURL(rss.Email{HTML: html}); got != "" {
 			t.Errorf("ViewOnlineURL(%q) = %q, want none", html, got)
@@ -70,6 +74,10 @@ func TestExcerpt(t *testing.T) {
 	if got, want := Excerpt(rss.Email{HTML: "<div>\n<span>  First line </span><br>Second</div>"}), "First line"; got != want {
 		t.Errorf("Excerpt(no paragraphs) = %q, want %q", got, want)
 	}
+	// Inline tags join their text as written; a <br> is a space.
+	if got, want := Excerpt(rss.Email{HTML: `<p><b>S</b>ubstack is <a href="x">here</a>.<br>Next</p>`}), "Substack is here. Next"; got != want {
+		t.Errorf("Excerpt(inline tags) = %q, want %q", got, want)
+	}
 	long := Excerpt(rss.Email{HTML: "<p>" + strings.Repeat("word ", 200) + "</p>"})
 	if n := utf8.RuneCountInString(long); n > ingest.ExcerptLen+1 || !strings.HasSuffix(long, "…") {
 		t.Errorf("a long excerpt is %d runes (%q…), want at most %d and an ellipsis", n, long[:20], ingest.ExcerptLen+1)
@@ -111,19 +119,19 @@ func TestArticle(t *testing.T) {
 
 func TestFeedTitle(t *testing.T) {
 	e := load(t, "view-online.eml")
-	if got := FeedTitle(e, testReader); got != "Example Weekly" {
+	if got := FeedTitle(e, Newsletter); got != "Example Weekly" {
 		t.Errorf("FeedTitle = %q, want From's display name", got)
 	}
 	e.FromName = ""
-	if got := FeedTitle(e, testReader); got != "Example Weekly" {
+	if got := FeedTitle(e, Newsletter); got != "Example Weekly" {
 		t.Errorf("FeedTitle without a display name = %q, want List-Id's description", got)
 	}
 	e.ListName = ""
-	if got := FeedTitle(e, testReader); got != "news.example.com" {
+	if got := FeedTitle(e, Newsletter); got != "news.example.com" {
 		t.Errorf("FeedTitle without either = %q, want From's domain", got)
 	}
 	// A manual forward: the forwarded sender's domain, not the reader's name.
-	if got := FeedTitle(load(t, "manual-forward.eml"), testReader); got != "news.example.org" {
+	if got := FeedTitle(load(t, "manual-forward.eml"), ManualForward); got != "news.example.org" {
 		t.Errorf("FeedTitle of a manual forward = %q, want the forwarded sender's domain", got)
 	}
 }

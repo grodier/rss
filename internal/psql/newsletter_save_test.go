@@ -34,21 +34,24 @@ func authResults(domain, dmarc string) []string {
 }
 
 // issue returns a newsletter issue from Example News to address: DMARC
-// passes, and its List-Id is aligned, so it's keyed by the List-Id.
+// passes, and its List-Id is aligned, so it's keyed by the List-Id. Its
+// Message-ID and view-online link are unique to the test run, so parallel
+// tests' articles are never each other's copies.
 func issue(address, messageID string) rss.Email {
+	unique := fmt.Sprintf("%s-%d", messageID, psqltest.Unique())
 	return rss.Email{
 		FromName:              "Example News",
 		From:                  "hello@news.example.com",
 		To:                    []string{address},
 		ReplyTo:               "editor@news.example.com",
 		Subject:               "This week " + messageID,
-		MessageID:             "<" + messageID + "@news.example.com>",
+		MessageID:             "<" + unique + "@news.example.com>",
 		ListID:                "weekly.news.example.com",
 		ListName:              "Example News weekly",
 		ListUnsubscribe:       "<https://news.example.com/u/abc>",
 		ListUnsubscribePost:   "List-Unsubscribe=One-Click",
 		AuthenticationResults: authResults("news.example.com", "pass"),
-		HTML:                  `<p><a href="https://news.example.com/p/` + messageID + `">View online</a></p><p>The issue's text.</p>`,
+		HTML:                  `<p><a href="https://news.example.com/p/` + unique + `">View online</a></p><p>The issue's text.</p>`,
 	}
 }
 
@@ -145,7 +148,7 @@ func TestSaveNewsletterCreatesTheFeed(t *testing.T) {
 	if err := db.QueryRow(`SELECT url, canonical_url FROM articles WHERE feed_id = $1 AND title = 'This week a2'`, f.ID).Scan(&url, &canonical); err != nil {
 		t.Fatal(err)
 	}
-	if url != "https://news.example.com/p/a2" || canonical == "" {
+	if !strings.HasPrefix(url, "https://news.example.com/p/a2-") || canonical == "" {
 		t.Errorf("article url %q, canonical %q, want the view-online link", url, canonical)
 	}
 }
@@ -406,5 +409,123 @@ func TestSaveNewsletterNoteHoldsNoText(t *testing.T) {
 	note := readerFeeds(t, db, userID)["weekly.news.example.com"].LastEmailNote
 	if note == "" || strings.Contains(note, e.Subject) || strings.Contains(note, "issue's text") {
 		t.Errorf("note = %q, want one without the subject or body", note)
+	}
+}
+
+func TestSaveNewsletterFields(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID, account, address := newsletterReader(t, db)
+
+	// A feed first made by a manual forward has none of the sender fields
+	// until the newsletter's own mail arrives.
+	forward := rss.Email{
+		From: account, To: []string{address}, Subject: "Fwd: hi", MessageID: fmt.Sprintf("<fw-%d@example.com>", psqltest.Unique()),
+		AuthenticationResults: authResults("example.com", "pass"), HTML: "<p>Forwarded</p>", ForwardedFrom: "hello@news.example.com",
+	}
+	save(t, db, userID, address, time.Now().Add(-time.Hour), forward)
+	direct := issue(address, "fl1")
+	direct.ListID, direct.ListName, direct.ReplyTo = "", "", "" // keyed by From, with no Reply-To
+	save(t, db, userID, address, time.Now(), direct)
+	f := readerFeeds(t, db, userID)["hello@news.example.com"]
+	if f.Title != "news.example.com" {
+		t.Errorf("title = %q, want the first forward's", f.Title)
+	}
+	if f.SenderAddress != "hello@news.example.com" || f.ReplyTo != "hello@news.example.com" || f.UnsubscribeURL == "" {
+		t.Errorf("after the newsletter's own mail: sender %q, Reply-To %q (want From), unsubscribe %q", f.SenderAddress, f.ReplyTo, f.UnsubscribeURL)
+	}
+	if !strings.Contains(f.LastEmailNote, "sorted=existing feed") {
+		t.Errorf("note = %q, want it sorted into the existing feed", f.LastEmailNote)
+	}
+}
+
+func TestSaveNewsletterConfirmationWithListID(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID, _, address := newsletterReader(t, db)
+	e := issue(address, "cl1")
+	e.Subject, e.ListUnsubscribe, e.ListUnsubscribePost = "Please confirm your subscription", "", ""
+	if got := save(t, db, userID, address, time.Now(), e); got != rss.OutcomeNewsletter {
+		t.Errorf("a confirmation with only List-Id: outcome %q, want newsletter", got)
+	}
+}
+
+func TestSaveNewsletterFutureReceivedAt(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID, _, address := newsletterReader(t, db)
+	save(t, db, userID, address, time.Now().Add(24*time.Hour), issue(address, "fu1"))
+	_, at, _ := feedArticles(t, db, readerFeeds(t, db, userID)["weekly.news.example.com"].ID)
+	if len(at) != 1 || at[0].After(time.Now()) {
+		t.Errorf("placed at %v, want no later than now", at)
+	}
+}
+
+func TestSaveNewsletterRefusedSenders(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID, account, address := newsletterReader(t, db)
+
+	// Without a From, DMARC can't pass; with no policy and DKIM from some
+	// domain it's PassVia, which would key it " via <domain>" under an empty
+	// title.
+	noFrom := issue(address, "rs1")
+	noFrom.From, noFrom.FromName = "", ""
+	noFrom.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none; arc=none"}
+	// Mail the reader sends themselves, with list headers, would be keyed by
+	// their own address.
+	own := issue(address, "rs2")
+	own.From, own.ListID = account, ""
+	own.AuthenticationResults = authResults("example.com", "pass")
+	// A forward from the reader's address that only passes as PassVia:
+	// anyone can sign it on a domain without DMARC.
+	forged := rss.Email{
+		From: account, To: []string{address}, Subject: "Fwd: news", MessageID: fmt.Sprintf("<fg-%d@example.com>", psqltest.Unique()),
+		ListUnsubscribe:       "<https://attacker.example/u>",
+		AuthenticationResults: []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none header.from=example.com; arc=none"},
+		HTML:                  "<p>Forwarded</p>", ForwardedFrom: "hello@news.example.com",
+	}
+	for name, e := range map[string]rss.Email{"no From": noFrom, "the reader's own mail": own} {
+		if got := save(t, db, userID, address, time.Now(), e); got != rss.OutcomeHeld {
+			t.Errorf("%s: outcome %q, want held", name, got)
+		}
+	}
+	save(t, db, userID, address, time.Now(), forged)
+	if _, ok := readerFeeds(t, db, userID)["hello@news.example.com"]; ok {
+		t.Error("a forward without DMARC made a feed for the sender it names")
+	}
+	for sender := range readerFeeds(t, db, userID) {
+		if sender == "" || strings.EqualFold(sender, account) {
+			t.Errorf("a feed keyed %q", sender)
+		}
+	}
+}
+
+func TestSaveNewsletterRepeatedViewOnlineLink(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID, _, address := newsletterReader(t, db)
+	link := fmt.Sprintf("https://news.example.com/latest-%d", psqltest.Unique())
+	for _, id := range []string{"rv1", "rv2"} {
+		e := issue(address, id)
+		e.HTML = `<p><a href="` + link + `">View online</a></p><p>Text.</p>`
+		save(t, db, userID, address, time.Now(), e)
+	}
+	f := readerFeeds(t, db, userID)["weekly.news.example.com"]
+	rows, err := db.Query(`SELECT url FROM articles WHERE feed_id = $1 ORDER BY timeline_at`, f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var urls []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			t.Fatal(err)
+		}
+		urls = append(urls, u)
+	}
+	if len(urls) != 2 || urls[0] != link || urls[1] != "" {
+		t.Errorf("urls = %q, want the first issue's link and none on the second", urls)
 	}
 }

@@ -258,7 +258,7 @@ export function init(): void {
     const next = doc.querySelector(".pager") ?? doc.querySelector(".timeline-end");
     if (next) pager.replaceWith(next);
     else pager.remove();
-    if (hadFocus) first?.querySelector<HTMLElement>(".article-title a")?.focus();
+    if (hadFocus) first?.querySelector<HTMLElement>(":is(.article-title, .article-post) a")?.focus();
     loading = false;
     const nextLink = next && next.querySelector<HTMLAnchorElement>("a[rel=next]");
     if (nextLink) watch(nextLink);

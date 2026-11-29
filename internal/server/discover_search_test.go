@@ -39,6 +39,21 @@ func TestMatchRank(t *testing.T) {
 	}
 }
 
+// TestSavedResultPost checks a saved post (no title in its feed) is named by
+// its text, not its page title, with no excerpt repeating it; a titled
+// article keeps its excerpt.
+func TestSavedResultPost(t *testing.T) {
+	now := time.Now()
+	post := savedResult(rss.SavedArticle{Article: rss.Article{ID: "p1", PageTitle: "Ada (@ada): Okay so", Excerpt: "Okay so the thing is"}, SavedAt: now}, "", "okay", now)
+	if post.Title != "Okay so the thing is" || post.Desc != "" {
+		t.Errorf("post: Title %q, Desc %q; want its text and no excerpt", post.Title, post.Desc)
+	}
+	titled := savedResult(rss.SavedArticle{Article: rss.Article{ID: "a1", Title: "T", Excerpt: "e"}, SavedAt: now}, "", "t", now)
+	if titled.Title != "T" || titled.Desc != "e" {
+		t.Errorf("titled: Title %q, Desc %q; want T and e", titled.Title, titled.Desc)
+	}
+}
+
 func TestSearchRanking(t *testing.T) {
 	t.Run("scores", func(t *testing.T) {
 		tests := []struct {

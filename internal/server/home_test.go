@@ -187,8 +187,8 @@ func TestHomeHandlerTimeline(t *testing.T) {
 		body := getHome(t, s, "/", true).Body.String()
 		for _, want := range []string{
 			`src="https://example.com/page.jpg"`,
-			">Page title</a>",
-			`<p class="article-excerpt">Page description</p>`,
+			// No title in the feed: a post, whose text is the page's description.
+			`<p class="article-post"><a href="/articles/` + result[0].Article.ID + `">Page description</a></p>`,
 			`src="https://example.com/feed.jpg"`,
 			">Article 1</a>",
 			`<p class="article-excerpt">Feed excerpt</p>`,

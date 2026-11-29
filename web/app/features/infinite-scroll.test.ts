@@ -245,6 +245,20 @@ describe("infinite-scroll when a load fails", () => {
     await vi.waitFor(() => expect(document.activeElement?.getAttribute("href")).toBe("/articles/a2"));
   });
 
+  it("moves focus to the first new row's post link when it's a post", async () => {
+    document.body.querySelector(".article-list")!.innerHTML = row("a1");
+    await fail(() => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")));
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        `<main><div class="article-list"><article class="article-row" id="article-p2"><h3 class="visually-hidden">Post by Feed</h3><p class="article-post"><a href="/articles/p2">Text</a></p></article></div></main>`,
+        { status: 200 },
+      ),
+    );
+    link().focus();
+    press();
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute("href")).toBe("/articles/p2"));
+  });
+
   it("fails again in place when Try again can't reach the server", async () => {
     await fail(() => fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")));
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));

@@ -29,7 +29,7 @@ type DiscoverFeed struct {
 	Feed Feed // its PostsPerWeek drives "About N posts a week"
 	Site Site // name, host and icon
 	// Latest is its newest articles, at most 3, newest first: ID, the
-	// fields DisplayTitle reads, PublishedAt and CreatedAt only.
+	// fields ListTitle reads, PublishedAt and CreatedAt only.
 	Latest []Article
 	// Following is whether the reader follows it; only a section's page
 	// sets it, as Discover's sections leave followed feeds out.

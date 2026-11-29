@@ -339,3 +339,13 @@ func TestSharedNotFound(t *testing.T) {
 		t.Errorf("ListShared called %d times for unknown tokens", *listCalls)
 	}
 }
+
+// TestSharedAtomEntryPost checks a post (no title in its feed) is titled by
+// the start of its text, not its page title (its author and text).
+func TestSharedAtomEntryPost(t *testing.T) {
+	item := rss.SharedArticle{Article: rss.Article{ID: sharedArticleID, PageTitle: "Ada (@ada): Okay so", Excerpt: "Okay so the thing is"}}
+	entry, _ := sharedAtomEntry(item, false)
+	if want := plainText("Okay so the thing is"); entry.Title != want {
+		t.Errorf("title = %+v, want %+v", entry.Title, want)
+	}
+}

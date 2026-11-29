@@ -18,9 +18,17 @@
       <div class="article-text">
         {{- /* A read row's hidden " (read)" is also added by read-pings.ts
              (initReadMarks) when the reader opens the article; keep the two
-             in step (TestArticleRowReadMarkup). */}}
+             in step (TestArticleRowReadMarkup, TestArticleRowUntitledPost). */}}
+        {{- if and .Article.Untitled .Article.DisplayExcerpt}}
+        {{- /* A post (its feed gave no title): its text is the row's main
+             content and the link's name, under a hidden heading that keeps
+             the row in the headings list. */}}
+        <h3 class="visually-hidden">Post{{if .Feed.ID}} by {{or .Feed.Title .Feed.Url}}{{end}}</h3>
+        <p class="article-post"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayExcerpt}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</p>
+        {{- else}}
         <h3 class="article-title"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayTitle}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</h3>
         {{with .Article.DisplayExcerpt}}<p class="article-excerpt">{{.}}</p>{{end}}
+        {{- end}}
       </div>
     </div>
     {{with .AlsoIn}}<p class="article-also-in">Also in: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="/feeds/{{$f.ID}}">{{or $f.Title $f.Url}}</a>{{end}}</p>{{end}}

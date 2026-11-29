@@ -459,13 +459,18 @@ func groupResult(g rss.SiteGroup, sites []rss.SiteWithFeeds, icons map[string]st
 }
 
 // savedResult is a saved article: its title, excerpt, when it was saved
-// and its feed.
+// and its feed. A post (no title in its feed) is named by the start of its
+// text, with no excerpt to repeat it.
 func savedResult(a rss.SavedArticle, icon, q string, now time.Time) searchResult {
-	title := a.Article.DisplayTitle()
+	title := a.Article.ListTitle()
+	desc := a.Article.DisplayExcerpt()
+	if a.Article.Untitled() {
+		desc = ""
+	}
 	res := searchResult{
 		Href:    "/articles/" + a.Article.ID,
 		Title:   title,
-		Desc:    a.Article.DisplayExcerpt(),
+		Desc:    desc,
 		Avatar:  avatar(a.Feed.SiteID, a.Feed.Title, icon),
 		Facts:   []string{a.Feed.Title},
 		Saved:   true,

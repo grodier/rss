@@ -115,6 +115,26 @@ describe("read marks", () => {
     isUnread("a1");
   });
 
+  it("marks a post's row read when its text, the post's link, is clicked", () => {
+    // A post row as partials/article_row.html renders it (no title).
+    document
+      .querySelector(".article-list")!
+      .insertAdjacentHTML(
+        "beforeend",
+        row("p1").replace(
+          `<h3 class="article-title"><a href="/articles/p1">Title</a></h3>`,
+          `<h3 class="visually-hidden">Post by Feed One</h3><p class="article-post"><a href="/articles/p1">Some text</a></p>`,
+        ),
+      );
+    click(article("p1").querySelector(".article-post a")!);
+    expect(article("p1").classList.contains("read")).toBe(true);
+    expect(article("p1").querySelector(".article-post")!.innerHTML).toBe(
+      `<a href="/articles/p1">Some text</a><span class="visually-hidden"> (read)</span>`,
+    );
+    expect(article("p1").querySelectorAll(".visually-hidden")).toHaveLength(2);
+    isUnread("a1");
+  });
+
   it("does nothing for a link outside an article row", () => {
     document.body.innerHTML = `
       <article class="reader">

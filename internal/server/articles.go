@@ -82,7 +82,13 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	body := sanitize.HTML(raw, base, article.DisplayTitle())
+	// The title the page shows, which the body mustn't repeat: a post (no
+	// title in its feed) shows none, so its body keeps its first heading.
+	var shownTitle string
+	if !article.Untitled() {
+		shownTitle = article.Title
+	}
+	body := sanitize.HTML(raw, base, shownTitle)
 
 	saved, err := s.services.SaveService.SavedArticleIDs(r.Context(), userID, []string{article.ID})
 	if err != nil {

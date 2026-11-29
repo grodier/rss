@@ -234,7 +234,7 @@ func sharedAtomEntry(item rss.SharedArticle, starredOnly bool) (atomEntry, time.
 
 	entry := atomEntry{
 		ID:      id,
-		Title:   plainText(a.DisplayTitle()),
+		Title:   plainText(a.ListTitle()),
 		Links:   []atomLink{{Rel: "alternate", Href: a.URL}},
 		Updated: atomTime(updated),
 		Source: atomSource{

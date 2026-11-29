@@ -161,9 +161,12 @@ type manifestEntry struct {
 // where it was on the screen when Safari, or Chrome after 3 minutes,
 // loads the page again) raised both only enough to fit: about 355 bytes
 // of JavaScript and about 20 of CSS for the rows' scroll-margin.
+// #859's post rows (an untitled article's text as its row's link) raised
+// both only enough to fit: about 75 bytes of CSS for the post's text, and
+// 6 of JavaScript for read marks and Try again's focus finding its link.
 const (
-	readingJSBudget  = 14460 // 11875 measured; 13058 before #774, 13223 with it, 13413 with #517, 14076 with #514, 14099 with #862, 14454 with Back to the opened row
-	readingCSSBudget = 11620 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row
+	readingJSBudget  = 14466 // 11875 measured; 13058 before #774, 13223 with it, 13413 with #517, 14076 with #514, 14099 with #862, 14454 with Back to the opened row, 14466 with #859
+	readingCSSBudget = 11689 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

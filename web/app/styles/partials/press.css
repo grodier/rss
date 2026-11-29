@@ -14,11 +14,11 @@
   /* An article card's own link pressed: as on hover (rows.css), Headlines
      tints the card and Cards firms its border, never a tint there, since
      that is its read marker. */
-  :root:not([data-layout="cards"]) .article-card:has(.article-title a:active) {
+  :root:not([data-layout="cards"]) .article-card:has(:is(.article-title, .article-post) a:active) {
     background: var(--surface);
   }
 
-  :root[data-layout="cards"] .article-card:has(.article-title a:active) {
+  :root[data-layout="cards"] .article-card:has(:is(.article-title, .article-post) a:active) {
     border-color: color-mix(in srgb, var(--text) 40%, transparent);
   }
 
@@ -93,7 +93,7 @@
         transform var(--duration-quick) var(--ease-out);
     }
 
-    .article-card:has(.article-title a:active) {
+    .article-card:has(:is(.article-title, .article-post) a:active) {
       transform: scale(0.99);
       transition-duration: var(--duration-press);
     }

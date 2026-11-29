@@ -111,3 +111,29 @@ func TestToReader(t *testing.T) {
 		}
 	}
 }
+
+// A forward is trusted only from the reader's address with DMARC passing,
+// and only when it names someone else (#886's review).
+func TestManualForwardNeedsDMARC(t *testing.T) {
+	forged := load(t, "manual-forward.eml")
+	// The reader's domain has no DMARC policy, and someone else signs with
+	// DKIM of their own: PassVia.
+	forged.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none header.from=inbox.example; arc=none"}
+	if v := Authenticate(forged); v != PassVia {
+		t.Fatalf("verdict = %q, want pass_via", v)
+	}
+	if got := Classify(forged, PassVia, testReader); got == ManualForward {
+		t.Error("Classify trusted a forward without DMARC")
+	}
+	if got := Sender(forged, PassVia, testReader); got == forged.ForwardedFrom {
+		t.Errorf("Sender = %q: a forward without DMARC is keyed by the sender it names", got)
+	}
+
+	for name, named := range map[string]string{"the reader themselves": testReader, "the app": "hello@paperround.app"} {
+		e := load(t, "manual-forward.eml")
+		e.ForwardedFrom = named
+		if got := Classify(e, Authenticate(e), testReader); got == ManualForward {
+			t.Errorf("a forward naming %s is a manual forward", name)
+		}
+	}
+}

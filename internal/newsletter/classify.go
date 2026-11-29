@@ -46,7 +46,7 @@ func Classify(e rss.Email, v Verdict, readerEmail string) Kind {
 		return Failed
 	case e.From == gmailForwarding:
 		return GmailForwarding
-	case manualForward(e, readerEmail):
+	case manualForward(e, v, readerEmail):
 		return ManualForward
 	case confirmWords.MatchString(e.Subject):
 		return Confirmation
@@ -63,9 +63,16 @@ func fromApp(from string) bool {
 }
 
 // manualForward reports whether e is a forward the reader typed: from their
-// account's address, with a forwarded block in the body.
-func manualForward(e rss.Email, readerEmail string) bool {
-	return e.ForwardedFrom != "" && readerEmail != "" && e.From == strings.ToLower(readerEmail)
+// account's address with DMARC passing for it (v is Pass), and a forwarded
+// block in the body naming someone else. PassVia isn't enough: on a domain
+// without a DMARC policy anyone can sign mail From the reader's address with
+// DKIM of their own, and a forward is keyed by the sender it names, so it
+// could put mail in a real newsletter's feed (#886's review). A forward
+// naming the reader themselves or the app's domain isn't one either.
+func manualForward(e rss.Email, v Verdict, readerEmail string) bool {
+	reader := strings.ToLower(readerEmail)
+	return v == Pass && e.ForwardedFrom != "" && reader != "" && e.From == reader &&
+		e.ForwardedFrom != reader && !fromApp(e.ForwardedFrom)
 }
 
 // Sender returns the key of the feed e belongs to, the first that applies:
@@ -74,7 +81,7 @@ func manualForward(e rss.Email, readerEmail string) bool {
 // another organization, "<from> via <domain>", so someone else signing as
 // that From gets a feed of their own; otherwise From's address.
 func Sender(e rss.Email, v Verdict, readerEmail string) string {
-	if manualForward(e, readerEmail) {
+	if manualForward(e, v, readerEmail) {
 		return e.ForwardedFrom
 	}
 	authenticated := authenticatedDomains(e, v)

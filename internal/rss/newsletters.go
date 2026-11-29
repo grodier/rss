@@ -72,6 +72,7 @@ type Email struct {
 	Date      time.Time // zero when missing or unreadable
 
 	ListID              string // List-Id's identifier, inside its angle brackets
+	ListName            string // List-Id's description, before its angle brackets
 	ListUnsubscribe     string
 	ListUnsubscribePost string
 
@@ -98,3 +99,60 @@ type ARCSet struct {
 	Sealer   string // ARC-Seal's d=, lowercased
 	Results  string // ARC-Authentication-Results, after its "i=N;"
 }
+
+// NewsletterDecision is what internal/newsletter decides about a received
+// email before anything is looked up (newsletter.Decide), for the store to
+// carry out (psql's SaveNewsletter): an Outcome when its rules end there,
+// else the feed the email belongs to and what to save in it.
+type NewsletterDecision struct {
+	// Outcome is set when Decide's rules end there: OutcomeFailedAuth or
+	// OutcomeHeld, which the store doesn't store today. Empty, the store
+	// decides from the reader's feeds. #833 puts reader blocks, a database
+	// check by Sender, before these and holds such mail for the reader, so
+	// Kind and Sender are set whatever the Outcome.
+	Outcome Outcome
+	// Kind is what kind of mail it is (newsletter.Kind: "newsletter",
+	// "manual_forward", "failed", …), for the store's own rules and #833's
+	// held mail.
+	Kind string
+	// Sender is the key of the feed the email belongs to (newsletter.Sender),
+	// set whenever the email has a From.
+	Sender string
+	// StartsFeed is whether the email may start a feed when the reader has
+	// none for Sender: a newsletter, a manual forward, or a confirmation
+	// carrying list headers.
+	StartsFeed bool
+	// FeedTitle is the title of a feed it starts.
+	FeedTitle string
+	// UpdatesFeed is whether the email sets the feed's fields below: false
+	// for a manual forward, whose From is the reader.
+	UpdatesFeed bool
+	Fields      NewsletterFields
+	// Note is how the email was authenticated and judged, for the feed's
+	// debug note; never its subject or body.
+	Note    string
+	Article Article
+}
+
+// NewsletterFields are a newsletter feed's fields that follow its latest
+// email that isn't a manual forward (see Feed).
+type NewsletterFields struct {
+	SenderAddress       string
+	ReplyTo             string
+	UnsubscribeURL      string
+	UnsubscribeOneClick bool
+	Forwarded           bool
+}
+
+// Outcome is what became of a received email, as the newsletter runner
+// records it in its job metrics (runner "newsletter"; the admin reads them).
+type Outcome string
+
+const (
+	OutcomeNewsletter Outcome = "newsletter"  // saved as an article of a feed the reader follows
+	OutcomeHeld       Outcome = "held"        // not a newsletter: dropped until #833 holds it for the reader
+	OutcomeFailedAuth Outcome = "failed_auth" // its sender failed authentication, or it claimed to be the app's
+	OutcomeBlocked    Outcome = "blocked"     // from a blocked sender (#833)
+	OutcomeMuted      Outcome = "muted"       // from a newsletter the reader unfollowed, or for a reader who's gone
+	OutcomeFailed     Outcome = "failed"      // it couldn't be processed, and will be retried
+)

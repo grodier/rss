@@ -1,0 +1,23 @@
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=news.example.com header.s=s1 header.b=AbCdEf12; dmarc=pass header.from=news.example.com policy.dmarc=reject; arc=none smtp.remote-ip=192.0.2.1
+From: Example Weekly <hello@news.example.com>
+To: reader.k7x2m9@in.example.com
+Reply-To: Editor <editor@news.example.com>
+Subject: Issue 42: the long read
+Message-ID: <issue-42@news.example.com>
+Date: Fri, 27 Nov 2026 09:00:00 +0000
+List-Id: "Example Weekly" <weekly.news.example.com>
+List-Unsubscribe: <mailto:u@news.example.com?subject=unsubscribe>, <https://news.example.com/u/abc123>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<table><tr><td><a href="https://news.example.com/p/issue-42?utm_source=email">View this email in your browser</a></td></tr></table>
+<img src="https://news.example.com/open/abc123.gif" width="1" height="1" alt="">
+<img src="https://news.example.com/spacer.gif" style="width: 2px; height: 20px">
+<img src="/relative.png" width="600">
+<img src="https://news.example.com/images/cover.jpg" width="600" alt="The cover">
+<p>   </p>
+<p>This week, a <b>long read</b> about &amp; reading slowly.</p>
+<p>Second paragraph.</p>
+</body></html>

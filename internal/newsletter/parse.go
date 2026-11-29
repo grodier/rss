@@ -69,6 +69,7 @@ func Parse(raw []byte) (rss.Email, error) {
 		e.Date = d
 	}
 	e.ListID = cut(listID(h.Get("List-Id")))
+	e.ListName = cut(listName(h.Get("List-Id")))
 	e.ListUnsubscribe = cut(strings.TrimSpace(h.Get("List-Unsubscribe")))
 	e.ListUnsubscribePost = cut(strings.TrimSpace(h.Get("List-Unsubscribe-Post")))
 
@@ -141,6 +142,16 @@ func listID(v string) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimSpace(v[open+1 : end]))
+}
+
+// listName returns a List-Id header's description: what's before its
+// angle brackets ("Example News <news.example.com>"), unquoted and decoded.
+func listName(v string) string {
+	open := strings.LastIndex(v, "<")
+	if open < 0 {
+		return ""
+	}
+	return strings.Trim(decodeWords(v[:open]), `" `)
 }
 
 // arcSets pairs the ARC-Seal and ARC-Authentication-Results headers by

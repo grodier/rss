@@ -247,7 +247,8 @@ Each with when it pays off:
   Many readers receiving one `List-Id` shows a newsletter exists even when its site has no sign-up form #836 recognizes.
   It's cross-user use ("Cross-user use (later)" under "Filtering and timelines" in decisions.md): aggregates above a minimum count only, never a private list (a school, an employer, a bank), and after a privacy policy update.
 - [ ] **Merge two newsletter senders into one feed.**
-  A newsletter that moves platform, or sends from two addresses, becomes a second feed (#829 groups by `List-Id`, else From); "Merge into…" on its feed page would move its articles and send its sender to the other feed.
+  A newsletter that moves platform, or sends from two addresses, becomes a second feed (#886 keys by `List-Id`, else From); "Merge into…" on its feed page would move its articles and send its sender to the other feed.
+  So does a hand-forward of a newsletter keyed by its `List-Id` (Substack's, say): the forwarded block gives only the sender's address, so it's keyed by that address (#886).
 - [ ] **More than one newsletter address per reader.**
   Extra named addresses or plus-addressing (`george.k7x2m9+news@…`), so a leak stays with one newsletter, as Feedbin offers; #827 gives one address that can be replaced.
   Many sign-up forms refuse `+`, so named addresses would come first.

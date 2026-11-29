@@ -148,6 +148,38 @@ func myFeedFilter(sub rss.Subscription) string {
 	return strings.ToLower(strings.Join([]string{name, sub.Feed.Title, sub.Site.Title, sub.Site.Host}, "\n"))
 }
 
+// placeNewsletters moves the newsletters in subs, which ListByUser orders
+// under their internal site's title, to where their own names fall among
+// the sites, which is how a reader sees them: each a source of its own.
+// The other feeds keep their order.
+func placeNewsletters(subs []rss.Subscription) []rss.Subscription {
+	var web, letters []rss.Subscription
+	for _, sub := range subs {
+		if sub.Feed.IsNewsletter() {
+			letters = append(letters, sub)
+		} else {
+			web = append(web, sub)
+		}
+	}
+	if len(letters) == 0 {
+		return subs
+	}
+	name := func(sub rss.Subscription) string {
+		return strings.ToLower(cmp.Or(sub.Title, sub.Feed.Title, sub.Feed.Url))
+	}
+	slices.SortStableFunc(letters, func(a, b rss.Subscription) int { return strings.Compare(name(a), name(b)) })
+	placed := make([]rss.Subscription, 0, len(subs))
+	for _, sub := range web {
+		key := strings.ToLower(cmp.Or(sub.Site.Title, sub.Site.Host))
+		for len(letters) > 0 && name(letters[0]) < key {
+			placed = append(placed, letters[0])
+			letters = letters[1:]
+		}
+		placed = append(placed, sub)
+	}
+	return append(placed, letters...)
+}
+
 // feedsHandler shows My feeds: the user's subscriptions grouped by site, or,
 // with sort=updated, the feeds whose latest article is newest first. A
 // search q hides the rows that don't match their name, feed title, site
@@ -241,6 +273,7 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// subs is ordered by site, so a site's feeds are consecutive.
+		subs = placeNewsletters(subs)
 		for _, sub := range subs {
 			if n := len(sites); n > 0 && sites[n-1].Site.ID == sub.Site.ID && !sub.Feed.IsNewsletter() {
 				sites[n-1].Subs = append(sites[n-1].Subs, myFeed{Subscription: sub})
@@ -276,9 +309,12 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		afterGroup = sites[i].Grouped
 	}
 
-	siteIDs := make([]string, len(sites))
-	for i, site := range sites {
-		siteIDs[i] = site.Site.ID
+	// A newsletter's internal site has no icon.
+	var siteIDs []string
+	for _, site := range sites {
+		if site.Site.Host != rss.NewsletterSiteHost {
+			siteIDs = append(siteIDs, site.Site.ID)
+		}
 	}
 
 	data := struct {

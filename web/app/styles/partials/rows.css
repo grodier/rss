@@ -57,6 +57,25 @@
     text-decoration: underline;
   }
 
+  /* A newsletter's name in the kicker (article_row.html): the name is cut,
+     never its envelope. A flex box doesn't take its link's underline, so
+     the name draws its own. */
+  .newsletter-name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25em;
+    max-inline-size: 100%;
+  }
+
+  .newsletter-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .article-feed:hover .newsletter-name-text {
+    text-decoration: underline;
+  }
+
   .article-card {
     position: relative;
     border-radius: var(--radius);

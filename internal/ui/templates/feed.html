@@ -35,7 +35,7 @@
         <h1>{{or .Name .Feed.Title .Feed.Url}} {{template "newsletter-mark"}}</h1>
         {{if .Name}}<p class="profile-sub">Feed title “{{or .Feed.Title .Feed.Url}}”</p>{{end}}
         <p class="facts">
-          {{with .Feed.SenderAddress}}<span>{{template "icon-mail"}}<span>From <span class="sender-address">{{.}}</span></span></span>{{end}}
+          {{with .Feed.SenderAddress}}<span>{{template "icon-at"}}<span>From <span class="sender-address">{{.}}</span></span></span>{{end}}
           {{if .Feed.Forwarded}}<span>{{template "icon-forward"}}<span>Forwarded from your inbox</span></span>{{end}}
         </p>
         {{else}}

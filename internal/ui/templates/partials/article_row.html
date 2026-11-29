@@ -6,7 +6,9 @@
          one line together (under the feed's name on phones). */}}
     {{$dated := not .Article.PublishedAt.IsZero}}{{$byline := .Byline}}
     <p class="article-meta">
-      {{if .Feed.ID}}<a class="article-feed" href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>{{end}}
+      {{- /* A newsletter's name is cut before its envelope, which stays
+           (rows.css, .newsletter-name). */}}
+      {{if .Feed.ID}}<a class="article-feed" href="/feeds/{{.Feed.ID}}">{{if .Feed.IsNewsletter}}<span class="newsletter-name"><span class="newsletter-name-text">{{or .Feed.Title .Feed.Url}}</span> {{template "newsletter-mark"}}</span>{{else}}{{or .Feed.Title .Feed.Url}}{{end}}</a>{{end}}
       {{if or $dated $byline}}{{if .Feed.ID}}<span aria-hidden="true">·</span>{{end}}<span class="article-when">
         {{- if $dated}}{{if .Article.PublishedDateOnly}}{{template "local-day" .Article.PublishedAt}}{{else}}{{template "local-time" .Article.PublishedAt}}{{end}}{{end}}
         {{- if and $dated $byline}}<span aria-hidden="true">·</span>{{end}}
@@ -31,7 +33,7 @@
         {{- end}}
       </div>
     </div>
-    {{with .AlsoIn}}<p class="article-also-in">Also in: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="/feeds/{{$f.ID}}">{{or $f.Title $f.Url}}</a>{{end}}</p>{{end}}
+    {{with .AlsoIn}}<p class="article-also-in">Also in: {{range $i, $f := .}}{{if $i}}, {{end}}<a href="/feeds/{{$f.ID}}">{{or $f.Title $f.Url}}{{if $f.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>{{end}}</p>{{end}}
     <div class="article-foot">
       {{if and .Article.URL .Article.URLHost}}<a class="article-source" href="{{.Article.URL}}" ping="/articles/{{.Article.ID}}/read" target="_blank" rel="noopener noreferrer">{{.Article.URLHost}} ↗</a>{{end}}
       {{with .Follow}}{{template "follow-form" .}}{{end}}

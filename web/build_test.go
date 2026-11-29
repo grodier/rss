@@ -166,7 +166,7 @@ type manifestEntry struct {
 // 6 of JavaScript for read marks and Try again's focus finding its link.
 const (
 	readingJSBudget  = 14466 // 11875 measured; 13058 before #774, 13223 with it, 13413 with #517, 14076 with #514, 14099 with #862, 14454 with Back to the opened row, 14466 with #859
-	readingCSSBudget = 11850 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859, 11760 with #831 (newsletters' inline icons and quiet footer), 11850 with #832 (the newsletter envelope, Reply by email and a newsletter's sender)
+	readingCSSBudget = 11890 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859, 11760 with #831 (newsletters' inline icons and quiet footer), 11890 with #832 (the newsletter envelope, kept when a long name is cut, Reply by email and a newsletter's sender)
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

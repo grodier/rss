@@ -45,7 +45,7 @@
           <input class="address-text" type="text" id="newsletter-address" value="{{.}}" size="{{len .}}" readonly spellcheck="false" />
           <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>
         </span>
-        <a class="feeds-address-settings" href="/settings/newsletters">Settings</a>
+        <a class="feeds-address-settings" href="/settings/newsletters">Settings<span class="visually-hidden"> for newsletters</span></a>
       </div>
       {{end}}
 

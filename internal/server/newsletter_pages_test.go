@@ -62,7 +62,8 @@ func TestArticleRowNewsletter(t *testing.T) {
 
 	body := render(testNewsletter())
 	assertBodyContains(t, body,
-		`<a class="article-feed" href="/feeds/`+testNewsletterID+`">Field Notes <span class="newsletter-mark">`,
+		// The name in its own span, so it's cut before the envelope.
+		`<a class="article-feed" href="/feeds/`+testNewsletterID+`"><span class="newsletter-name"><span class="newsletter-name-text">Field Notes</span> <span class="newsletter-mark">`,
 		`<span class="visually-hidden">Newsletter</span>`,
 	)
 	if strings.Contains(body, "share-button") {
@@ -74,6 +75,20 @@ func TestArticleRowNewsletter(t *testing.T) {
 	if strings.Contains(web, "newsletter-mark") {
 		t.Errorf("a web feed's row has the envelope: %s", web)
 	}
+}
+
+// TestArticleRowAlsoInNewsletter checks that a newsletter named in a
+// row's "Also in" line has its envelope too.
+func TestArticleRowAlsoInNewsletter(t *testing.T) {
+	article := rss.Article{ID: testArticleID, Title: "Winter birds", CanonicalURL: "https://fieldnotes.example/p/1"}
+	web := rss.Feed{ID: testFeedID, Title: "Example", SiteID: testSiteID}
+	s := newTestServerWith(t, Services{ReadService: &fakeReadStore{}, SaveService: &fakeSaveStore{}, ArticleService: &fakeArticleStore{
+		listTimelineFn: func(context.Context, string, rss.TimelineFilter, rss.ArticleCursor, int) ([]rss.ArticleWithFeed, error) {
+			return []rss.ArticleWithFeed{{Article: article, Feed: web, AlsoIn: []rss.Feed{testNewsletter()}}}, nil
+		},
+	}})
+	body := getHome(t, s, "/", true).Body.String()
+	assertBodyContains(t, body, `Also in: <a href="/feeds/`+testNewsletterID+`">Field Notes <span class="newsletter-mark">`)
 }
 
 // TestFeedHandlerNewsletterRows checks that rows on a newsletter's own
@@ -220,6 +235,26 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 			if strings.Contains(body, not) {
 				t.Errorf("My feeds contains %q: %s", not, body)
 			}
+		}
+	})
+
+	t.Run("All places newsletters by their own names", func(t *testing.T) {
+		zeta := web
+		zeta.Site = rss.Site{ID: "77777777-7777-4777-8777-777777777777", Host: "zeta.example", Title: "Zeta"}
+		zeta.Feed = rss.Feed{ID: "88888888-8888-4888-8888-888888888888", Title: "Zeta", SiteID: zeta.Site.ID}
+		// ListByUser's order: by site, so the newsletters come under
+		// their internal site's title.
+		_, body := getNewsletterFeeds(t, newsletterSession, []rss.Subscription{web, one, two, zeta}, "", "/feeds")
+		var at []int
+		for _, name := range []string{"Dispatch <span", "Example</a>", "Field Notes <span", "Zeta</a>"} {
+			i := strings.Index(body, name)
+			if i < 0 {
+				t.Fatalf("My feeds doesn't list %q: %s", name, body)
+			}
+			at = append(at, i)
+		}
+		if !slices.IsSorted(at) {
+			t.Errorf("My feeds' order = %v, want Dispatch, Example, Field Notes, Zeta: %s", at, body)
 		}
 	})
 

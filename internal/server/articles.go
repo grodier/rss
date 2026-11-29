@@ -88,7 +88,14 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	if !article.Untitled() {
 		shownTitle = article.Title
 	}
-	body := sanitize.HTML(raw, base, shownTitle)
+	// A newsletter's HTML was made for mail clients, so it gets the email
+	// pass first (see sanitize.Email).
+	var body sanitize.Body
+	if feed.IsNewsletter() {
+		body = sanitize.Email(raw, shownTitle)
+	} else {
+		body = sanitize.HTML(raw, base, shownTitle)
+	}
 
 	saved, err := s.services.SaveService.SavedArticleIDs(r.Context(), userID, []string{article.ID})
 	if err != nil {

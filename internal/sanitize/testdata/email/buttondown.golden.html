@@ -1,0 +1,24 @@
+<p>Hello again,</p>
+<p>This week I chased a slow query in a side project, and the fix turned out to be a single index. Here&#39;s what I looked at, in order, in case it saves you an afternoon.</p>
+<h2 id="body-the-symptom">The symptom</h2>
+<p>The archive page took four seconds. The query behind it read the whole table:</p>
+<pre data-lang="SQL"><code>SELECT id, title FROM posts
+WHERE author_id = $1
+ORDER BY published_at DESC
+LIMIT 20;</code></pre>
+<h2 id="body-what-the-plan-said">What the plan said</h2>
+<p>A sequential scan, as expected. Here&#39;s the before and after:</p>
+<table><thead>
+<tr><th>Plan</th><th>Rows read</th><th>Time</th></tr></thead><tbody>
+<tr><td>Before</td><td>412,000</td><td>3.9 s</td></tr>
+<tr><td>After</td><td>20</td><td>0.4 ms</td></tr></tbody></table>
+<p>The index was on <code>(author_id, published_at DESC)</code>. If you want the long version, I wrote it up <a href="https://quietbytes.example.dev/posts/one-index" rel="nofollow noreferrer noopener" target="_blank">on the blog</a>, and there&#39;s an appendix below.</p>
+<ol>
+<li>Read the plan before guessing.</li>
+<li>Index the order you sort by.</li>
+<li>Check the plan again.</li></ol>
+<p>Thanks for reading,<br/>Priya</p>
+<hr/>
+<p id="body-appendix"><em>Appendix:</em> the table had no index on <code>published_at</code> at all, which surprised me more than it should have.</p>
+<p>You&#39;re receiving this because you subscribed to Quiet Bytes. <a href="https://buttondown.example.com/unsubscribe/00000000-0000-0000-0000-000000000000" rel="nofollow noreferrer noopener" target="_blank">Unsubscribe</a> · <a href="https://buttondown.example.com/quietbytes/archive/one-index" rel="nofollow noreferrer noopener" target="_blank">View in browser</a></p>
+<p><a href="https://buttondown.example.com/refer/quietbytes" rel="nofollow noreferrer noopener" target="_blank">Powered by Buttondown</a>, the easiest way to start and grow your newsletter.</p>

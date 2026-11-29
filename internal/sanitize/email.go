@@ -1,0 +1,669 @@
+package sanitize
+
+import (
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
+)
+
+// Email returns raw, an email's HTML, as HTML that is safe to render in the
+// article page's typography: the email pass (see cleanEmail) cleans it, then
+// it goes through exactly what HTML does, with no base, since an email has
+// no address its relative links could resolve against.
+func Email(raw, title string) Body {
+	return HTML(cleanEmail(raw, title), nil, title)
+}
+
+// Preheader returns the email's preheader, the preview text mail clients
+// show after the subject: the text of its first hidden element (see
+// isHidden) that has any, whitespace collapsed and without the invisible
+// characters senders pad it with (see isInvisible); "" when there's none.
+func Preheader(raw string) string {
+	root, err := parse(raw)
+	if err != nil {
+		return ""
+	}
+	return preheader(root)
+}
+
+// preheader returns the text of the first hidden element under n with any
+// (see Preheader).
+func preheader(n *html.Node) string {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode || headOnly[c.DataAtom] {
+			continue
+		}
+		if isHidden(c) {
+			if text := visibleText(textContent(c)); text != "" {
+				return text
+			}
+			continue
+		}
+		if text := preheader(c); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+// cleanEmail returns raw with what's made for mail clients removed, so what's
+// left reads like an article: the parts of a document's head, comments
+// (Outlook's conditional ones among them), hidden elements, tracking pixels
+// and spacers, links and images that aren't absolute, layout tables and
+// <center> and <font> (unwrapped, see flatten), and blocks with nothing to
+// read. Inline styles go with the policy, so links styled as buttons become
+// plain links. If raw can't be parsed it returns "", since the email's
+// relative links would otherwise reach the policy.
+func cleanEmail(raw, title string) string {
+	root, err := parse(raw)
+	if err != nil {
+		return ""
+	}
+	layout := classifyTables(root)
+	strip(root)
+	flatten(root, layout)
+	dropBlank(root)
+	dropTitle(root, title)
+	var b strings.Builder
+	for n := root.FirstChild; n != nil; n = n.NextSibling {
+		if err := html.Render(&b, n); err != nil {
+			return ""
+		}
+	}
+	return b.String()
+}
+
+// headOnly are the elements that belong in a document's head, which the
+// fragment parser keeps as elements: their text isn't the email's.
+var headOnly = map[atom.Atom]bool{
+	atom.Head: true, atom.Title: true, atom.Style: true, atom.Meta: true,
+	atom.Link: true, atom.Base: true, atom.Script: true, atom.Noscript: true,
+}
+
+// strip removes, under n, comments, head-only elements (see headOnly),
+// hidden elements (see isHidden), tracking pixels and spacers (see
+// IsTrackingPixel), and every href and src that isn't absolute (see
+// keepURLs).
+func strip(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		switch {
+		case c.Type == html.CommentNode, c.Type == html.DoctypeNode:
+			n.RemoveChild(c)
+		case c.Type != html.ElementNode:
+		case headOnly[c.DataAtom], isHidden(c):
+			n.RemoveChild(c)
+		case c.DataAtom == atom.Img && IsTrackingPixel(c.Attr):
+			n.RemoveChild(c)
+		default:
+			keepURLs(c)
+			strip(c)
+		}
+		c = next
+	}
+}
+
+// isHidden reports whether n is hidden in mail clients: it has the hidden
+// attribute, or its inline style sets display:none, visibility:hidden,
+// max-height:0, opacity:0 or font-size:0. A font-size:0 element with a
+// descendant that sets a font size again isn't hidden: layouts set it on a
+// row to remove the gaps between its inline-block columns. mso-hide:all
+// alone isn't hidden either: it hides an element only in Outlook, whose
+// version of it sits in a conditional comment this pass removes.
+func isHidden(n *html.Node) bool {
+	if _, ok := attr(n, "hidden"); ok {
+		return true
+	}
+	style, ok := attr(n, "style")
+	if !ok {
+		return false
+	}
+	for _, d := range declarations(style) {
+		switch d.property {
+		case "display":
+			if d.value == "none" {
+				return true
+			}
+		case "visibility":
+			if d.value == "hidden" {
+				return true
+			}
+		case "max-height", "opacity":
+			if isZero(d.value) {
+				return true
+			}
+		case "font-size":
+			if isZero(d.value) && !setsFontSize(n) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// setsFontSize reports whether an element under n sets a font size that
+// isn't zero.
+func setsFontSize(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		if style, ok := attr(c, "style"); ok {
+			for _, d := range declarations(style) {
+				if d.property == "font-size" && !isZero(d.value) {
+					return true
+				}
+			}
+		}
+		if setsFontSize(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// declaration is one property of an inline style, lowercased, with
+// "!important" and surrounding whitespace removed.
+type declaration struct{ property, value string }
+
+// declarations returns the declarations of an inline style.
+func declarations(style string) []declaration {
+	var ds []declaration
+	for _, part := range strings.Split(style, ";") {
+		k, v, ok := strings.Cut(part, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(strings.ToLower(v)), "!important"))
+		ds = append(ds, declaration{property: strings.TrimSpace(strings.ToLower(k)), value: v})
+	}
+	return ds
+}
+
+// styleValue returns the value of property in an inline style (see
+// declarations), "" when it's not set.
+func styleValue(style, property string) string {
+	value := ""
+	for _, d := range declarations(style) {
+		if d.property == property {
+			value = d.value // the last one wins, as in CSS
+		}
+	}
+	return value
+}
+
+// isZero reports whether a CSS length or number is zero: "0", "0px", "0.0em".
+func isZero(v string) bool {
+	n, ok := pixels(v)
+	return ok && n == 0
+}
+
+// pixels reads a size given as a number with an optional "px": "1", "1px",
+// " 0 ". ok is false for anything else, like "100%" or "auto".
+func pixels(v string) (float64, bool) {
+	v = strings.TrimSpace(strings.ToLower(v))
+	v = strings.TrimSpace(strings.TrimSuffix(v, "px"))
+	if v == "" {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		// "0em", "0rem", "0%": zero in any unit.
+		if strings.TrimLeft(v, "0.") != v && strings.Trim(strings.TrimLeft(v, "0."), "a-z%") == "" {
+			return 0, true
+		}
+		return 0, false
+	}
+	return n, true
+}
+
+// maxPixel is the largest an image can be, in either dimension, and still be
+// a tracking pixel or a spacer rather than a picture.
+const maxPixel = 3
+
+// trackingURLs match the addresses of open-tracking pixels that come without
+// a size. Each is specific enough that a picture never matches it.
+var trackingURLs = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\.list-manage\.com/track/open\.php`),      // Mailchimp
+	regexp.MustCompile(`(?i)\bsubstackcdn\.com/open\b`),               // Substack
+	regexp.MustCompile(`(?i)^https?://[^/]+/wf/open\?`),               // SendGrid
+	regexp.MustCompile(`(?i)^https?://[^/]+/ss/o/`),                   // SendGrid's newer links (beehiiv)
+	regexp.MustCompile(`(?i)^https?://open\.(?:kit|convertkit)-mail`), // Kit
+	regexp.MustCompile(`(?i)/e/o/[A-Za-z0-9_-]{16,}`),                 // Mailgun-style opens
+}
+
+// spacerNames match the file names of the transparent images layouts use as
+// spacers.
+var spacerNames = regexp.MustCompile(`(?i)/(?:spacer|blank|clear|transparent|pixel)\.(?:gif|png)(?:$|[?#])`)
+
+// IsTrackingPixel reports whether an <img> with the attributes attrs is a
+// tracking pixel or a spacer rather than a picture: it is maxPixel or less
+// wide or tall, by its width or height attribute or its inline style; its
+// file is named like a spacer (spacer.gif, blank.gif…); or it has no size
+// and its src is a known open-tracking address (see trackingURLs). Email
+// articles drop such images, and a newsletter's first image skips them.
+func IsTrackingPixel(attrs []html.Attribute) bool {
+	var src, width, height, style string
+	for _, a := range attrs {
+		if a.Namespace != "" {
+			continue
+		}
+		switch a.Key {
+		case "src":
+			src = strings.TrimSpace(a.Val)
+		case "width":
+			width = a.Val
+		case "height":
+			height = a.Val
+		case "style":
+			style = a.Val
+		}
+	}
+	sized := false
+	for _, size := range []string{width, height, styleValue(style, "width"), styleValue(style, "height")} {
+		if px, ok := pixels(size); ok {
+			if px <= maxPixel {
+				return true
+			}
+			sized = true
+		}
+	}
+	if spacerNames.MatchString(src) {
+		return true
+	}
+	if sized {
+		return false
+	}
+	for _, re := range trackingURLs {
+		if re.MatchString(src) {
+			return true
+		}
+	}
+	return false
+}
+
+// urlAttrs are the attributes keepURLs checks: those HTML reads a link or an
+// image from.
+var urlAttrs = []string{"href", "src", "data-src", "data-original", "data-lazy-src"}
+
+// keepURLs removes n's href, src and lazy-loading src attributes unless they
+// are absolute http(s) URLs, or for href a mailto: one. With no base, HTML
+// would leave a relative href as it is, and the policy allows it, so an
+// email's href="/settings/delete" would be a link inside the app. A link
+// that loses its href keeps its text, and an image left without a source is
+// removed later.
+func keepURLs(n *html.Node) {
+	for _, key := range urlAttrs {
+		v, ok := attr(n, key)
+		if !ok {
+			continue
+		}
+		if !isAbsolute(v, key == "href") {
+			removeAttrs(n, key)
+		}
+	}
+}
+
+// isAbsolute reports whether v is an absolute http(s) URL with a host, or,
+// when mailto is true, a mailto: one.
+func isAbsolute(v string, mailto bool) bool {
+	u, err := url.Parse(strings.TrimSpace(v))
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+		return u.Host != ""
+	case "mailto":
+		return mailto && u.Opaque != ""
+	}
+	return false
+}
+
+// classifyTables returns the tables under root that are layout, not data:
+// a table is data if it has a <th> of its own, or two or more rows that each
+// hold two or more cells with text and no nested table. It reads the email
+// before anything is unwrapped, since unwrapping a nested table would make
+// its outer table's cells look like data.
+func classifyTables(root *html.Node) map[*html.Node]bool {
+	layout := map[*html.Node]bool{}
+	var walk func(*html.Node)
+	walk = func(n *html.Node) {
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			if c.DataAtom == atom.Table && !isDataTable(c) {
+				layout[c] = true
+			}
+			walk(c)
+		}
+	}
+	walk(root)
+	return layout
+}
+
+// isDataTable reports whether the table t holds data (see classifyTables).
+func isDataTable(t *html.Node) bool {
+	textRows := 0
+	for _, row := range rows(t) {
+		textCells := 0
+		for c := row.FirstChild; c != nil; c = c.NextSibling {
+			if c.Type != html.ElementNode {
+				continue
+			}
+			switch c.DataAtom {
+			case atom.Th:
+				return true
+			case atom.Td:
+				if visibleText(textContent(c)) != "" && !contains(c, atom.Table) {
+					textCells++
+				}
+			}
+		}
+		if textCells >= 2 {
+			textRows++
+		}
+	}
+	return textRows >= 2
+}
+
+// rows returns the table t's own rows, in its sections or not.
+func rows(t *html.Node) []*html.Node {
+	var rs []*html.Node
+	for c := t.FirstChild; c != nil; c = c.NextSibling {
+		switch c.DataAtom {
+		case atom.Tr:
+			rs = append(rs, c)
+		case atom.Thead, atom.Tbody, atom.Tfoot:
+			for r := c.FirstChild; r != nil; r = r.NextSibling {
+				if r.DataAtom == atom.Tr {
+					rs = append(rs, r)
+				}
+			}
+		}
+	}
+	return rs
+}
+
+// contains reports whether there's an a element under n.
+func contains(n *html.Node, a atom.Atom) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && (c.DataAtom == a || contains(c, a)) {
+			return true
+		}
+	}
+	return false
+}
+
+// unwrapped are the block elements flatten replaces with their content:
+// layout tables' parts and the wrappers emails nest content in.
+var unwrapped = map[atom.Atom]bool{
+	atom.Tbody: true, atom.Thead: true, atom.Tfoot: true, atom.Tr: true,
+	atom.Td: true, atom.Th: true, atom.Center: true, atom.Div: true,
+	atom.Section: true, atom.Article: true, atom.Header: true,
+	atom.Footer: true, atom.Main: true, atom.Table: true,
+}
+
+// flatten turns the email into one column of blocks: each layout table
+// (see classifyTables), its rows and cells, and every <center>, <div> and
+// sectioning element become their content, in order, with the loose text
+// and inline elements between blocks made paragraphs (see paragraphs).
+// <font> becomes its content. Data tables stay tables, though the wrappers
+// in their cells are unwrapped too.
+func flatten(n *html.Node, layout map[*html.Node]bool) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode {
+			flatten(c, layout)
+			switch {
+			case c.DataAtom == atom.Font:
+				unwrap(c)
+			case c.DataAtom == atom.Table && !layout[c]:
+			case unwrapped[c.DataAtom] && !inDataTable(c, layout):
+				paragraphs(c)
+				unwrap(c)
+			}
+		}
+		c = next
+	}
+	if n.Parent == nil {
+		paragraphs(n)
+	}
+}
+
+// inDataTable reports whether n, a table part, belongs to a data table: a
+// table that isn't layout, with no other table between them.
+func inDataTable(n *html.Node, layout map[*html.Node]bool) bool {
+	switch n.DataAtom {
+	case atom.Tbody, atom.Thead, atom.Tfoot, atom.Tr, atom.Td, atom.Th:
+	default:
+		return false
+	}
+	for p := n.Parent; p != nil; p = p.Parent {
+		if p.DataAtom == atom.Table {
+			return !layout[p]
+		}
+	}
+	return false
+}
+
+// unwrap replaces n with its children.
+func unwrap(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		n.RemoveChild(c)
+		n.Parent.InsertBefore(c, n)
+		c = next
+	}
+	n.Parent.RemoveChild(n)
+}
+
+// phrasing are the elements that sit in a line of text, besides
+// inlineAtoms: paragraphs gathers them with the text around them.
+var phrasing = map[atom.Atom]bool{
+	atom.Img: true, atom.Br: true, atom.Picture: true, atom.Wbr: true,
+}
+
+// isPhrasing reports whether n sits in a line of text: a text node or an
+// inline element (see inlineAtoms and phrasing) with no block in it.
+func isPhrasing(n *html.Node) bool {
+	switch n.Type {
+	case html.TextNode:
+		return true
+	case html.ElementNode:
+		return (inlineAtoms[n.DataAtom] || phrasing[n.DataAtom]) && !hasBlock(n)
+	}
+	return false
+}
+
+// paragraphs wraps each run of n's children that sit in a line of text (see
+// isPhrasing) in a <p>, a new one after two <br>s in a row, unless n holds
+// nothing else and is a block that already makes a paragraph of it (a <p>,
+// a heading, a list item…). Runs with nothing to read are left for
+// dropBlank.
+func paragraphs(n *html.Node) {
+	if !unwrapped[n.DataAtom] && n.Parent != nil {
+		return
+	}
+	var run []*html.Node
+	flush := func() {
+		if len(run) == 0 {
+			return
+		}
+		p := newElement(atom.P)
+		run[0].Parent.InsertBefore(p, run[0])
+		for _, c := range run {
+			c.Parent.RemoveChild(c)
+			p.AppendChild(c)
+		}
+		run = nil
+	}
+	brs := 0
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		switch {
+		case c.Type == html.CommentNode:
+		case isBreak(c):
+			brs++
+			if brs >= 2 {
+				// Drop the <br>s that end the paragraph.
+				for len(run) > 0 && (isBreak(run[len(run)-1]) || isBlankText(run[len(run)-1])) {
+					run = run[:len(run)-1]
+				}
+				flush()
+				n.RemoveChild(c)
+				c = next
+				continue
+			}
+			run = append(run, c)
+		case isPhrasing(c):
+			if !isBlankText(c) {
+				brs = 0
+			}
+			run = append(run, c)
+		default:
+			brs = 0
+			flush()
+		}
+		c = next
+	}
+	flush()
+}
+
+// isBlankText reports whether n is a text node with nothing to read.
+func isBlankText(n *html.Node) bool {
+	return n.Type == html.TextNode && visibleText(n.Data) == ""
+}
+
+// dropBlank removes, under n, the elements with nothing to read or see (see
+// isBlank): spacer cells and paragraphs holding only whitespace, &nbsp; or
+// &zwnj;, empty links and spans, and the <br>s that start or end a
+// paragraph.
+func dropBlank(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode {
+			if !isBreak(c) && isBlankNode(c) {
+				n.RemoveChild(c)
+			} else {
+				dropBlank(c)
+				trimBreaks(c)
+			}
+		}
+		c = next
+	}
+}
+
+// shows are the elements that show something with no text in them.
+var shows = map[atom.Atom]bool{
+	atom.Img: true, atom.Hr: true, atom.Iframe: true, atom.Video: true,
+	atom.Audio: true, atom.Picture: true, atom.Svg: true, atom.Object: true,
+	atom.Embed: true, atom.Canvas: true, atom.Td: true, atom.Th: true,
+}
+
+// isBlankNode reports whether n has nothing to read or see: no text but
+// whitespace and invisible characters (see visibleText), and no element
+// that shows something on its own (see shows). A data table's empty cells
+// count as something, so its columns stay in place.
+func isBlankNode(n *html.Node) bool {
+	switch n.Type {
+	case html.TextNode:
+		return visibleText(n.Data) == ""
+	case html.ElementNode:
+		if shows[n.DataAtom] {
+			return false
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			if !isBlankNode(c) {
+				return false
+			}
+		}
+		return true
+	}
+	return true
+}
+
+// trimBreaks removes the <br>s, and blank text between them, that start or
+// end n's content.
+func trimBreaks(n *html.Node) {
+	for c := n.FirstChild; c != nil && (isBreak(c) || isBlankText(c)); {
+		next := c.NextSibling
+		if isBreak(c) {
+			n.RemoveChild(c)
+		}
+		c = next
+	}
+	for c := n.LastChild; c != nil && (isBreak(c) || isBlankText(c)); {
+		prev := c.PrevSibling
+		if isBreak(c) {
+			n.RemoveChild(c)
+		}
+		c = prev
+	}
+}
+
+// visibleText returns s without its invisible characters (see isInvisible),
+// with each run of whitespace as one space, trimmed.
+func visibleText(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if isInvisible(r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// isInvisible reports whether r is a character that shows nothing, which
+// senders pad preheaders and spacer cells with: zero-width characters, the
+// combining grapheme joiner, a soft hyphen or a byte order mark. Spaces,
+// &nbsp; among them, count as whitespace instead.
+func isInvisible(r rune) bool {
+	switch r {
+	case '\u00ad', '\u034f', '\u180e', '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff':
+		return true
+	}
+	return unicode.Is(unicode.Cf, r) && !unicode.IsSpace(r)
+}
+
+// titleReach is how many blocks dropTitle looks through: an email's title
+// comes after its header (a logo, the publication's name, a "view online"
+// line), not first, as HTML's dropRepeatedTitle expects.
+const titleReach = 6
+
+// dropTitle removes the first heading or paragraph among root's first
+// titleReach blocks whose text is title, compared as dropRepeatedTitle
+// compares them, so the subject the page shows as its title isn't repeated
+// under it. It stops at the first block with a sentence's worth of text,
+// where the email's body has begun, and never removes the only block.
+func dropTitle(root *html.Node, title string) {
+	want := collapseSpace(title)
+	bs := blocks(root)
+	if want == "" || len(bs) < 2 {
+		return
+	}
+	for i, b := range bs {
+		if i == titleReach || b.Type != html.ElementNode {
+			return
+		}
+		switch b.DataAtom {
+		case atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.P:
+		default:
+			continue
+		}
+		got := collapseSpace(textContent(b))
+		if strings.EqualFold(got, want) || strings.EqualFold(trimPermalinkMark(got), want) {
+			root.RemoveChild(b)
+			return
+		}
+		if len(got) > 2*len(want)+80 {
+			return
+		}
+	}
+}

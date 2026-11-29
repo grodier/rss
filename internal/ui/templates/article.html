@@ -49,12 +49,16 @@
             <summary>Raw content ({{.ContentSize}})</summary>
             <pre class="debug-pre">{{.RawContent}}</pre>
           </details>
+          {{- /* A newsletter is never fetched, nor its pages (the debug
+               inspectors answer 404). */}}
+          {{if not $.Feed.IsNewsletter}}
           <form class="debug-inspect" action="/debug/feeds/{{$.Feed.ID}}/inspect" method="post">
             <input type="hidden" name="item" value="{{$.Article.ExternalID}}">
             <button class="btn-sm" type="submit">Source item</button>
           </form>
           <p class="debug-note">Fetches the feed now and shows this article's item, if the feed still lists it.</p>
-          {{if $.Article.URL}}
+          {{end}}
+          {{if and $.Article.URL (not $.Feed.IsNewsletter)}}
           <form class="debug-inspect" action="/debug/articles/{{$.Article.ID}}/inspect-page" method="post">
             <button class="btn-sm" type="submit">Inspect page</button>
           </form>

@@ -122,17 +122,7 @@
       </section>
       {{else}}
       {{if and (eq .Kind "newsletters") (not .Address)}}
-      {{- /* The empty-state partial's classes, written by hand for its
-           form: Get your address posts, and comes back here. */}}
-      <div class="empty empty-state">
-        {{template "icon-mail"}}
-        <p class="empty-state-lead">Read newsletters with your feeds</p>
-        <p>Get an address to sign up to newsletters with, or to forward them to. Each newsletter becomes a feed you follow.</p>
-        <form class="empty-state-actions" action="/settings/newsletters/address" method="post">
-          <input type="hidden" name="return_to" value="/feeds?kind=newsletters" />
-          <button class="btn btn-primary" type="submit">Get your address</button>
-        </form>
-      </div>
+      {{template "empty-state" (emptyStateForm "mail" "Read newsletters with your feeds" "Get an address to sign up to newsletters with, or to forward them to. Each newsletter becomes a feed you follow." "Get your address" "/settings/newsletters/address" "/feeds?kind=newsletters")}}
       {{else if .None}}
       <p class="empty">{{.None}}</p>
       {{else}}

@@ -78,10 +78,13 @@
 
       {{with .Debug}}
       {{template "debug-panel" (debugPanel "feed" .)}}
+      {{- /* A newsletter is never fetched (debugFeedInspectHandler). */}}
+      {{if not $.Feed.IsNewsletter}}
       <form class="debug-inspect" action="/debug/feeds/{{$.Feed.ID}}/inspect" method="post">
         <label><input type="checkbox" name="conditional" value="1"> Send the stored ETag and Last-Modified</label>
         <button class="btn-sm" type="submit">Fetch and inspect</button>
       </form>
+      {{end}}
       {{end}}
 
       <div class="list-head">

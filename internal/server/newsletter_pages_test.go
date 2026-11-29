@@ -242,26 +242,6 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 		}
 	})
 
-	t.Run("All places newsletters by their own names", func(t *testing.T) {
-		zeta := web
-		zeta.Site = rss.Site{ID: "77777777-7777-4777-8777-777777777777", Host: "zeta.example", Title: "Zeta"}
-		zeta.Feed = rss.Feed{ID: "88888888-8888-4888-8888-888888888888", Title: "Zeta", SiteID: zeta.Site.ID}
-		// ListByUser's order: by site, so the newsletters come under
-		// their internal site's title.
-		_, body := getNewsletterFeeds(t, newsletterSession, []rss.Subscription{web, one, two, zeta}, "", "/feeds")
-		var at []int
-		for _, name := range []string{"Dispatch <span", "Example</a>", "Field Notes <span", "Zeta</a>"} {
-			i := strings.Index(body, name)
-			if i < 0 {
-				t.Fatalf("My feeds doesn't list %q: %s", name, body)
-			}
-			at = append(at, i)
-		}
-		if !slices.IsSorted(at) {
-			t.Errorf("My feeds' order = %v, want Dispatch, Example, Field Notes, Zeta: %s", at, body)
-		}
-	})
-
 	t.Run("the Newsletters kind lists only newsletters, after the address", func(t *testing.T) {
 		_, body := getNewsletterFeeds(t, newsletterSession, subs, "sam.k7x2m9", "/feeds?kind=newsletters")
 		assertBodyContains(t, body, "Field Notes", "Dispatch",

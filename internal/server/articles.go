@@ -147,7 +147,6 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Feed:              feed,
 		Site:              site,
 		ReadOn:            readOnLabel(article, site, name),
-		Icons:             s.pageIcons(r, []string{site.ID}),
 		LeadImage:         leadImage,
 		LeadImageFallback: leadImageFallback,
 		Body:              body.HTML,
@@ -158,9 +157,10 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Debug:             debug,
 	}
 	if feed.IsNewsletter() {
+		// Its internal site has no icon to look up.
 		data.Reply = replyURL(feed.ReplyTo, article.DisplayTitle())
-		data.Icons = nil // its internal site has no icon
 	} else {
+		data.Icons = s.pageIcons(r, []string{site.ID})
 		data.ShareURL = article.CanonicalURL
 	}
 

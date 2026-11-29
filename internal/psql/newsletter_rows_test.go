@@ -1,6 +1,7 @@
 package psql
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/grodier/rss/internal/psql/psqltest"
@@ -80,4 +81,37 @@ func TestRowQueriesFillOwnerID(t *testing.T) {
 		}
 	}
 	check("ListByUser", tf, found)
+}
+
+// TestListByUserOrdersNewslettersByName checks that My feeds' order puts a
+// newsletter where its own name falls among the reader's sites, not under
+// its internal site's title (#832).
+func TestListByUserOrdersNewslettersByName(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	owner := newTestUser(t, db)
+	// Web sites have no title, so they sort by host, "feeds-test-…".
+	web := newTestFeedOn(t, db, newTestSite(t, db))
+	if err := NewSubscriptionRepository(db).Subscribe(t.Context(), owner, web.ID); err != nil {
+		t.Fatalf("Subscribe: %v", err)
+	}
+	before := newOwnedFeed(t, db, owner)
+	after := newOwnedFeed(t, db, owner)
+	for id, title := range map[string]string{before.ID: "Alpha Letters", after.ID: "Zulu Letters"} {
+		if _, err := db.Exec(`UPDATE feeds SET title = $2 WHERE id = $1`, id, title); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	subs, err := NewSubscriptionRepository(db).ListByUser(t.Context(), owner)
+	if err != nil {
+		t.Fatalf("ListByUser: %v", err)
+	}
+	var got []string
+	for _, sub := range subs {
+		got = append(got, sub.Feed.ID)
+	}
+	if want := []string{before.ID, web.ID, after.ID}; !slices.Equal(got, want) {
+		t.Errorf("ListByUser = %v, want Alpha Letters, the web feed, Zulu Letters (%v)", got, want)
+	}
 }

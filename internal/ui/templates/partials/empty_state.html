@@ -1,7 +1,8 @@
 {{/* A page with nothing to show yet (#757): data is an emptyState, built
      with the emptyState function (internal/server/html.go): its section's
      icon, the lead in the text color, the muted line and up to two
-     actions, the first one primary. An empty list that's secondary to its
+     actions, the first one primary; or, built with emptyStateForm, one
+     primary button that posts, with a return_to. An empty list that's secondary to its
      page, like a feed's posts, is a quiet <p class="empty"> instead. Home's "Getting the latest
      from …" has a spinner for its icon, so it writes the same classes by
      hand. empty.css styles them. The icons are emptyStateIcons. */}}
@@ -18,6 +19,12 @@
   {{end}}
   <p class="empty-state-lead">{{.Lead}}</p>
   {{with .Line}}<p>{{.}}</p>{{end}}
+  {{with .Form}}
+  <form class="empty-state-actions" action="{{.Action}}" method="post">
+    <input type="hidden" name="return_to" value="{{.ReturnTo}}" />
+    <button class="btn btn-primary" type="submit">{{.Label}}</button>
+  </form>
+  {{end}}
   {{with .Actions}}
   <div class="empty-state-actions">
     {{range .}}<a class="btn{{if .Primary}} btn-primary{{end}}" href="{{.Href}}">{{.Label}}</a>

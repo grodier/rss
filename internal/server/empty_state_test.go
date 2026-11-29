@@ -83,6 +83,20 @@ func TestNewEmptyState(t *testing.T) {
 	}
 }
 
+func TestNewEmptyStateForm(t *testing.T) {
+	e, err := newEmptyStateForm("mail", "Lead.", "Line.", "Get it", "/get", "/back")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Icon != "mail" || e.Lead != "Lead." || e.Actions != nil || e.Form == nil ||
+		*e.Form != (emptyForm{Label: "Get it", Action: "/get", ReturnTo: "/back"}) {
+		t.Errorf("newEmptyStateForm = %+v", e)
+	}
+	if _, err := newEmptyStateForm("stars", "Lead.", "", "Get it", "/get", "/back"); err == nil {
+		t.Error("an unknown icon: err = nil, want an error")
+	}
+}
+
 // TestEmptyStateIcons checks the empty-state partial draws every icon
 // newEmptyState accepts, so the list and the partial's names agree.
 func TestEmptyStateIcons(t *testing.T) {

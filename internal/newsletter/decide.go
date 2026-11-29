@@ -36,7 +36,11 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 	v := Authenticate(e)
 	k := Classify(e, v, readerEmail)
 	toReader := ToReader(e, address)
-	d := rss.NewsletterDecision{Note: note(e, v, k, toReader)}
+	d := rss.NewsletterDecision{Kind: string(k), Note: note(e, v, k, toReader)}
+	// Set whatever the outcome, for #833's blocks and held mail.
+	if e.From != "" {
+		d.Sender = Sender(e, v, readerEmail)
+	}
 	switch k {
 	case FromApp, Failed:
 		d.Outcome = rss.OutcomeFailedAuth
@@ -46,7 +50,8 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 		return d
 	}
 
-	d.Sender = Sender(e, v, readerEmail)
+	// Sender is never empty once From isn't; the check keeps a feed keyed ''
+	// (web feeds' value) impossible however Sender changes.
 	if e.From == "" || d.Sender == "" || (k != ManualForward && strings.EqualFold(e.From, readerEmail)) {
 		d.Outcome = rss.OutcomeHeld
 		return d

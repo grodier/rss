@@ -265,8 +265,27 @@ func TestSaveNewsletterReplay(t *testing.T) {
 	save(t, db, userID, time.Now(), d)
 
 	f := readerFeeds(t, db, userID)[weekly]
-	if titles, _, _, _ := feedArticles(t, db, f.ID); len(titles) != 1 {
+	titles, urls, _, _ := feedArticles(t, db, f.ID)
+	if len(titles) != 1 {
 		t.Errorf("articles = %q, want the replay to add nothing", titles)
+	}
+	// The replay isn't an earlier issue repeating the link: it keeps it.
+	if len(urls) == 1 && urls[0] != d.Article.URL {
+		t.Errorf("url = %q after the replay, want %q", urls[0], d.Article.URL)
+	}
+}
+
+func TestSaveNewsletterNeedsASender(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+	d := decision("", "ns1")
+	d.Article.PublishedAt = time.Now()
+	if _, err := NewInboundRepository(db).SaveNewsletter(t.Context(), userID, d); err == nil {
+		t.Error("a decision without a sender was stored")
+	}
+	if feeds := readerFeeds(t, db, userID); len(feeds) != 0 {
+		t.Errorf("feeds = %v", feeds)
 	}
 }
 

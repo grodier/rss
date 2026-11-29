@@ -95,8 +95,11 @@ func TestDecideNewsletter(t *testing.T) {
 	if d.Article.ExternalID != "<issue-42@news.example.com>" || !d.Article.PublishedAt.Equal(received) {
 		t.Errorf("Article = %+v", d.Article)
 	}
-	if strings.Contains(d.Note, "long read") || strings.Contains(d.Note, "Issue 42") {
-		t.Errorf("Note %q holds the subject or body", d.Note)
+	if strings.Contains(d.Note, "long read") || strings.Contains(d.Note, "Issue 42") || !strings.Contains(d.Note, "kind=newsletter") {
+		t.Errorf("Note %q: want how it was judged, without the subject or body", d.Note)
+	}
+	if d.Kind != string(Newsletter) {
+		t.Errorf("Kind = %q", d.Kind)
 	}
 
 	// Without Reply-To, From.
@@ -130,6 +133,15 @@ func TestDecideManualForward(t *testing.T) {
 	}
 }
 
+// Kind and Sender are set whatever the outcome, for #833's blocks (checked
+// by sender before authentication) and held mail.
+func TestDecideKeepsKindAndSender(t *testing.T) {
+	d := decide(t, "fail.eml")
+	if d.Outcome != rss.OutcomeFailedAuth || d.Kind != string(Failed) || d.Sender != "news@example.com" {
+		t.Errorf("a failed email: Outcome %q, Kind %q, Sender %q; want failed_auth, failed and its sender", d.Outcome, d.Kind, d.Sender)
+	}
+}
+
 func TestDecideRefusedSenders(t *testing.T) {
 	// Without a From, DMARC can't pass; with no policy and DKIM from some
 	// domain it's PassVia, which would be keyed " via <domain>".
@@ -147,7 +159,13 @@ func TestDecideRefusedSenders(t *testing.T) {
 	forged.ListUnsubscribe = "<https://attacker.example/u>"
 	forged.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none header.from=inbox.example; arc=none"}
 
-	for name, e := range map[string]rss.Email{"no From": noFrom, "the reader's own mail": own, "a forward without DMARC": forged} {
+	// The reader's own post to a mailing list they subscribed their
+	// newsletter address to: keyed by the list, but From is the reader.
+	ownOnList := load(t, "pass.eml")
+	ownOnList.From, ownOnList.ListID = testReader, "list.inbox.example"
+	ownOnList.AuthenticationResults = own.AuthenticationResults
+
+	for name, e := range map[string]rss.Email{"no From": noFrom, "the reader's own mail": own, "a forward without DMARC": forged, "the reader's post to a list": ownOnList} {
 		d := Decide(e, testReader, testNewsletter, time.Now())
 		if d.Outcome != rss.OutcomeHeld {
 			t.Errorf("%s: Outcome %q (Sender %q), want held", name, d.Outcome, d.Sender)

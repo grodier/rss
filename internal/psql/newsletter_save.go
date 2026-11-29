@@ -26,10 +26,15 @@ import (
 // earlier issue of the feed already has is dropped from it, so issues never
 // collapse into each other as copies.
 //
-// It returns rss.ErrNoRecord when the reader no longer exists.
+// It returns rss.ErrNoRecord when d needs storing and the reader no longer
+// exists, and an error for a decision to store without a Sender, which
+// would key the feed as web feeds are keyed.
 func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d rss.NewsletterDecision) (rss.Outcome, error) {
 	if d.Outcome != "" {
 		return d.Outcome, nil
+	}
+	if d.Sender == "" {
+		return "", errors.New("psql: a newsletter decision to store has no sender")
 	}
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {

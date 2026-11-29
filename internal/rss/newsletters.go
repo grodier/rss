@@ -102,13 +102,21 @@ type ARCSet struct {
 
 // NewsletterDecision is what internal/newsletter decides about a received
 // email before anything is looked up (newsletter.Decide), for the store to
-// carry out (psql's SaveNewsletter): either an Outcome already, or the feed
-// the email belongs to and what to save in it.
+// carry out (psql's SaveNewsletter): an Outcome when its rules end there,
+// else the feed the email belongs to and what to save in it.
 type NewsletterDecision struct {
-	// Outcome is set when nothing needs storing: OutcomeFailedAuth or
-	// OutcomeHeld. Empty, the store decides from the reader's feeds.
+	// Outcome is set when Decide's rules end there: OutcomeFailedAuth or
+	// OutcomeHeld, which the store doesn't store today. Empty, the store
+	// decides from the reader's feeds. #833 puts reader blocks, a database
+	// check by Sender, before these and holds such mail for the reader, so
+	// Kind and Sender are set whatever the Outcome.
 	Outcome Outcome
-	// Sender is the key of the feed the email belongs to (newsletter.Sender).
+	// Kind is what kind of mail it is (newsletter.Kind: "newsletter",
+	// "manual_forward", "failed", …), for the store's own rules and #833's
+	// held mail.
+	Kind string
+	// Sender is the key of the feed the email belongs to (newsletter.Sender),
+	// set whenever the email has a From.
 	Sender string
 	// StartsFeed is whether the email may start a feed when the reader has
 	// none for Sender: a newsletter, a manual forward, or a confirmation

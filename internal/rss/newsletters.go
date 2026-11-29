@@ -72,6 +72,7 @@ type Email struct {
 	Date      time.Time // zero when missing or unreadable
 
 	ListID              string // List-Id's identifier, inside its angle brackets
+	ListName            string // List-Id's description, before its angle brackets
 	ListUnsubscribe     string
 	ListUnsubscribePost string
 
@@ -98,3 +99,16 @@ type ARCSet struct {
 	Sealer   string // ARC-Seal's d=, lowercased
 	Results  string // ARC-Authentication-Results, after its "i=N;"
 }
+
+// Outcome is what became of a received email, as the newsletter runner
+// records it in its job metrics (runner "newsletter"; the admin reads them).
+type Outcome string
+
+const (
+	OutcomeNewsletter Outcome = "newsletter"  // saved as an article of a feed the reader follows
+	OutcomeHeld       Outcome = "held"        // not a newsletter: dropped until #833 holds it for the reader
+	OutcomeFailedAuth Outcome = "failed_auth" // its sender failed authentication, or it claimed to be the app's
+	OutcomeBlocked    Outcome = "blocked"     // from a blocked sender (#833)
+	OutcomeMuted      Outcome = "muted"       // from a newsletter the reader unfollowed, or for a reader who's gone
+	OutcomeFailed     Outcome = "failed"      // it couldn't be processed, and will be retried
+)

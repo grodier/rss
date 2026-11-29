@@ -27,16 +27,17 @@ func newsletterSiteID(t *testing.T, db *sql.DB) string {
 }
 
 // newOwnedFeed makes a newsletter feed of ownerID directly in the
-// database, as mail will: on the newsletters' site, with the URL
-// newsletter:<id> and next_fetch_at left at its default (due). The owner
-// follows it, then articles are saved to it (saveArticles). Deleting the
-// owner deletes it; it's also deleted on cleanup.
+// database, as mail does: on the newsletters' site, with the URL
+// newsletter:<id>, a sender key of its own, and next_fetch_at left at its
+// default (due). The owner follows it, then articles are saved to it
+// (saveArticles). Deleting the owner deletes it; it's also deleted on
+// cleanup.
 func newOwnedFeed(t *testing.T, db *sql.DB, ownerID string, articles ...rss.Article) rss.Feed {
 	t.Helper()
 	var id string
 	err := db.QueryRow(`WITH n AS (SELECT gen_random_uuid() AS id)
-		INSERT INTO feeds (id, site_id, url, title, owner_id)
-		SELECT n.id, s.id, 'newsletter:' || n.id, 'A newsletter', $1
+		INSERT INTO feeds (id, site_id, url, title, owner_id, sender)
+		SELECT n.id, s.id, 'newsletter:' || n.id, 'A newsletter', $1, 'sender-' || n.id
 		FROM n, sites s WHERE s.host = $2
 		RETURNING id`, ownerID, rss.NewsletterSiteHost).Scan(&id)
 	if err != nil {

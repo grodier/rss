@@ -747,6 +747,9 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   The one exception is the admin's test email twice a day (#844), to a reserved address the Worker lets through.
 - **Received emails are stored first and processed by a runner** (#828, #829), so a parsing bug never bounces mail; raw messages are deleted once processed.
 - **Newsletters arrive as news, at the time received** (#829), not as a feed's backlog, however long since the newsletter's last issue.
+- **A feed first made by a hand-forwarded email is titled with the forwarded sender's domain** (#886): the email's From is the reader, and the forwarded block gives only an address; readers can rename it.
+  A hand-forward never sets a feed's sender, Reply-To, unsubscribe or note fields, even on the feed it makes, so they always describe the newsletter's own mail.
+- **A received email's article is identified by its Message-ID, else by a hash of its From, Date, Subject and body** (#886), so a replay adds nothing; the raw message isn't kept, so it isn't what's hashed.
 - **Newsletter feeds are made private before mail creates them** (#840, #846): owned feeds and the one internal site they belong to are left out of every path across readers, listed in that issue, with a test for each.
 - **The admin sees newsletters as facts and counts, never as reading** (#841–#844): a reader's address and counts, with Replace their address (and stopping the old one at once for a flooded address); inbound mail's queue, outcomes and failures; a block for every reader, with spam candidates found as senders of other mail that reached 3 or more readers in a week; and a test email twice a day to check that mail gets in.
 - **Newsletters aren't tied to a plan yet** (#826): while pre-alpha, the admin grants access to test accounts; whether newsletters become part of a paid plan is decided with "Paid plans and billing" (backlog.md), and billing then grants the same row.

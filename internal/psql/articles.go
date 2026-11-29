@@ -911,6 +911,25 @@ func enrichCandidates(articles []rss.Article, positions []time.Time, prevFetched
 // any other later save of two or more articles, all inserted.
 // Callers dedupe external IDs.
 func saveArticles(ctx context.Context, q querier, feedID string, articles []rss.Article) (rss.FetchResult, error) {
+	return savePlacedArticles(ctx, q, feedID, articles, placeByFetch)
+}
+
+// articlePlacement is how savePlacedArticles places new articles.
+type articlePlacement int
+
+const (
+	// placeByFetch places them by timelineAt: news or backlog, from the
+	// feed's previous fetch.
+	placeByFetch articlePlacement = iota
+	// placeAsNews places each at its PublishedAt (no later than now, and at
+	// now when it has none), as news, never backlog: a newsletter's issue
+	// arrives when it's sent, however long since the last one (#886).
+	placeAsNews
+)
+
+// savePlacedArticles is saveArticles with the placement of new articles
+// given: saveArticles' with placeByFetch.
+func savePlacedArticles(ctx context.Context, q querier, feedID string, articles []rss.Article, placement articlePlacement) (rss.FetchResult, error) {
 	var prevFetched, prevAttempt sql.NullTime
 	var now time.Time
 	var wanted bool
@@ -922,7 +941,22 @@ func saveArticles(ctx context.Context, q querier, feedID string, articles []rss.
 	if !prevAttempt.Valid || !prevAttempt.Time.After(now.Add(-staleFeedAfter)) {
 		prevFetched = sql.NullTime{}
 	}
-	positions := timelineAt(articles, prevFetched.Time, now)
+	positions := make([]time.Time, len(articles))
+	backlog := make([]bool, len(articles))
+	switch placement {
+	case placeAsNews:
+		for i, a := range articles {
+			positions[i] = now
+			if !a.PublishedAt.IsZero() && a.PublishedAt.Before(now) {
+				positions[i] = a.PublishedAt
+			}
+		}
+	default:
+		positions = timelineAt(articles, prevFetched.Time, now)
+		for i, a := range articles {
+			backlog[i] = isBacklog(a, prevFetched.Time)
+		}
+	}
 	enrichable, priority := enrichCandidates(articles, positions, prevFetched.Time, wanted)
 
 	// The conflict's WHERE skips unchanged articles, so they return no row.
@@ -967,7 +1001,7 @@ func saveArticles(ctx context.Context, q querier, feedID string, articles []rss.
 			id       string
 			inserted bool
 		)
-		err := q.QueryRowContext(ctx, stmt, feedID, a.ExternalID, a.URL, a.CanonicalURL, a.ImageURL, a.MediaType, pq.Array(a.Authors), a.Title, a.Summary, a.Content, a.Excerpt, publishedAt, a.PublishedDateOnly, positions[i], isBacklog(a, prevFetched.Time)).Scan(&id, &inserted)
+		err := q.QueryRowContext(ctx, stmt, feedID, a.ExternalID, a.URL, a.CanonicalURL, a.ImageURL, a.MediaType, pq.Array(a.Authors), a.Title, a.Summary, a.Content, a.Excerpt, publishedAt, a.PublishedDateOnly, positions[i], backlog[i]).Scan(&id, &inserted)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			// Unchanged.
@@ -977,7 +1011,7 @@ func saveArticles(ctx context.Context, q querier, feedID string, articles []rss.
 			res.New++
 			// Only a first save's backlog can be recent: a later save's is
 			// over a day old.
-			if !isBacklog(a, prevFetched.Time) || positions[i].After(recent) {
+			if !backlog[i] || positions[i].After(recent) {
 				arrivedIDs = append(arrivedIDs, id)
 				arrivedAt = append(arrivedAt, positions[i])
 			}

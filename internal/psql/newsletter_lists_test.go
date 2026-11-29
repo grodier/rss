@@ -23,8 +23,8 @@ func newOwnedFeedOn(t *testing.T, db *sql.DB, ownerID, siteID, title string) rss
 	t.Helper()
 	var id string
 	err := db.QueryRow(`WITH n AS (SELECT gen_random_uuid() AS id)
-		INSERT INTO feeds (id, site_id, url, title, owner_id)
-		SELECT n.id, $1, 'newsletter:' || n.id, $2, $3 FROM n
+		INSERT INTO feeds (id, site_id, url, title, owner_id, sender)
+		SELECT n.id, $1, 'newsletter:' || n.id, $2, $3, 'sender-' || n.id FROM n
 		RETURNING id`, siteID, title, ownerID).Scan(&id)
 	if err != nil {
 		t.Fatalf("insert owned feed: %v", err)

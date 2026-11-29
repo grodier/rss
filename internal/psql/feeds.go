@@ -17,7 +17,9 @@ import (
 var feedColumnNames = []string{
 	"id", "site_id", "url", "site_url", "title", "description", "last_fetched_at",
 	"last_attempt_at", "last_error", "consecutive_failures", "next_fetch_at", "etag", "last_modified", "gone_at",
-	"refresh_requested_at", "posts_per_week", "owner_id", "created_at",
+	"refresh_requested_at", "posts_per_week", "owner_id",
+	"sender", "sender_address", "reply_to", "unsubscribe_url", "unsubscribe_one_click", "forwarded", "last_email_note",
+	"created_at",
 }
 
 var (
@@ -64,7 +66,9 @@ func scanFeed(row interface{ Scan(...any) error }) (rss.Feed, error) {
 	var ownerID sql.NullString
 	err := row.Scan(&feed.ID, &feed.SiteID, &feed.Url, &feed.SiteUrl, &feed.Title, &feed.Description, &lastFetched,
 		&lastAttempt, &feed.LastError, &feed.ConsecutiveFailures, &feed.NextFetch,
-		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &ownerID, &feed.CreatedAt)
+		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &ownerID,
+		&feed.Sender, &feed.SenderAddress, &feed.ReplyTo, &feed.UnsubscribeURL, &feed.UnsubscribeOneClick, &feed.Forwarded, &feed.LastEmailNote,
+		&feed.CreatedAt)
 	if err != nil {
 		return rss.Feed{}, err
 	}

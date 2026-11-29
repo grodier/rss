@@ -34,6 +34,15 @@ type Feed struct {
 	// OwnerID is the reader whose newsletter feed this is, the only one who
 	// can see it; "" for a feed fetched from the web (see IsNewsletter).
 	OwnerID string
+	// A newsletter feed's fields (all empty on a web feed), from its latest
+	// email sent to the reader (see psql's SaveNewsletter).
+	Sender              string // the key that decides which feed an email joins (newsletter.Sender)
+	SenderAddress       string // that email's From address
+	ReplyTo             string // its Reply-To, else From
+	UnsubscribeURL      string // its https List-Unsubscribe, only when it was sent to the reader's address
+	UnsubscribeOneClick bool   // whether it allowed RFC 8058 one-click unsubscribe
+	Forwarded           bool   // its latest email came forwarded from the reader's own inbox: never unsubscribe it from here
+	LastEmailNote       string // how its latest email was authenticated and sorted, for debug mode
 
 	CreatedAt time.Time
 }

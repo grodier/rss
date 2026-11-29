@@ -51,6 +51,10 @@ func TestConfigValidate(t *testing.T) {
 		{"mail workers max", func(c *config) { c.mailRunner.workers = 4 }, false},
 		{"mail workers negative", func(c *config) { c.mailRunner.workers = -1 }, true},
 		{"mail workers too high", func(c *config) { c.mailRunner.workers = 5 }, true},
+		{"newsletter workers zero", func(c *config) { c.newsletter.workers = 0 }, false},
+		{"newsletter workers max", func(c *config) { c.newsletter.workers = 4 }, false},
+		{"newsletter workers negative", func(c *config) { c.newsletter.workers = -1 }, true},
+		{"newsletter workers too high", func(c *config) { c.newsletter.workers = 5 }, true},
 	}
 
 	for _, tt := range tests {
@@ -311,6 +315,29 @@ func TestParseConfigNewsletterDomain(t *testing.T) {
 		if _, err := parseConfig(append(dsn, "-newsletter-domain", bad), noEnv, io.Discard); err == nil || !strings.Contains(err.Error(), "invalid newsletter domain") {
 			t.Errorf("%q: parseConfig() error = %v, want an invalid newsletter domain", bad, err)
 		}
+	}
+}
+
+func TestParseConfigNewsletterWorkers(t *testing.T) {
+	dsn := []string{"-db-dsn", "postgres://x"}
+	cfg, err := parseConfig(dsn, noEnv, io.Discard)
+	if err != nil || cfg.newsletter.workers != 1 {
+		t.Errorf("by default: %d, %v; want 1", cfg.newsletter.workers, err)
+	}
+	env := func(k string) string {
+		if k == "RSS_NEWSLETTER_WORKERS" {
+			return "3"
+		}
+		return ""
+	}
+	if cfg, err := parseConfig(dsn, env, io.Discard); err != nil || cfg.newsletter.workers != 3 {
+		t.Errorf("from RSS_NEWSLETTER_WORKERS: %d, %v; want 3", cfg.newsletter.workers, err)
+	}
+	if cfg, err := parseConfig(append(dsn, "-newsletter-workers", "0"), env, io.Discard); err != nil || cfg.newsletter.workers != 0 {
+		t.Errorf("flag over env: %d, %v; want 0", cfg.newsletter.workers, err)
+	}
+	if _, err := parseConfig(append(dsn, "-newsletter-workers", "5"), noEnv, io.Discard); err == nil || !strings.Contains(err.Error(), "invalid newsletter workers") {
+		t.Errorf("-newsletter-workers 5: error = %v, want invalid newsletter workers", err)
 	}
 }
 

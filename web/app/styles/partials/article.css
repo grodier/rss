@@ -393,11 +393,6 @@
     color: inherit;
   }
 
-  .article-body .email-foot img:not(.email-icon) {
-    max-block-size: 2rem;
-    inline-size: auto;
-  }
-
   /* A short centered rule, like a section break in print. */
   .article-body hr {
     inline-size: 4rem;

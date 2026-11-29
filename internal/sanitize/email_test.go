@@ -244,9 +244,9 @@ func TestEmailFooter(t *testing.T) {
 	// Where each fixture's footer starts ("" for a row of icons), and the
 	// last text before it.
 	starts := map[string][2]string{
-		"substack":   {"© 2026 Marin Holt", "Share"},
+		"substack":   {"Share", "Subscribe now"},
 		"ghost":      {"Night Trains, Weekly © 2026", "Join the discussion"},
-		"beehiiv":    {"", "Share Field Notes"},
+		"beehiiv":    {"Share Field Notes", "— Ade"},
 		"buttondown": {"You're receiving this", "Appendix"},
 		"mailchimp":  {"", "See all events"},
 		"kit":        {"12 Example Road", "Draw something small today"},
@@ -281,5 +281,135 @@ func TestEmailFooter(t *testing.T) {
 		if foot := footer(root); foot != nil {
 			t.Errorf("footer(%q) = %d blocks, want none", raw, len(foot))
 		}
+	}
+}
+
+func TestEmailSplitsBreaks(t *testing.T) {
+	tests := []struct{ raw, want string }{
+		{`<p>One.<br><br>Two.</p>`, "<p>One.</p><p>Two.</p>"},
+		{`<p>One.<br> <br><br>Two <b>bold</b>.<br><br>Three.</p>`, "<p>One.</p><p>Two <b>bold</b>.</p><p>Three.</p>"},
+		{`<p>Line one<br>line two</p>`, "<p>Line one<br/>line two</p>"},
+		{`<p>Trailing.<br><br></p>`, "<p>Trailing.</p>"},
+	}
+	for _, tt := range tests {
+		if got := email(tt.raw); got != tt.want {
+			t.Errorf("Email(%q) = %q, want %q", tt.raw, got, tt.want)
+		}
+	}
+}
+
+func TestEmailBlockLinks(t *testing.T) {
+	// A card that is one link: the link stays on its title, its other
+	// blocks become plain paragraphs.
+	got := email(`<p>Read this:</p><a href="https://e.example/post"><div><p>Title</p><p>Description.</p></div><div><img src="https://e.example/t.jpg" width="160" height="120" alt=""></div></a>`)
+	want := `<p>Read this:</p><p><a href="https://e.example/post" rel="nofollow noreferrer noopener" target="_blank">Title</a></p><p>Description.</p><p><img src="https://e.example/t.jpg" width="160" height="120" alt="" loading="lazy" referrerpolicy="no-referrer"/></p>`
+	if got != want {
+		t.Errorf("Email = %q, want %q", got, want)
+	}
+
+	// A linked picture in a wrapper keeps its link.
+	got = email(`<p>Text.</p><a href="https://e.example/"><div><img src="https://e.example/p.jpg" width="600" alt="Photo"></div></a>`)
+	if !strings.Contains(got, `<a href="https://e.example/" rel="nofollow noreferrer noopener" target="_blank"><img`) {
+		t.Errorf("Email = %q, want the picture linked", got)
+	}
+}
+
+func TestEmailEchoIcons(t *testing.T) {
+	// An icon with no alt beside a text link to the same address goes.
+	got := email(`<p><a href="https://e.example/like"><img src="https://e.example/heart.png" width="18" height="18" alt=""></a> <a href="https://e.example/like">Like</a></p>`)
+	if strings.Contains(got, "heart.png") || !strings.Contains(got, ">Like</a>") {
+		t.Errorf("Email = %q, want only the text link", got)
+	}
+
+	// Kept: an icon with alt text, and one beside a link elsewhere.
+	for _, raw := range []string{
+		`<p><a href="https://e.example/x"><img src="https://e.example/x.png" width="18" height="18" alt="X"></a> <a href="https://e.example/x">Follow</a></p>`,
+		`<p><a href="https://e.example/a"><img src="https://e.example/a.png" width="18" height="18" alt=""></a> <a href="https://e.example/b">Other</a></p>`,
+	} {
+		if got := email(raw); !strings.Contains(got, "<img") {
+			t.Errorf("Email(%q) = %q, want the icon kept", raw, got)
+		}
+	}
+}
+
+func TestEmailJoinsIcons(t *testing.T) {
+	icon := func(name string) string {
+		return `<a href="https://e.example/` + name + `"><img src="https://e.example/` + name + `.png" width="24" height="24" alt="` + name + `"></a>`
+	}
+	tests := []struct {
+		name, raw, want string
+	}{
+		{
+			"lone icon before a short line",
+			`<table><tr><td>` + icon("avatar") + `</td></tr><tr><td>Ade Okafor</td></tr></table><p>Body text.</p>`,
+			`<p>` + icon("avatar") + ` Ade Okafor</p><p>Body text.</p>`,
+		},
+		{
+			"icons in a row become one line",
+			`<table><tr><td>` + icon("x") + `</td></tr><tr><td>` + icon("web") + `</td></tr></table><p>Body text.</p>`,
+			`<p>` + icon("x") + ` ` + icon("web") + `</p><p>Body text.</p>`,
+		},
+		{
+			"several icons stay apart from the line after them",
+			`<p>` + icon("x") + icon("web") + `</p><p>Short line.</p>`,
+			`<p>` + icon("x") + icon("web") + `</p><p>Short line.</p>`,
+		},
+		{
+			"a lone icon stays apart from a long paragraph",
+			`<p>` + icon("x") + `</p><p>` + strings.Repeat("A long paragraph. ", 6) + `</p>`,
+			`<p>` + icon("x") + `</p><p>` + strings.Repeat("A long paragraph. ", 6) + `</p>`,
+		},
+	}
+	for _, tt := range tests {
+		root, err := cleanTree(tt.raw, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		markIcons(root)
+		joinIcons(root)
+		var b strings.Builder
+		for n := root.FirstChild; n != nil; n = n.NextSibling {
+			html.Render(&b, n)
+		}
+		got := strings.ReplaceAll(b.String(), ` class="email-icon"`, "")
+		if norm(got) != norm(tt.want) {
+			t.Errorf("%s:\n got %s\nwant %s", tt.name, got, tt.want)
+		}
+	}
+}
+
+// norm returns s with "/>" as ">" and runs of whitespace as one space, so
+// rendered HTML compares with HTML written by hand.
+func norm(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, "/>", ">")), " ")
+}
+
+func TestEmailQuietFooter(t *testing.T) {
+	got := email(`<p><a href="https://e.example/web">View this email in your browser</a></p>` +
+		`<p>The body of the email, long enough to read.</p>` +
+		`<p><a href="https://e.example/share">Share this post</a></p>` +
+		`<p><a href="https://e.example/unsub">Unsubscribe</a></p>` +
+		`<p><a href="https://e.example/app"><img src="https://e.example/app.png" width="140" height="42" alt="Get the app"></a><a href="https://e.example/start">Start writing</a></p>` +
+		`<p><a href="https://e.example/pb"><img src="https://e.example/pb.png" width="100" height="30" alt=""></a></p>`)
+	body, foot, ok := strings.Cut(got, `<aside class="email-foot">`)
+	if !ok {
+		t.Fatalf("Email = %q, want a footer", got)
+	}
+	if body != "<p>The body of the email, long enough to read.</p>" {
+		t.Errorf("body = %q, want only the paragraph", body)
+	}
+	for _, want := range []string{"View this email in your browser", "Share this post", "Unsubscribe", ">Get the app</a> <a", "Start writing"} {
+		if !strings.Contains(foot, want) {
+			t.Errorf("footer = %q, want %q in it", foot, want)
+		}
+	}
+	if strings.Contains(foot, "<img") || strings.Contains(foot, "pb.png") || strings.Contains(foot, "e.example/pb") {
+		t.Errorf("footer = %q, want its pictures as their alt text, or gone", foot)
+	}
+
+	// A line that offers more than the email elsewhere stays.
+	got = email(`<p>By Ines • <a href="https://e.example/web">View in browser</a></p><p>Body text that is long enough.</p><p><a href="https://e.example/unsub">Unsubscribe</a></p>`)
+	if !strings.HasPrefix(got, "<p>By Ines") {
+		t.Errorf("Email = %q, want the byline kept in place", got)
 	}
 }

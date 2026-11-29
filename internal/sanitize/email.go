@@ -3,6 +3,7 @@ package sanitize
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -64,7 +65,9 @@ func cleanEmail(raw, title string) string {
 	if err != nil {
 		return ""
 	}
+	dropEchoIcons(root)
 	markIcons(root)
+	joinIcons(root)
 	quietFooter(root)
 	var b strings.Builder
 	for n := root.FirstChild; n != nil; n = n.NextSibling {
@@ -85,6 +88,8 @@ func cleanTree(raw, title string) (*html.Node, error) {
 	layout := classifyTables(root)
 	strip(root)
 	flatten(root, layout)
+	unwrapBlockLinks(root)
+	splitBreaks(root)
 	dropBlank(root)
 	dropTitle(root, title)
 	return root, nil
@@ -569,6 +574,12 @@ func paragraphs(n *html.Node) {
 	if !unwrapped[n.DataAtom] && n.Parent != nil {
 		return
 	}
+	wrapRuns(n)
+}
+
+// wrapRuns wraps each run of n's children that sit in a line of text in a
+// <p>, as paragraphs does, whatever n is.
+func wrapRuns(n *html.Node) {
 	var run []*html.Node
 	flush := func() {
 		if len(run) == 0 {
@@ -803,8 +814,9 @@ func mentionsUnsubscribe(n *html.Node) bool {
 }
 
 // isFooterBlock reports whether the block n reads like part of a footer: a
-// rule, a short block whose text has footer words (see footerWords), or a
-// block of links with no text of their own (a row of social icons).
+// rule, a short block whose text has footer words (see footerWords), a lone
+// link asking to share the email (see shareWords), or a block of links with
+// no text of their own (a row of social icons).
 func isFooterBlock(n *html.Node) bool {
 	if n.Type != html.ElementNode {
 		return false
@@ -816,7 +828,40 @@ func isFooterBlock(n *html.Node) bool {
 	if len(text) <= 400 && footerWords.MatchString(text) {
 		return true
 	}
+	if shareWords.MatchString(text) && isLoneLink(n) {
+		return true
+	}
 	return onlyLinks(n) && len(text) <= 80
+}
+
+// shareWords match the whole text of a link that asks the reader to pass the
+// email on.
+var shareWords = regexp.MustCompile(`(?i)^(?:share|forward|refer)\b.{0,40}$`)
+
+// isLoneLink reports whether everything the block n shows is in one link.
+func isLoneLink(n *html.Node) bool {
+	var link *html.Node
+	var walk func(*html.Node) bool
+	walk = func(e *html.Node) bool {
+		for c := e.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case isBlankText(c), c.Type == html.CommentNode:
+			case c.Type == html.ElementNode && c.DataAtom == atom.A:
+				if link != nil {
+					return false
+				}
+				link = c
+			case c.Type == html.ElementNode && inlineAtoms[c.DataAtom]:
+				if !walk(c) {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	return walk(n) && link != nil
 }
 
 // onlyLinks reports whether n is a row of links: everything it shows is
@@ -888,7 +933,9 @@ func isIcon(img *html.Node) bool {
 // quietFooter moves the email's footer (see footer) into an
 // <aside class="email-foot">, which the article page shows as small, quiet
 // text after a rule: the unsubscribe link and the sender's address stay
-// there for the reader, but don't read as part of the article.
+// there for the reader, but don't read as part of the article. The lines
+// near the top that only offer the email elsewhere (see isViewOnline) go
+// first in it, and its pictures become their alt text (see textImages).
 func quietFooter(root *html.Node) {
 	foot := footer(root)
 	if len(foot) == 0 {
@@ -897,8 +944,343 @@ func quietFooter(root *html.Node) {
 	aside := newElement(atom.Aside)
 	aside.Attr = []html.Attribute{{Key: "class", Val: "email-foot"}}
 	root.InsertBefore(aside, foot[0])
+	for i, b := range blocks(root) {
+		if i == titleReach || b == aside {
+			break
+		}
+		if isViewOnline(b) {
+			root.RemoveChild(b)
+			aside.AppendChild(b)
+		}
+	}
 	for _, b := range foot {
 		root.RemoveChild(b)
 		aside.AppendChild(b)
+	}
+	textImages(aside)
+	dropBlank(aside)
+}
+
+// unwrapBlockLinks replaces each link under n that holds blocks (a card
+// whose title, description and picture are one link) with its blocks, the
+// link kept on the content of the first one with something to read or see
+// (see linkTarget): the page can't show a link around paragraphs, whose
+// spacing it would lose.
+func unwrapBlockLinks(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode {
+			unwrapBlockLinks(c)
+			if c.DataAtom == atom.A && holdsBlock(c) {
+				wrapRuns(c)
+				if t := linkTarget(c); t != nil {
+					link := &html.Node{Type: html.ElementNode, Data: c.Data, DataAtom: c.DataAtom, Attr: slices.Clone(c.Attr)}
+					for k := t.FirstChild; k != nil; {
+						kn := k.NextSibling
+						t.RemoveChild(k)
+						link.AppendChild(k)
+						k = kn
+					}
+					t.AppendChild(link)
+				}
+				unwrap(c)
+			}
+		}
+		c = next
+	}
+}
+
+// holdsBlock reports whether there's a block element other than <br> under
+// n.
+func holdsBlock(n *html.Node) bool {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type == html.ElementNode && ((blockAtoms[c.DataAtom] && c.DataAtom != atom.Br) || holdsBlock(c)) {
+			return true
+		}
+	}
+	return false
+}
+
+// linkTarget returns the first paragraph, heading or caption under n with
+// something to read or see and no link of its own, or nil.
+func linkTarget(n *html.Node) *html.Node {
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		if c.Type != html.ElementNode {
+			continue
+		}
+		switch c.DataAtom {
+		case atom.P, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6, atom.Figcaption:
+			if !isBlankNode(c) && !contains(c, atom.A) {
+				return c
+			}
+			continue
+		}
+		if t := linkTarget(c); t != nil {
+			return t
+		}
+	}
+	return nil
+}
+
+// splitBreaks splits each <p> under n at two or more <br>s in a row, with
+// only blank text between them: emails break paragraphs that way, which
+// would otherwise show as an empty line inside one paragraph.
+func splitBreaks(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode {
+			if c.DataAtom == atom.P {
+				splitParagraph(c)
+			} else {
+				splitBreaks(c)
+			}
+		}
+		c = next
+	}
+}
+
+// splitParagraph splits the paragraph p as splitBreaks describes, each part
+// after the first a new <p> after it. Parts with nothing to read are left
+// for dropBlank.
+func splitParagraph(p *html.Node) {
+	var parts [][]*html.Node
+	var part, gap []*html.Node
+	brs := 0
+	for c := p.FirstChild; c != nil; c = c.NextSibling {
+		switch {
+		case isBreak(c):
+			brs++
+			gap = append(gap, c)
+		case isBlankText(c) && len(gap) > 0:
+			gap = append(gap, c)
+		default:
+			if brs >= 2 {
+				parts = append(parts, part)
+				part = nil
+			} else {
+				part = append(part, gap...)
+			}
+			gap, brs = nil, 0
+			part = append(part, c)
+		}
+	}
+	if len(parts) == 0 {
+		return
+	}
+	parts = append(parts, append(part, gap...))
+	for c := p.FirstChild; c != nil; c = p.FirstChild {
+		p.RemoveChild(c)
+	}
+	for _, c := range parts[0] {
+		p.AppendChild(c)
+	}
+	after := p
+	for _, nodes := range parts[1:] {
+		np := newElement(atom.P)
+		for _, c := range nodes {
+			np.AppendChild(c)
+		}
+		after.Parent.InsertBefore(np, after.NextSibling)
+		after = np
+	}
+}
+
+// dropEchoIcons removes, under n, each link that holds only decorative
+// images (with an empty alt) beside a link to the same address that has
+// text: an icon that repeats the link next to it, like a heart before
+// "Like", which would otherwise show as a second link.
+func dropEchoIcons(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		if c.Type == html.ElementNode {
+			if c.DataAtom == atom.A && isEchoIcon(c) {
+				if next != nil && isBlankText(next) {
+					next = next.NextSibling
+					n.RemoveChild(c.NextSibling)
+				}
+				n.RemoveChild(c)
+			} else {
+				dropEchoIcons(c)
+			}
+		}
+		c = next
+	}
+}
+
+// isEchoIcon reports whether the link a is an icon that repeats a link next
+// to it (see dropEchoIcons).
+func isEchoIcon(a *html.Node) bool {
+	href, ok := attr(a, "href")
+	if !ok || visibleText(textContent(a)) != "" {
+		return false
+	}
+	imgs := 0
+	for c := a.FirstChild; c != nil; c = c.NextSibling {
+		switch {
+		case isBlankText(c):
+		case c.Type == html.ElementNode && c.DataAtom == atom.Img:
+			if alt, _ := attr(c, "alt"); visibleText(alt) != "" {
+				return false
+			}
+			imgs++
+		default:
+			return false
+		}
+	}
+	if imgs == 0 {
+		return false
+	}
+	for _, s := range []*html.Node{previousElement(a), nextElement(a)} {
+		if s != nil && s.DataAtom == atom.A && visibleText(textContent(s)) != "" {
+			if h, _ := attr(s, "href"); h == href {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// nextElement returns the sibling element after n when only whitespace text
+// is between them, or nil.
+func nextElement(n *html.Node) *html.Node {
+	for c := n.NextSibling; c != nil; c = c.NextSibling {
+		switch {
+		case c.Type == html.ElementNode:
+			return c
+		case c.Type == html.TextNode && strings.Trim(c.Data, htmlSpace) == "":
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+// maxIconLine is the most text a line can have and take the lone icon
+// before it (see joinIcons).
+const maxIconLine = 80
+
+// joinIcons puts root's paragraphs of icons (see icons) where they read as
+// part of a line: paragraphs of only icons in a row become one (a row of
+// social links split into tables), and a paragraph of one icon goes at the
+// start of the short line of text after it (an avatar above a name, a logo
+// above the publication's name), instead of standing alone as a stray mark.
+func joinIcons(root *html.Node) {
+	for c := root.FirstChild; c != nil; {
+		next := c.NextSibling
+		n := icons(c)
+		if n == 0 {
+			c = next
+			continue
+		}
+		for s := nextElement(c); s != nil && icons(s) > 0; s = nextElement(c) {
+			n += icons(s)
+			c.AppendChild(&html.Node{Type: html.TextNode, Data: " "})
+			moveChildren(s, c, nil)
+			root.RemoveChild(s)
+		}
+		next = c.NextSibling
+		if s := nextElement(c); n == 1 && s != nil && s.DataAtom == atom.P && !contains(s, atom.Img) {
+			if text := visibleText(textContent(s)); text != "" && len(text) <= maxIconLine {
+				first := s.FirstChild
+				moveChildren(c, s, first)
+				s.InsertBefore(&html.Node{Type: html.TextNode, Data: " "}, first)
+				next = c.NextSibling
+				root.RemoveChild(c)
+			}
+		}
+		c = next
+	}
+}
+
+// icons returns how many icons (images markIcons marked) the paragraph p
+// holds when it holds nothing else but links and spans around them and
+// blank text, and 0 otherwise.
+func icons(p *html.Node) int {
+	if p == nil || p.Type != html.ElementNode || p.DataAtom != atom.P {
+		return 0
+	}
+	n := 0
+	var walk func(*html.Node) bool
+	walk = func(e *html.Node) bool {
+		for c := e.FirstChild; c != nil; c = c.NextSibling {
+			switch {
+			case isBlankText(c), c.Type == html.CommentNode:
+			case c.Type != html.ElementNode:
+				return false
+			case c.DataAtom == atom.Img:
+				if class, _ := attr(c, "class"); class != "email-icon" {
+					return false
+				}
+				n++
+			case c.DataAtom == atom.A, c.DataAtom == atom.Span:
+				if !walk(c) {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	if !walk(p) {
+		return 0
+	}
+	return n
+}
+
+// moveChildren moves from's children into to, before the child before, or
+// at the end when before is nil.
+func moveChildren(from, to, before *html.Node) {
+	for c := from.FirstChild; c != nil; c = from.FirstChild {
+		from.RemoveChild(c)
+		to.InsertBefore(c, before)
+	}
+}
+
+// viewOnline matches the whole text of a line that only offers the email
+// elsewhere: "View this email in your browser", "Open in app or view
+// online".
+var viewOnline = regexp.MustCompile(`(?i)^(?:(?:open in (?:the |our )?app|read online|view (?:it |this (?:email |post |newsletter )?)?(?:online|on the web|in (?:your |a |the )?browser))(?:\s*(?:or|[|·•–-])\s*)?)+$`)
+
+// isViewOnline reports whether the block b is a line with a link that only
+// offers the email elsewhere (see viewOnline).
+func isViewOnline(b *html.Node) bool {
+	return b.Type == html.ElementNode && b.DataAtom == atom.P && contains(b, atom.A) &&
+		viewOnline.MatchString(visibleText(textContent(b)))
+}
+
+// textImages replaces each image under n that isn't an icon with its alt
+// text, or removes it when it has none, with a space between that text and
+// an element beside it: in the footer, a "Powered by" badge or a "Get the
+// app" button reads as the quiet text around it.
+func textImages(n *html.Node) {
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
+		switch {
+		case c.Type != html.ElementNode:
+		case c.DataAtom == atom.Img:
+			if class, _ := attr(c, "class"); class == "email-icon" {
+				break
+			}
+			alt, _ := attr(c, "alt")
+			alt = visibleText(alt)
+			outer := c
+			if n.DataAtom == atom.A && visibleText(textContent(n)) == "" && nextElement(c) == nil && previousElement(c) == nil {
+				outer = n
+			}
+			if alt != "" {
+				n.InsertBefore(&html.Node{Type: html.TextNode, Data: alt}, c)
+				if s := outer.NextSibling; s != nil && s.Type == html.ElementNode {
+					outer.Parent.InsertBefore(&html.Node{Type: html.TextNode, Data: " "}, s)
+				}
+				if s := outer.PrevSibling; s != nil && s.Type == html.ElementNode {
+					outer.Parent.InsertBefore(&html.Node{Type: html.TextNode, Data: " "}, outer)
+				}
+			}
+			n.RemoveChild(c)
+		default:
+			textImages(c)
+		}
+		c = next
 	}
 }

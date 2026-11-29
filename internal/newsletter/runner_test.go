@@ -292,6 +292,30 @@ func TestRunnerStopsOnCancel(t *testing.T) {
 	}
 }
 
+func TestRunnerFinishesOnShutdown(t *testing.T) {
+	saving := make(chan struct{})
+	release := make(chan struct{})
+	store := newFakeStore(func(string, rss.NewsletterDecision) (rss.Outcome, error) {
+		close(saving)
+		<-release
+		return rss.OutcomeNewsletter, nil
+	}, inbound(t, "e1", "pass.eml"))
+	r := &Runner{Store: store, Domain: "in.example.com", PollInterval: 10 * time.Millisecond}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- r.Run(ctx) }()
+
+	receive(t, saving, "the save to start")
+	cancel()
+	close(release)
+	if id := receive(t, store.deleted, "a delete after shutdown began"); id != "e1" {
+		t.Errorf("deleted %q, want e1", id)
+	}
+	if err := receive(t, done, "Run to return"); err != nil {
+		t.Errorf("Run() = %v", err)
+	}
+}
+
 func TestRunnerConfig(t *testing.T) {
 	if err := (&Runner{Store: newFakeStore(nil)}).Run(t.Context()); err == nil {
 		t.Error("Run() without a Domain = nil, want an error")

@@ -140,9 +140,9 @@ func (r *Runner) wait(ctx context.Context) bool {
 }
 
 // process handles one email and records what became of it: deleted once
-// it's saved or dropped, or failed with a retry time. Nothing logged or
-// recorded here carries the email's headers or body: the admin shows
-// last_error, and never a sender or subject.
+// it's saved or dropped, or failed with a retry time. Nothing recorded
+// carries the email's headers or body: the admin shows last_error, and never
+// a sender or subject. Only a panic's value is logged as it is.
 func (r *Runner) process(ctx context.Context, in rss.InboundEmail) {
 	start := time.Now()
 	jobCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.JobTimeout)
@@ -158,9 +158,14 @@ func (r *Runner) process(ctx context.Context, in rss.InboundEmail) {
 		retryAt := time.Now().Add(retryDelay(in.Attempts))
 		r.Logger.Warn("newsletter email failed", "id", in.ID, "attempts", in.Attempts, "error", msg, "retry_at", retryAt)
 		n, ferr := r.Store.FailInbound(recCtx, in.ID, msg, retryAt, r.KeepFailedFor)
-		if ferr != nil {
+		switch {
+		case errors.Is(ferr, rss.ErrNoRecord):
+			// Deleted meanwhile: another worker's failure found it over
+			// KeepFailedFor old, or its address went.
+			r.Logger.Info("newsletter: failed email already deleted", "id", in.ID)
+		case ferr != nil:
 			r.Logger.Error("newsletter: record failed email", "id", in.ID, "error", ferr)
-		} else if n > 0 {
+		case n > 0:
 			r.Logger.Info("newsletter: deleted failed emails", "count", n)
 		}
 		return

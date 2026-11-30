@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -159,15 +160,19 @@ func TestNewsletterUnfollowPage(t *testing.T) {
 				"<h1>Unfollow Field Notes?</h1>",
 				`Newsletter from <span class="sender-address">notes@fieldnotes.example</span>`,
 				checkbox,
+				`data-busy-label="Unfollowing…"><span data-busy-text>Unfollow</span>`,
 				"Also unsubscribe from Field Notes",
 				"We'll ask Field Notes to stop sending to your Paper Round address, and drop anything that still arrives.",
 			},
 			notWant: []string{"fieldnotes.example/unsub"},
 		},
 		{
-			name:    "link-only links to it, without a checkbox",
-			feed:    linkOnly,
-			want:    []string{`href="https://fieldnotes.example/unsub?t=abc" target="_blank" rel="noopener noreferrer">Unsubscribe on fieldnotes.example ↗</a>`},
+			name: "link-only links to it, without a checkbox",
+			feed: linkOnly,
+			want: []string{
+				"Field Notes can't be unsubscribed from here, so its emails will be dropped when they arrive.",
+				`href="https://fieldnotes.example/unsub?t=abc" target="_blank" rel="noopener noreferrer">Unsubscribe on fieldnotes.example ↗</a>`,
+			},
 			notWant: []string{`name="unsubscribe"`},
 		},
 		{
@@ -232,5 +237,21 @@ func TestNewsletterSubscriptionEditUnfollow(t *testing.T) {
 	assertBodyContains(t, body, `href="/feeds/`+testFeedID+`/unfollow?return_to=%2Ffeeds" aria-label="Unfollow Field Notes">Unfollow</a>`)
 	if strings.Contains(body, `name="confirm"`) {
 		t.Error("a newsletter's Edit subscription posts confirm=true, skipping the unsubscribe")
+	}
+}
+
+// TestWithoutURL checks a failed unsubscribe's log leaves out the URL,
+// which identifies the reader, that net/http's errors quote.
+func TestWithoutURL(t *testing.T) {
+	inner := errors.New("dial tcp: i/o timeout")
+	err := &url.Error{Op: "Post", URL: "https://fieldnotes.example/unsub?t=secret", Err: inner}
+	if got := withoutURL(fmt.Errorf("wrapped: %w", err)); got != inner {
+		t.Errorf("withoutURL = %v, want %v", got, inner)
+	}
+	if got := withoutURL(inner); got != inner {
+		t.Errorf("withoutURL(no URL) = %v, want it unchanged", got)
+	}
+	if withoutURL(nil) != nil {
+		t.Error("withoutURL(nil) != nil")
 	}
 }

@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Paper Round - unfollow {{.Name}}</title>
-  {{template "assets" "settings"}}
+  {{template "assets" "account"}}
   {{template "app-head" .Nav}}
 </head>
 
@@ -34,7 +34,10 @@
         </div>
       </div>
 
-      <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post">
+      {{- /* data-busy: a one-click unsubscribe waits on the sender, up to
+           10 s, so the button shows it's working and a second press does
+           nothing. */}}
+      <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post" data-busy>
         {{with .Loses}}<p class="form-intro">Your {{.}} for it will be removed.</p>{{end}}
         {{- /* A newsletter: what happens to its mail (#835). */}}
         {{if .Sub.Feed.IsNewsletter}}
@@ -46,8 +49,7 @@
         {{else if .Unsubscribe.Forwarded}}
         <p class="form-intro">This newsletter is forwarded from your inbox, so unfollowing only stops it here. To stop it altogether, unsubscribe from your inbox.</p>
         {{else if .Unsubscribe.LinkURL}}
-        <p class="form-intro">Its emails will be dropped when they arrive. To stop them being sent, unsubscribe on {{.Unsubscribe.LinkHost}}.</p>
-        <p class="form-intro"><a class="btn btn-sm" href="{{.Unsubscribe.LinkURL}}" target="_blank" rel="noopener noreferrer">Unsubscribe on {{.Unsubscribe.LinkHost}} ↗</a></p>
+        <p class="form-intro">{{.Name}} can't be unsubscribed from here, so its emails will be dropped when they arrive. To stop them being sent: <a href="{{.Unsubscribe.LinkURL}}" target="_blank" rel="noopener noreferrer">Unsubscribe on {{.Unsubscribe.LinkHost}} ↗</a></p>
         {{else}}
         <p class="form-intro">{{.Name}} doesn't offer a way to unsubscribe from here, so its emails will be dropped when they arrive.</p>
         {{end}}
@@ -55,7 +57,7 @@
         <input type="hidden" name="return_to" value="{{.ReturnTo}}">
         <input type="hidden" name="confirm" value="true">
         <div class="form-actions">
-          <button class="btn-danger-quiet" type="submit" aria-label="Unfollow {{.Name}}">Unfollow</button>
+          <button class="btn-danger-quiet" type="submit" aria-label="Unfollow {{.Name}}" data-busy-label="Unfollowing…"><span data-busy-text>Unfollow</span></button>
           <a class="btn" href="{{.ReturnTo}}">Cancel</a>
         </div>
       </form>

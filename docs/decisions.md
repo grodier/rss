@@ -736,6 +736,10 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   A newsletter forwarded from the reader's own inbox is never unsubscribed from here: its unsubscribe link belongs to their inbox, so the feed is marked as forwarded and unfollowing only stops it in Paper Round (#829, #835).
   Unfollowing a newsletter always confirms first, Edit subscription's Unfollow included, so the unsubscribe is always offered (#835); a `mailto:`-only unsubscribe isn't used, since it would be sent from the reader's own address, not the subscribed one.
   A failed unsubscribe (no answer, an error status or a redirect, which RFC 8058 forbids following) still unfollows, and the flash says its mail will be dropped instead (#835).
+- **Unfollowing a newsletter confirms with "Also unsubscribe from <name>", ticked, under its row** (#835, the owner's pick, option A of three at its design checkpoint).
+  The page keeps one Unfollow, as every unfollow confirmation does, and the unsubscribe is a choice the reader sees and can untick, ticked so leaving the list is the easy path.
+  Where we can't unsubscribe, a line takes its place: a text link "Unsubscribe on <host> ↗" for a link-only sender (not a button, so Unfollow stays the page's only action besides Cancel), the forwarded line, or that its emails will be dropped.
+  Rejected: two buttons, "Unsubscribe and unfollow" and "Just unfollow" (three buttons, wrapping on phones), and one button that always unsubscribes when it can (it takes away muting without leaving the list).
 - **Replying opens the reader's own mail app** (#832): a `mailto:` link to the newsletter's Reply-To.
   No reader we looked at sends replies; sending from the app would make every address a way to send mail, and replies to replies would come back as articles.
 - **A newsletter reads like everything else, marked only by an envelope after its name** (#832, the owner's picks at its design checkpoint: prototype A's article page and prototype B's My feeds, of three prototypes).

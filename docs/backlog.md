@@ -254,8 +254,8 @@ Each with when it pays off:
 - [ ] **Merge two newsletter senders into one feed.**
   A newsletter that moves platform, or sends from two addresses, becomes a second feed (#886 keys by `List-Id`, else From); "Merge into…" on its feed page would move its articles and send its sender to the other feed.
   So does a hand-forward of a newsletter keyed by its `List-Id` (Substack's, say): the forwarded block gives only the sender's address, so it's keyed by that address (#886).
-- [ ] **Newsletters on the Edit subscription and Unfollow pages** (found building #832).
-  Both still say "From Newsletters" (the internal site's title) and show the feed's `newsletter:<id>` URL, with no envelope; they could say who sends it, as the feed page does (#835 changes Unfollow, so after it).
+- [ ] **Newsletters on the Edit subscription page** (found building #832).
+  It still says "From Newsletters" (the internal site's title) and shows the feed's `newsletter:<id>` URL, with no envelope, and its avatar takes the internal site's tint; it could say who sends it, as the feed page and the unfollow confirmation (#835) do.
 - [ ] **Home's end line counts the newsletters' internal site** (found building #832).
   "That's everything from your 4 sites" counts the internal site once when the reader has newsletters (`SubscriptionRepository.Following`); it could leave it out, or say "4 sites and 3 newsletters", which is a wording decision.
 - [ ] **More than one newsletter address per reader.**

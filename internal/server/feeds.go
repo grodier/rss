@@ -542,6 +542,10 @@ func (s *Server) feedUnsubscribeHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	msg := "Unfollowed " + feedLabel(feed) + "."
 	if form.Confirm && form.Unsubscribe && oneClickUnsubscribe(feed) {
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unsubscribeTimeout + 5*time.Second)); err != nil {
+			// The post may still finish within WriteTimeout.
+			s.logError(r, fmt.Errorf("extend write deadline: %w", err))
+		}
 		if s.unsubscribeNewsletter(r.Context(), feed) {
 			msg = "Unfollowed " + feedLabel(feed) + " and unsubscribed from it."
 		} else {
@@ -566,7 +570,9 @@ type unsubscribeForm struct {
 }
 
 // unsubscribeTimeout is how long unfollowing waits on a newsletter's
-// sender to answer its one-click unsubscribe.
+// sender to answer its one-click unsubscribe. It's as long as the server's
+// WriteTimeout, so feedUnsubscribeHandler extends the response's write
+// deadline first, as the inspectors do.
 const unsubscribeTimeout = 10 * time.Second
 
 // oneClickUnsubscribe reports whether feed is a newsletter we can
@@ -579,8 +585,8 @@ func oneClickUnsubscribe(feed rss.Feed) bool {
 
 // unsubscribeNewsletter posts RFC 8058's one-click unsubscribe to feed's
 // unsubscribe URL, without following redirects, and reports whether the
-// sender accepted it (a 2xx). A failure is logged, with the URL's host
-// only, since the URL identifies the reader.
+// sender accepted it (a 2xx). A failure is logged with the URL's host
+// only, since the URL identifies the reader (withoutURL).
 func (s *Server) unsubscribeNewsletter(ctx context.Context, feed rss.Feed) bool {
 	ctx, cancel := context.WithTimeout(ctx, unsubscribeTimeout)
 	defer cancel()
@@ -592,8 +598,19 @@ func (s *Server) unsubscribeNewsletter(ctx context.Context, feed rss.Feed) bool 
 	if resp != nil {
 		status = resp.StatusCode
 	}
-	s.logger.Warn("newsletter unsubscribe failed", "feed_id", feed.ID, "host", urlHost(feed.UnsubscribeURL), "status", status, "error", err)
+	s.logger.Warn("newsletter unsubscribe failed", "feed_id", feed.ID, "host", urlHost(feed.UnsubscribeURL), "status", status, "error", withoutURL(err))
 	return false
+}
+
+// withoutURL is err without the URL that net/http's errors quote (a
+// *url.Error: `Post "https://…": dial tcp: …`), for logging a request to a
+// URL that mustn't be logged.
+func withoutURL(err error) error {
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		return uerr.Err
+	}
+	return err
 }
 
 // urlHost is rawURL's host, or "" if it doesn't parse.

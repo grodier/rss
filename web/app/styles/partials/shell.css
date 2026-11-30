@@ -150,6 +150,31 @@
     font-size: 0.875rem;
   }
 
+  /* A way up, small, above a page's name or an article's sender: a link
+     ("Discover" over a section, "Newsletters" over Blocked senders), or a
+     line with one ("Newsletters · Other mail" over a held email). Not a
+     back link ("No back links in page heads" in docs/decisions.md). */
+  .head-kicker {
+    display: block;
+    inline-size: fit-content;
+    color: var(--text-3);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* After .page-head a, and as specific, so the link keeps the kicker's
+     size and color. */
+  :is(a.head-kicker, .head-kicker a) {
+    color: var(--text-3);
+    font-size: 0.8125rem;
+    text-decoration: none;
+  }
+
+  :is(a.head-kicker, .head-kicker a):hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+
   /* A head with two actions keeps them on one line. */
   .head-actions {
     display: flex;

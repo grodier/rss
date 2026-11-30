@@ -101,6 +101,7 @@ func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	s.sessionManager.Put(r.Context(), "flash", "Dismissed.")
 	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, "/settings/newsletters"), http.StatusSeeOther)
 }
 

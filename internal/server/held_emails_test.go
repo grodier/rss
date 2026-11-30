@@ -140,7 +140,9 @@ func TestHeldEmailPage(t *testing.T) {
 	body := rr.Body.String()
 	assertBodyContains(t, body, "Lunch next week?", "Free Tuesday?", "jordan@friends.example",
 		`action="/settings/newsletters/held/`+heldOtherID+`/follow"`,
-		`action="/settings/newsletters/held/`+heldOtherID+`/block"`)
+		`action="/settings/newsletters/held/`+heldOtherID+`/block"`,
+		// Other mail can be dismissed without blocking its sender.
+		`action="/settings/newsletters/held/`+heldOtherID+`/done"`)
 	if strings.Contains(body, "<script>alert") {
 		t.Error("the email's HTML isn't sanitized")
 	}
@@ -151,7 +153,7 @@ func TestHeldEmailPage(t *testing.T) {
 	// A sender with a feed offers Go to its feed, not Block or Follow sender.
 	rr, _ = serveNewsletters(t, s, s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldFeedID, nil), newsletterSession)
 	body = rr.Body.String()
-	assertBodyContains(t, body, `href="/feeds/f0000000-0000-4000-8000-000000000001"`)
+	assertBodyContains(t, body, `href="/feeds/f0000000-0000-4000-8000-000000000001"`, `action="/settings/newsletters/held/`+heldFeedID+`/done"`)
 	if strings.Contains(body, "/block\"") || strings.Contains(body, "/follow\"") {
 		t.Error("a sender with a feed is offered Block or Follow sender")
 	}
@@ -212,9 +214,9 @@ func TestHeldDonePingAndDismiss(t *testing.T) {
 	}
 
 	// Dismiss, a form: back to return_to.
-	rr, _ := serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, url.Values{"return_to": {"/settings/newsletters"}}), newsletterSession)
-	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/settings/newsletters" {
-		t.Errorf("dismiss: %d to %q, want 303 to /settings/newsletters", rr.Code, rr.Header().Get("Location"))
+	rr, flash := serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, url.Values{"return_to": {"/settings/newsletters"}}), newsletterSession)
+	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/settings/newsletters" || flash != "Dismissed." {
+		t.Errorf("dismiss: %d to %q, flash %q; want 303 to /settings/newsletters saying so", rr.Code, rr.Header().Get("Location"), flash)
 	}
 	if len(store.done) != 3 {
 		t.Errorf("done = %v, want the confirmation three times", store.done)

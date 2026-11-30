@@ -364,21 +364,6 @@
     font-size: 0.8125rem;
   }
 
-  /* A section page's head: "Discover", small, above the section's name. */
-  .page-head .head-kicker {
-    display: block;
-    inline-size: fit-content;
-    color: var(--text-3);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .page-head .head-kicker:hover {
-    color: var(--text);
-    text-decoration: underline;
-  }
-
   .discover-section {
     scroll-margin-block-start: 1rem;
   }

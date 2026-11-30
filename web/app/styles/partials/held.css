@@ -116,28 +116,8 @@
     text-decoration: underline;
   }
 
-  /* "Newsletters", small, above a held email's sender (with the section
-     it waits in) and above Blocked senders' name: a way up, not a back
-     link, like Discover's section pages' head-kicker. */
-  .held-kicker {
-    color: var(--text-3);
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .reader > .held-kicker {
+  .reader > .head-kicker {
     margin-block-end: 1rem;
-  }
-
-  .held-kicker a {
-    color: inherit;
-    font-size: inherit;
-    text-decoration: none;
-  }
-
-  .held-kicker a:hover {
-    color: var(--text);
-    text-decoration: underline;
   }
 
   /* Two classes, to win over article.css's .reader-meta, which comes

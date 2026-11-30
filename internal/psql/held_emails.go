@@ -202,7 +202,7 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 	if err != nil {
 		return "", err
 	}
-	if h.Unverified || h.FromReader || h.Kind == rss.HeldForwarding {
+	if h.Unverified || h.FromReader || h.Kind != rss.HeldOther {
 		return "", rss.ErrCannotFollow
 	}
 	feedID, followed, err := ownedFeed(ctx, tx, userID, h.Sender)

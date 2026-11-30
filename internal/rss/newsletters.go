@@ -243,11 +243,12 @@ func (h HeldEmail) ActionHost() string {
 	return strings.TrimPrefix(u.Hostname(), "www.")
 }
 
-// CanFollow reports whether Follow sender is offered: the sender passed
-// authentication, has no feed yet, isn't the reader, and the email isn't
-// Gmail's forwarding confirmation.
+// CanFollow reports whether Follow sender is offered: other mail whose
+// sender passed authentication, has no feed yet and isn't the reader. A
+// confirmation's newsletter comes only once it's confirmed, and Gmail's
+// forwarding confirmation is Gmail's.
 func (h HeldEmail) CanFollow() bool {
-	return !h.Unverified && h.FeedID == "" && !h.FromReader && h.Kind != HeldForwarding
+	return h.Kind == HeldOther && !h.Unverified && h.FeedID == "" && !h.FromReader
 }
 
 // CanBlock reports whether Block is offered: the sender has no feed (one

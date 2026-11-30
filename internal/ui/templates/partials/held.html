@@ -1,7 +1,7 @@
 {{/* Mail held for the reader on Settings › Newsletters (#833), and a held
-     email's page. Data is an rss.HeldEmail. Prototype A: the whole row
-     opens the email, and its page holds every action, so the list has no
-     buttons. Confirm opens the publisher's page in a new tab, never
+     email's page. Data is an rss.HeldEmail. The whole row opens the
+     email, and its page holds every action, so the list has no buttons
+     (the owner's pick at #833's design checkpoint). Confirm opens the publisher's page in a new tab, never
      followed by us, and pings the email done (the browser's own ping:
      Firefox sends none, so a confirmation is also done when its newsletter
      arrives, or when it's dismissed). */}}
@@ -9,8 +9,8 @@
 {{define "held-confirm"}}<a class="btn btn-primary btn-sm" href="{{.ActionURL}}" target="_blank" rel="noopener noreferrer" ping="/settings/newsletters/held/{{.ID}}/done">Confirm on {{.ActionHost}} ↗</a>{{end}}
 
 {{/* What a held email's page says it's for, then its one main action
-     (Confirm, Follow sender or Go to its feed) and, for a confirmation,
-     Dismiss beside it. Block isn't here: it loses the sender's mail, so it
+     (Confirm, Follow sender or Go to its feed), if any, and Dismiss, which
+     clears any held email without blocking its sender. Block isn't here: it loses the sender's mail, so it
      sits at the page's foot ("held-block"), as Delete does on other pages,
      and the line here links to it. */}}
 {{define "held-actions"}}
@@ -19,27 +19,23 @@
     {{- if eq .Kind "confirmation"}}Confirm on the publisher's page and the newsletter arrives as a feed you follow. We never open these links for you, so nobody else can sign you up. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
     {{- else if eq .Kind "forwarding"}}Gmail is asking to forward mail to your address. Confirm to allow it; we never open these links for you.
     {{- else if .FeedID}}This is from a newsletter you follow, but it doesn't look like an issue, so it waits here for 30 days instead of joining the feed.
-    {{- else if .Unverified}}It can't be followed. {{if .CanBlock}}<a href="#block">Block the sender</a>, or leave it: it's{{else}}It's{{end}} deleted 30 days after it arrived.
+    {{- else if .Unverified}}It can't be followed. Dismiss it{{if .CanBlock}} or <a href="#block">block the sender</a>{{end}}; otherwise it's deleted 30 days after it arrived.
     {{- else if .CanFollow}}It doesn't look like a newsletter, so it waits here for 30 days and never reaches your timeline. Follow the sender to get their mail there{{if .CanBlock}}, or <a href="#block">block them</a>{{end}}.
     {{- else}}It waits here for 30 days and never reaches your timeline.{{end -}}
   </p>
-  {{if or .ActionURL (and .CanFollow (eq .Kind "other")) .FeedID}}
   <div class="held-actions">
     {{if .ActionURL}}{{template "held-confirm" .}}
     {{else if .FeedID}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
-    {{else}}
+    {{else if .CanFollow}}
     <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">
       <button class="btn-sm" type="submit">Follow sender</button>
     </form>
     {{end}}
-    {{if .ActionURL}}
     <form action="/settings/newsletters/held/{{.ID}}/done" method="post">
       <input type="hidden" name="return_to" value="/settings/newsletters" />
       <button class="btn-sm" type="submit">Dismiss</button>
     </form>
-    {{end}}
   </div>
-  {{end}}
 </div>
 {{end}}
 

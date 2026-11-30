@@ -23,7 +23,7 @@
            a way up, not a back link ("No back links in page heads" in
            docs/decisions.md), as Discover's section pages have. */}}
       <article class="reader held-email">
-        <p class="held-kicker"><a href="/settings/newsletters">Newsletters</a> <span aria-hidden="true">·</span> {{if eq $h.Kind "other"}}Other mail{{else}}Waiting for you{{end}}</p>
+        <p class="head-kicker"><a href="/settings/newsletters">Newsletters</a> <span aria-hidden="true">·</span> {{if eq $h.Kind "other"}}Other mail{{else}}Waiting for you{{end}}</p>
         <p class="reader-meta held-meta">
           {{template "avatar" (avatar $h.Sender $h.Name "")}}
           <span class="held-from"><span class="held-name">{{$h.Name}}</span>{{if $h.FromName}} <span class="held-address">{{$h.FromAddress}}</span>{{end}}</span>

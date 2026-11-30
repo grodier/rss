@@ -176,6 +176,15 @@ func TestHeldConfirmations(t *testing.T) {
 		}
 	}
 
+	// A confirmation's newsletter comes once it's confirmed: Follow sender
+	// isn't for it.
+	if _, err := NewNewsletterRepository(db).FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
+		t.Errorf("FollowHeld on a confirmation: %v, want rss.ErrCannotFollow", err)
+	}
+	if h[0].CanFollow() {
+		t.Error("a confirmation can be followed")
+	}
+
 	// The newsletter arrives from another substack.com address: Field Notes'
 	// confirmation still waits, The Morning Ledger's is done.
 	issue := decision("ledger.substack.com", "c3")

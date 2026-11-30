@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -203,6 +205,97 @@ func TestRedirectLimit(t *testing.T) {
 	_, err := c.Get(context.Background(), srv.URL+"/0", nil)
 	if !errors.Is(err, ErrTooManyRedirects) {
 		t.Errorf("4 redirects: error = %v; want ErrTooManyRedirects", err)
+	}
+}
+
+func TestPostForm(t *testing.T) {
+	var gotMethod, gotType, gotUA, gotBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotMethod, gotType, gotUA = r.Method, r.Header.Get("Content-Type"), r.Header.Get("User-Agent")
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		fmt.Fprint(w, "ok")
+	}))
+	defer srv.Close()
+
+	form := url.Values{"List-Unsubscribe": {"One-Click"}}
+	resp, err := newTestClient(Options{}).PostForm(context.Background(), srv.URL+"/unsub?id=1", form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || string(resp.Body) != "ok" {
+		t.Errorf("response = %d %q; want 200 \"ok\"", resp.StatusCode, resp.Body)
+	}
+	if gotMethod != http.MethodPost {
+		t.Errorf("method = %s; want POST", gotMethod)
+	}
+	if gotType != "application/x-www-form-urlencoded" {
+		t.Errorf("Content-Type = %q; want application/x-www-form-urlencoded", gotType)
+	}
+	if gotUA != defaultUserAgent {
+		t.Errorf("User-Agent = %q; want %q", gotUA, defaultUserAgent)
+	}
+	if gotBody != "List-Unsubscribe=One-Click" {
+		t.Errorf("body = %q; want List-Unsubscribe=One-Click", gotBody)
+	}
+}
+
+func TestPostFormBlocksLoopback(t *testing.T) {
+	var hits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+	}))
+	defer srv.Close()
+
+	_, err := New(Options{}).PostForm(context.Background(), srv.URL, url.Values{"a": {"b"}})
+	if !errors.Is(err, ErrBlockedAddress) {
+		t.Errorf("PostForm error = %v; want ErrBlockedAddress", err)
+	}
+	if hits != 0 {
+		t.Errorf("server received %d requests; want 0", hits)
+	}
+}
+
+func TestPostFormRejectedURLs(t *testing.T) {
+	c := newTestClient(Options{})
+	for _, u := range []string{"mailto:unsub@example.com", "ftp://example.com/", "https://user:pw@example.com/"} {
+		if _, err := c.PostForm(context.Background(), u, nil); err == nil {
+			t.Errorf("PostForm(%s) error = nil; want an error", u)
+		}
+	}
+}
+
+// TestPostFormDoesNotFollowRedirects checks PostForm answers with the
+// redirect itself, while Get on the same client still follows one.
+func TestPostFormDoesNotFollowRedirects(t *testing.T) {
+	var targetHits int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/target" {
+			targetHits++
+			return
+		}
+		http.Redirect(w, r, "/target", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	c := newTestClient(Options{})
+	resp, err := c.PostForm(context.Background(), srv.URL+"/start", url.Values{"a": {"b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusFound {
+		t.Errorf("PostForm StatusCode = %d; want 302", resp.StatusCode)
+	}
+	if targetHits != 0 {
+		t.Errorf("PostForm followed the redirect (%d hits on /target)", targetHits)
+	}
+
+	resp, err = c.Get(context.Background(), srv.URL+"/start", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || targetHits != 1 {
+		t.Errorf("Get: StatusCode = %d, /target hits = %d; want 200 and 1", resp.StatusCode, targetHits)
 	}
 }
 

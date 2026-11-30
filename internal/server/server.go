@@ -350,9 +350,11 @@ type DebugStore interface {
 	ArticlesByExternalID(ctx context.Context, feedID string, externalIDs []string) (map[string]rss.Article, error)
 }
 
-// URLFetcher fetches user-influenced URLs; satisfied by *fetch.Client.
+// URLFetcher fetches user-influenced URLs, and posts a newsletter's
+// one-click unsubscribe; satisfied by *fetch.Client.
 type URLFetcher interface {
 	Get(ctx context.Context, rawURL string, header http.Header) (*fetch.Response, error)
+	PostForm(ctx context.Context, rawURL string, form url.Values) (*fetch.Response, error)
 }
 
 // SiteDiscoverer finds a site's feeds; satisfied by *discovery.Discoverer.

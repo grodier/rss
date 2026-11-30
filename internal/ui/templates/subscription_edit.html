@@ -67,12 +67,21 @@
         </div>
       </form>
 
+      {{if .Sub.Feed.IsNewsletter}}
+      {{- /* A newsletter's Unfollow goes to its confirmation, which offers
+           to unsubscribe from it too (#835). */}}
+      <div class="danger-zone">
+        <a class="btn btn-sm btn-danger-quiet" href="/feeds/{{.Sub.Feed.ID}}/unfollow?return_to=%2Ffeeds" aria-label="Unfollow {{or .Sub.Title .Sub.Feed.Title .Sub.Feed.Url}}">Unfollow</a>
+        <p class="hint">Unfollowing also removes your name and tags for this newsletter, and offers to unsubscribe from it.</p>
+      </div>
+      {{else}}
       <form class="danger-zone" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post">
         <input type="hidden" name="return_to" value="/feeds">
         <input type="hidden" name="confirm" value="true">
         <button class="btn-sm btn-danger-quiet" type="submit" aria-label="Unfollow {{or .Sub.Title .Sub.Feed.Title .Sub.Feed.Url}}">Unfollow</button>
         <p class="hint">Unfollowing also removes your name and tags for this feed.</p>
       </form>
+      {{end}}
     </main>
   </div>
 </body>

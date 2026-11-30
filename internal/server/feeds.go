@@ -509,12 +509,17 @@ func (s *Server) feedSubscribeHandler(w http.ResponseWriter, r *http.Request) {
 
 // feedUnsubscribeHandler removes the user's subscription to a feed, including
 // a gone one. Unsubscribing when not subscribed is a no-op with the same
-// message. A subscription with a name or tags, which unfollowing would
-// lose, goes to the confirmation (feedUnfollowHandler) instead, unless the
-// form is that confirmation's, or Edit subscription's, whose Unfollow says
-// so (confirm=true). With fetch (save-star.ts) that's the same redirect,
-// which save-star.ts doesn't follow: it submits the form, so the browser
-// does.
+// message. A newsletter, or a subscription with a name or tags, which
+// unfollowing would lose, goes to the confirmation (feedUnfollowHandler)
+// instead, unless the form is that confirmation's, or Edit subscription's,
+// whose Unfollow says so (confirm=true). With fetch (save-star.ts) that's
+// the same redirect, which save-star.ts doesn't follow: it submits the
+// form, so the browser does.
+//
+// A newsletter's confirmation can also ask to unsubscribe from it
+// (unsubscribe=true): when its sender allows one-click unsubscribe, that's
+// posted first (unsubscribeNewsletter). Whether or not it reaches the
+// sender, the feed is unfollowed, which mutes it.
 func (s *Server) feedUnsubscribeHandler(w http.ResponseWriter, r *http.Request) {
 	var form unsubscribeForm
 	feed, ok := s.subscriptionTarget(w, r, &form)
@@ -535,11 +540,23 @@ func (s *Server) feedUnsubscribeHandler(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	msg := "Unfollowed " + feedLabel(feed) + "."
+	if form.Confirm && form.Unsubscribe && oneClickUnsubscribe(feed) {
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unsubscribeTimeout + 5*time.Second)); err != nil {
+			// The post may still finish within WriteTimeout.
+			s.logError(r, fmt.Errorf("extend write deadline: %w", err))
+		}
+		if s.unsubscribeNewsletter(r.Context(), feed) {
+			msg = "Unfollowed " + feedLabel(feed) + " and unsubscribed from it."
+		} else {
+			msg = "Unfollowed " + feedLabel(feed) + ". We couldn't reach " + feedLabel(feed) + " to unsubscribe, so its emails will be dropped instead."
+		}
+	}
 	if err := s.services.SubscriptionService.Unsubscribe(r.Context(), userID, feed.ID); err != nil {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	s.toggledFeed(w, r, returnForm{ReturnTo: form.ReturnTo}, feed, "Unfollowed "+feedLabel(feed)+".")
+	s.toggledFeed(w, r, returnForm{ReturnTo: form.ReturnTo}, feed, msg)
 }
 
 // unsubscribeForm is what Following, Unfollow and the confirmation post.
@@ -548,12 +565,68 @@ type unsubscribeForm struct {
 	// Confirm is set by the forms that already warn that the name and tags
 	// go: the confirmation's and Edit subscription's.
 	Confirm bool `form:"confirm"`
+	// Unsubscribe is a newsletter's confirmation's "Also unsubscribe".
+	Unsubscribe bool `form:"unsubscribe"`
 }
 
-// losesOnUnfollow reports whether unfollowing sub loses something the
-// reader made, its name or tags, so it needs confirming first.
+// unsubscribeTimeout is how long unfollowing waits on a newsletter's
+// sender to answer its one-click unsubscribe. It's as long as the server's
+// WriteTimeout, so feedUnsubscribeHandler extends the response's write
+// deadline first, as the inspectors do.
+const unsubscribeTimeout = 10 * time.Second
+
+// oneClickUnsubscribe reports whether feed is a newsletter we can
+// unsubscribe from on the reader's behalf: its latest email to the reader's
+// address allowed RFC 8058 one-click unsubscribe. A forwarded newsletter
+// never is: its unsubscribe link belongs to the reader's own inbox.
+func oneClickUnsubscribe(feed rss.Feed) bool {
+	return feed.IsNewsletter() && !feed.Forwarded && feed.UnsubscribeURL != "" && feed.UnsubscribeOneClick
+}
+
+// unsubscribeNewsletter posts RFC 8058's one-click unsubscribe to feed's
+// unsubscribe URL, without following redirects, and reports whether the
+// sender accepted it (a 2xx). A failure is logged with the URL's host
+// only, since the URL identifies the reader (withoutURL).
+func (s *Server) unsubscribeNewsletter(ctx context.Context, feed rss.Feed) bool {
+	ctx, cancel := context.WithTimeout(ctx, unsubscribeTimeout)
+	defer cancel()
+	resp, err := s.services.Fetcher.PostForm(ctx, feed.UnsubscribeURL, url.Values{"List-Unsubscribe": {"One-Click"}})
+	if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		return true
+	}
+	status := 0
+	if resp != nil {
+		status = resp.StatusCode
+	}
+	s.logger.Warn("newsletter unsubscribe failed", "feed_id", feed.ID, "host", urlHost(feed.UnsubscribeURL), "status", status, "error", withoutURL(err))
+	return false
+}
+
+// withoutURL is err without the URL that net/http's errors quote (a
+// *url.Error: `Post "https://…": dial tcp: …`), for logging a request to a
+// URL that mustn't be logged.
+func withoutURL(err error) error {
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		return uerr.Err
+	}
+	return err
+}
+
+// urlHost is rawURL's host, or "" if it doesn't parse.
+func urlHost(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return u.Host
+}
+
+// losesOnUnfollow reports whether unfollowing sub needs confirming first:
+// it's a newsletter, whose confirmation offers to unsubscribe from it too,
+// or it loses something the reader made, its name or tags.
 func losesOnUnfollow(sub rss.Subscription) bool {
-	return unfollowLoses(sub) != ""
+	return sub.Feed.IsNewsletter() || unfollowLoses(sub) != ""
 }
 
 // unfollowLoses is what unfollowing sub loses, as the confirmation says it
@@ -571,22 +644,30 @@ func unfollowLoses(sub rss.Subscription) string {
 	return ""
 }
 
-// feedUnfollowHandler is the confirmation before unfollowing a feed whose
-// subscription has a name or tags: what goes, then Unfollow, which posts
-// to feedUnsubscribeHandler with confirm=true, and Cancel, back to
-// return_to. Not following the feed (unfollowed in another tab) is a 404.
+// feedUnfollowHandler is the confirmation before unfollowing a newsletter,
+// or a feed whose subscription has a name or tags: what goes, then
+// Unfollow, which posts to feedUnsubscribeHandler with confirm=true, and
+// Cancel, back to return_to. Not following the feed (unfollowed in another
+// tab) is a 404.
+//
+// A newsletter's confirmation says what happens to its mail
+// (newsletterUnsubscribe): "Also unsubscribe", ticked, when its sender
+// allows one-click; else a link to unsubscribe in the browser, or that
+// unfollowing only mutes it. We never GET an unsubscribe link ourselves:
+// automated GETs are what unsubscribe people by accident (RFC 8058).
 func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 	sub, ok := s.subscriptionFromURL(w, r)
 	if !ok {
 		return
 	}
 	data := struct {
-		Nav      navData
-		Sub      rss.Subscription
-		Name     string
-		Loses    string // unfollowLoses
-		Icons    map[string]string
-		ReturnTo string
+		Nav         navData
+		Sub         rss.Subscription
+		Name        string
+		Loses       string // unfollowLoses
+		Unsubscribe newsletterUnsubscribe
+		Icons       map[string]string
+		ReturnTo    string
 	}{
 		Nav:      s.nav(r, "feeds"),
 		Sub:      sub,
@@ -595,9 +676,37 @@ func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 		Icons:    s.pageIcons(r, []string{sub.Site.ID}),
 		ReturnTo: httpserve.SafeReturnPath(r.URL.Query().Get("return_to"), "/feeds/"+sub.Feed.ID),
 	}
+	if sub.Feed.IsNewsletter() {
+		data.Unsubscribe = unsubscribeChoice(sub.Feed)
+	}
 	if err := s.renderHTML(w, http.StatusOK, "unfollow.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)
 	}
+}
+
+// newsletterUnsubscribe is what a newsletter's unfollow confirmation offers
+// for its mail; at most one of its fields is set, and none means
+// unfollowing only mutes it (no unsubscribe, or only a mailto: one, which
+// would be sent from the reader's own address rather than the subscribed
+// one).
+type newsletterUnsubscribe struct {
+	Forwarded bool   // it comes from the reader's own inbox: unsubscribe there
+	OneClick  bool   // "Also unsubscribe", posted on the reader's behalf
+	LinkHost  string // without one-click: the host of the link to open
+	LinkURL   string
+}
+
+// unsubscribeChoice is what feed's unfollow confirmation offers.
+func unsubscribeChoice(feed rss.Feed) newsletterUnsubscribe {
+	switch {
+	case feed.Forwarded:
+		return newsletterUnsubscribe{Forwarded: true}
+	case oneClickUnsubscribe(feed):
+		return newsletterUnsubscribe{OneClick: true}
+	case feed.UnsubscribeURL != "":
+		return newsletterUnsubscribe{LinkHost: urlHost(feed.UnsubscribeURL), LinkURL: feed.UnsubscribeURL}
+	}
+	return newsletterUnsubscribe{}
 }
 
 // toggledFeed answers a successful follow or unfollow: a 204 when save-star.ts

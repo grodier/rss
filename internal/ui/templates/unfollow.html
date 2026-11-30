@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Paper Round - unfollow {{.Name}}</title>
-  {{template "assets" "settings"}}
+  {{template "assets" "account"}}
   {{template "app-head" .Nav}}
 </head>
 
@@ -19,22 +19,45 @@
       </header>
 
       {{/* The feed as My feeds shows it: the reader's name for it, its
-           site, and its tags, which is what goes. */}}
+           site (a newsletter's sender), and its tags, which is what goes. */}}
       <div class="feed-row">
-        {{template "avatar" (avatar .Sub.Feed.SiteID .Name (index .Icons .Sub.Feed.SiteID))}}
+        {{template "avatar" (feedAvatar .Sub.Feed .Name (index .Icons .Sub.Feed.SiteID))}}
         <div>
-          <a class="feed-row-title" href="/feeds/{{.Sub.Feed.ID}}">{{.Name}}</a>
+          <a class="feed-row-title" href="/feeds/{{.Sub.Feed.ID}}">{{.Name}}{{if .Sub.Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
+          {{if .Sub.Feed.IsNewsletter}}
+          {{with .Sub.Feed.SenderAddress}}<p class="feed-site feed-sender" title="{{.}}">Newsletter from <span class="sender-address">{{.}}</span></p>{{end}}
+          {{if .Sub.Title}}<p>Feed title “{{or .Sub.Feed.Title .Sub.Feed.Url}}”</p>{{end}}
+          {{else}}
           <p>From {{siteName .Sub.Site}}{{if .Sub.Title}} · Feed title “{{or .Sub.Feed.Title .Sub.Feed.Url}}”{{end}}</p>
+          {{end}}
           {{with .Sub.Tags}}<p class="feed-tags">{{range .}}<a href="/tags/{{.ID}}">{{.Name}}</a>{{end}}</p>{{end}}
         </div>
       </div>
 
-      <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post">
+      {{- /* data-busy: a one-click unsubscribe waits on the sender, up to
+           10 s, so the button shows it's working and a second press does
+           nothing. */}}
+      <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post" data-busy>
         {{with .Loses}}<p class="form-intro">Your {{.}} for it will be removed.</p>{{end}}
+        {{- /* A newsletter: what happens to its mail (#835). */}}
+        {{if .Sub.Feed.IsNewsletter}}
+        {{if .Unsubscribe.OneClick}}
+        <label class="unsubscribe-choice">
+          <input type="checkbox" name="unsubscribe" value="true" aria-describedby="unsubscribe-hint" checked>
+          <span>Also unsubscribe from {{.Name}} <span class="hint" id="unsubscribe-hint">We'll ask {{.Name}} to stop sending to your Paper Round address, and drop anything that still arrives.</span></span>
+        </label>
+        {{else if .Unsubscribe.Forwarded}}
+        <p class="form-intro">This newsletter is forwarded from your inbox, so unfollowing only stops it here. To stop it altogether, unsubscribe from your inbox.</p>
+        {{else if .Unsubscribe.LinkURL}}
+        <p class="form-intro">{{.Name}} can't be unsubscribed from here, so its emails will be dropped when they arrive. To stop them being sent: <a href="{{.Unsubscribe.LinkURL}}" target="_blank" rel="noopener noreferrer">Unsubscribe on {{.Unsubscribe.LinkHost}} ↗</a></p>
+        {{else}}
+        <p class="form-intro">{{.Name}} doesn't offer a way to unsubscribe from here, so its emails will be dropped when they arrive.</p>
+        {{end}}
+        {{end}}
         <input type="hidden" name="return_to" value="{{.ReturnTo}}">
         <input type="hidden" name="confirm" value="true">
         <div class="form-actions">
-          <button class="btn-danger-quiet" type="submit" aria-label="Unfollow {{.Name}}">Unfollow</button>
+          <button class="btn-danger-quiet" type="submit" aria-label="Unfollow {{.Name}}" data-busy-label="Unfollowing…"><span data-busy-text>Unfollow</span></button>
           <a class="btn" href="{{.ReturnTo}}">Cancel</a>
         </div>
       </form>

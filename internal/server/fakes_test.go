@@ -712,12 +712,28 @@ type fakeFetcher struct {
 
 	urls    []string
 	headers []http.Header
+
+	postResp *fetch.Response
+	postErr  error
+	posts    []fakePost
 }
 
 func (f *fakeFetcher) Get(ctx context.Context, rawURL string, header http.Header) (*fetch.Response, error) {
 	f.urls = append(f.urls, rawURL)
 	f.headers = append(f.headers, header.Clone())
 	return f.resp, f.err
+}
+
+// PostForm records the post and answers with postResp and postErr.
+func (f *fakeFetcher) PostForm(ctx context.Context, rawURL string, form url.Values) (*fetch.Response, error) {
+	f.posts = append(f.posts, fakePost{URL: rawURL, Form: form})
+	return f.postResp, f.postErr
+}
+
+// fakePost is a form fakeFetcher was asked to post.
+type fakePost struct {
+	URL  string
+	Form url.Values
 }
 
 // fakeDiscoverer answers with res and err, and records the URLs it was asked

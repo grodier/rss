@@ -277,6 +277,34 @@
     accent-color: var(--accent);
   }
 
+  /* A newsletter's unfollow confirmation: "Also unsubscribe", its hint
+     under it. */
+  .unsubscribe-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    margin: 0;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .unsubscribe-choice input[type="checkbox"] {
+    flex: none;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    margin: 0.125rem 0 0;
+    padding: 0;
+    accent-color: var(--accent);
+  }
+
+  .unsubscribe-choice .hint {
+    display: block;
+    margin-block-start: 0.25rem;
+    color: var(--text-2);
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+
   /* The import's and export's options, one per line. */
   .settings-choices {
     display: grid;

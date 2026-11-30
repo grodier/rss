@@ -149,8 +149,8 @@ type NewsletterDecision struct {
 	// Hold is how the store holds the email when it isn't an article.
 	Hold NewsletterHold
 	// StartsFeed is whether the email may start a feed when the reader has
-	// none for Sender: a newsletter, a manual forward, or a confirmation
-	// carrying list headers.
+	// none for Sender: a newsletter or a manual forward, never a
+	// confirmation.
 	StartsFeed bool
 	// FeedTitle is the title of a feed it starts.
 	FeedTitle string

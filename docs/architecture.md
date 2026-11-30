@@ -633,4 +633,4 @@ What runs where, and how to operate it, is in [`infra/README.md`](../infra/READM
 - **Edge** (#541): Render's Cloudflare edge terminates TLS and serves HTTP/2 and HTTP/3 (`h3` seen in DevTools), compresses responses (Brotli, when the client accepts it), and caches `/static` files ("Common static files", set in Render's dashboard), purging them on every successful deploy.
   Pages and `/sites/{id}/icon` aren't cached there.
   Checks and the setting: "Edge caching" in [`infra/README.md`](../infra/README.md).
-- **Dependabot** (`.github/dependabot.yml`) proposes weekly updates for Go modules, the frontend's npm packages (Vite and Vitest in one PR), GitHub Actions, the base images and the Terraform providers.
+- **Dependabot** (`.github/dependabot.yml`) proposes weekly updates for Go modules, the frontend's npm packages (Vite and Vitest in one PR), GitHub Actions, the base images and the Terraform providers, except new Go releases for the build image and new Postgres majors for the backup image.

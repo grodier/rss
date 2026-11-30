@@ -30,11 +30,21 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A new Go release also moves go.mod's go directive, which CI builds
+      # with, so it's a PR of its own (docs/decisions.md, "Dependency updates").
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directory: /deploy/backup
     schedule:
       interval: weekly
+    ignore:
+      # pg_dump's major version matches the database's, so it moves only with
+      # a database upgrade (docs/decisions.md, "Dependency updates").
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: terraform
     directory: /infra

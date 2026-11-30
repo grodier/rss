@@ -28,12 +28,13 @@ type Icon struct {
 
 // PageInfo is what ParsePage extracts from an HTML page.
 type PageInfo struct {
-	Title       string      // og:site_name, else <title>, trimmed and whitespace-collapsed; may be ""
-	PageTitle   string      // og:title, else <title>; trimmed and whitespace-collapsed; may be ""
-	Description string      // <meta name="description">, else og:description; trimmed
-	Image       string      // absolute http(s) URL of og:image (or og:image:url, og:image:secure_url), else twitter:image (or twitter:image:src); "" if none
-	Feeds       []Candidate // in document order, deduplicated by URL string
-	Icons       []Icon      // icon links in document order, deduplicated by URL string
+	Title       string          // og:site_name, else <title>, trimmed and whitespace-collapsed; may be ""
+	PageTitle   string          // og:title, else <title>; trimmed and whitespace-collapsed; may be ""
+	Description string          // <meta name="description">, else og:description; trimmed
+	Image       string          // absolute http(s) URL of og:image (or og:image:url, og:image:secure_url), else twitter:image (or twitter:image:src); "" if none
+	Feeds       []Candidate     // in document order, deduplicated by URL string
+	Icons       []Icon          // icon links in document order, deduplicated by URL string
+	Newsletter  *NewsletterForm // the first newsletter sign-up form recognized (see recognizeForm); nil if none
 }
 
 // CommonFeedPaths are tried, in order, against the site origin when a page
@@ -77,8 +78,10 @@ type iconLink struct {
 // Malformed or truncated HTML is not an error: parsing stops at the end of
 // body and returns what it found up to there.
 //
-// When ParsePage starts or stops reading a tag, update usedPageKeys in
-// inspect.go.
+// When ParsePage starts or stops reading a head tag, update usedPageKeys in
+// inspect.go. It also reads forms, links, iframes and scripts for a
+// newsletter's sign-up form (recognizeForm), which the inspector shows on a
+// line of its own.
 func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 	var (
 		links                         []feedLink
@@ -88,6 +91,8 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 		siteName, title, desc, ogDesc string
 		ogTitle, ogImage, twImage     string
 		inTitle, titleDone            bool
+		newsletterRefs                []newsletterRef
+		substackSite                  bool // the page loads Substack's assets
 	)
 
 	z := html.NewTokenizer(bytes.NewReader(body))
@@ -119,6 +124,8 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 			}
 			info.Feeds = resolveFeeds(base, links)
 			info.Icons = resolveIcons(base, icons)
+			substackSite = substackSite || hostIs(strings.ToLower(pageURL.Hostname()), "substack.com")
+			info.Newsletter = newsletterForm(pageURL, base, newsletterRefs, substackSite)
 			return info
 
 		case html.TextToken:
@@ -140,11 +147,26 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 				}
 				continue
 			}
-			if !hasAttr || (a != atom.Link && a != atom.Meta && a != atom.Base) {
+			if !hasAttr {
+				continue
+			}
+			switch a {
+			case atom.Link, atom.Meta, atom.Base, atom.Form, atom.A, atom.Iframe, atom.Script:
+			default:
 				continue
 			}
 			attrs := readAttrs(z)
 			switch a {
+			case atom.Form:
+				_, ghost := attrs["data-members-form"]
+				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["action"], ghostForm: ghost})
+			case atom.A:
+				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["href"]})
+			case atom.Iframe, atom.Script:
+				if a == atom.Script && isSubstackAsset(attrs["src"]) {
+					substackSite = true
+				}
+				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["src"]})
 			case atom.Base:
 				if href, ok := attrs["href"]; ok && !haveBase {
 					baseHref, haveBase = href, true
@@ -153,6 +175,9 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 				typ, _, _ := strings.Cut(attrs["type"], ";")
 				typ = strings.ToLower(strings.TrimSpace(typ))
 				rel := attrs["rel"]
+				if isSubstackAsset(attrs["href"]) {
+					substackSite = true
+				}
 				if hasToken(rel, "alternate") && feedTypes[typ] {
 					links = append(links, feedLink{
 						href:  attrs["href"],

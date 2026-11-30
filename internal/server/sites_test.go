@@ -813,3 +813,136 @@ func TestShortFeedName(t *testing.T) {
 		}
 	}
 }
+
+// siteNewsletterServer serves a site with feeds and newsletter, for readers
+// whose address is address ("" for none yet).
+func siteNewsletterServer(t *testing.T, feeds []rss.Feed, newsletter rss.SiteNewsletter, address string) *Server {
+	t.Helper()
+	site := rss.Site{ID: testSiteID, Host: "example.com", URL: "https://example.com/", Title: "Example"}
+	return newTestServerConfig(t, Config{Port: 4000, Env: "development", NewsletterDomain: "in.localhost"}, Services{
+		SubscriptionService: &fakeSubscriptionStore{},
+		SiteService: &fakeSiteStore{
+			getByIDFn: func(context.Context, string) (rss.Site, error) { return site, nil },
+			newsletterFn: func(_ context.Context, siteID string) (rss.SiteNewsletter, error) {
+				if siteID != testSiteID {
+					t.Errorf("GetNewsletter(%q), want %q", siteID, testSiteID)
+				}
+				return newsletter, nil
+			},
+		},
+		FeedService:    &fakeFeedStore{listBySiteFn: func(context.Context, string) ([]rss.Feed, error) { return feeds, nil }},
+		ArticleService: &fakeArticleStore{},
+		ReadService:    &fakeReadStore{},
+		SaveService:    &fakeSaveStore{},
+		LookupService: &fakeLookupStore{getBySiteKeyFn: func(context.Context, string) (rss.Lookup, error) {
+			return rss.Lookup{}, rss.ErrNoRecord
+		}},
+		NewsletterService: &fakeNewsletterStore{currentFn: func(context.Context, string) (rss.NewsletterAddress, error) {
+			if address == "" {
+				return rss.NewsletterAddress{}, rss.ErrNoRecord
+			}
+			return rss.NewsletterAddress{ID: "address-1", LocalPart: address}, nil
+		}},
+	})
+}
+
+// serveSiteSession serves the test site's page to sess.
+func serveSiteSession(t *testing.T, s *Server, sess rss.Session) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/sites/"+testSiteID, nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", testSiteID)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	rr := httptest.NewRecorder()
+	s.sessionManager.LoadAndSave(http.HandlerFunc(s.siteHandler)).ServeHTTP(rr, withSession(req, sess))
+	return rr
+}
+
+// siteBodyFor is the test site's page as sess sees it.
+func siteBodyFor(t *testing.T, s *Server, sess rss.Session) string {
+	t.Helper()
+	rr := serveSiteSession(t, s, sess)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+	return rr.Body.String()
+}
+
+func TestSiteHandlerNewsletter(t *testing.T) {
+	feeds := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed"}}
+	mailchimp := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterMailchimp, SignupURL: "https://example.us21.list-manage.com/subscribe?u=a&id=b"}
+	substack := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://www.example.com/subscribe"}
+	signup := `<a href="https://example.us21.list-manage.com/subscribe?u=a&amp;id=b" target="_blank" rel="noopener noreferrer">Sign up on example.us21.list-manage.com ↗</a>`
+
+	t.Run("a separate newsletter", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body,
+			`<div class="site-newsletter">`,
+			"Also a newsletter. "+signup,
+			`<label for="newsletter-address">With your address</label>`,
+			`value="sam.k7x2m9@in.localhost"`,
+			`data-copy="newsletter-address"`,
+		)
+		if strings.Contains(body, "Get it by email instead") || strings.Contains(body, "Get your address") {
+			t.Error("a separate newsletter offers Get it by email instead or Get your address")
+		}
+	})
+
+	t.Run("no address yet", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, ""), newsletterSession)
+		assertBodyContains(t, body, signup, `<a href="/settings/newsletters">Get your address</a> to sign up with.`)
+		if strings.Contains(body, `id="newsletter-address"`) {
+			t.Error("shows an address the reader doesn't have")
+		}
+	})
+
+	t.Run("the same posts as the feed", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, substack, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body,
+			"Also by email, with the same posts as its feed, so there's nothing more to sign up for.",
+			"<summary>Get it by email instead</summary>",
+			"Paid posts may arrive in full only by email. ",
+			"Sign up on example.com ↗</a>",
+			`value="sam.k7x2m9@in.localhost"`,
+		)
+		if strings.Contains(body, "Also a newsletter.") {
+			t.Error("the same posts read as a separate newsletter")
+		}
+	})
+
+	t.Run("the same posts, but every feed is gone", func(t *testing.T) {
+		gone := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed", GoneAt: time.Now()}}
+		body := siteBodyFor(t, siteNewsletterServer(t, gone, substack, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body, "Also a newsletter. ")
+		if strings.Contains(body, "Get it by email instead") {
+			t.Error("offers the feed's posts by email instead of a feed that's gone")
+		}
+	})
+
+	t.Run("a reader without newsletters", func(t *testing.T) {
+		without := newsletterSession
+		without.User.Features = 0
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), without)
+		if strings.Contains(body, "site-newsletter") || strings.Contains(body, "list-manage.com") {
+			t.Error("shows the newsletter to a reader without newsletters")
+		}
+	})
+
+	t.Run("a site without a newsletter", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).newsletterFn = nil
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") {
+			t.Error("shows a newsletter for a site without one")
+		}
+	})
+
+	t.Run("store error", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).newsletterFn = func(context.Context, string) (rss.SiteNewsletter, error) {
+			return rss.SiteNewsletter{}, errors.New("boom")
+		}
+		if rr := serveSiteSession(t, s, newsletterSession); rr.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want 500", rr.Code)
+		}
+	})
+}

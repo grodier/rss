@@ -39,7 +39,7 @@ type Store interface {
 // Saver stores a discovered site and its feeds; satisfied by
 // *psql.DiscoveryRepository.
 type Saver interface {
-	Save(ctx context.Context, site rss.Site, siteFromHome bool, feeds []rss.FeedWithArticles) (string, error)
+	Save(ctx context.Context, site rss.Site, siteFromHome bool, newsletter *rss.SiteNewsletter, feeds []rss.FeedWithArticles) (string, error)
 }
 
 // Discoverer finds a site's feeds; satisfied by *discovery.Discoverer.
@@ -252,22 +252,23 @@ func (r *Runner) run(ctx context.Context, job rss.Lookup) (siteID string, feeds,
 		return "", 0, 0, nil
 	}
 
-	site, fs := ToSave(res, time.Now())
+	site, newsletter, fs := ToSave(res, time.Now())
 	for _, f := range fs {
 		articles += len(f.Articles)
 	}
 
-	siteID, err = r.Saver.Save(jobCtx, site, res.HomePage, fs)
+	siteID, err = r.Saver.Save(jobCtx, site, res.HomePage, newsletter, fs)
 	if err != nil {
 		return "", 0, 0, err
 	}
 	return siteID, len(fs), articles, nil
 }
 
-// ToSave converts what discovery found into the site and feeds that
+// ToSave converts what discovery found into the site, its newsletter (nil
+// if its home page had no sign-up form, or wasn't read) and the feeds that
 // Saver.Save takes. Each feed's next fetch is scheduled from now, since
 // discovery just fetched it.
-func ToSave(res discovery.Result, now time.Time) (rss.Site, []rss.FeedWithArticles) {
+func ToSave(res discovery.Result, now time.Time) (rss.Site, *rss.SiteNewsletter, []rss.FeedWithArticles) {
 	site := rss.Site{
 		Host:        res.Site.Key,
 		URL:         res.Site.URL,
@@ -288,5 +289,9 @@ func ToSave(res discovery.Result, now time.Time) (rss.Site, []rss.FeedWithArticl
 			Articles: ingest.Articles(f.Items),
 		}
 	}
-	return site, fs
+	var newsletter *rss.SiteNewsletter
+	if n := res.Newsletter; n != nil {
+		newsletter = &rss.SiteNewsletter{Platform: n.Platform, SignupURL: n.SignupURL}
+	}
+	return site, newsletter, fs
 }

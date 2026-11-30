@@ -1,6 +1,7 @@
 package psql
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"testing"
@@ -148,7 +149,7 @@ func TestDiscoveryRepositorySave(t *testing.T) {
 		}
 	})
 
-	id, err := repo.Save(t.Context(), site, true, feedList)
+	id, err := repo.Save(t.Context(), site, true, nil, feedList)
 	if err != nil || id == "" {
 		t.Fatalf("Save: id %q, err %v", id, err)
 	}
@@ -171,7 +172,7 @@ func TestDiscoveryRepositorySave(t *testing.T) {
 	for i := range feedList {
 		feedList[i].Feed.NextFetch = secondFetch
 	}
-	id2, err := repo.Save(t.Context(), site, true, feedList)
+	id2, err := repo.Save(t.Context(), site, true, nil, feedList)
 	if err != nil {
 		t.Fatalf("Save again: %v", err)
 	}
@@ -216,7 +217,7 @@ func TestDiscoveryRepositorySave(t *testing.T) {
 	t.Run("zero feeds is allowed", func(t *testing.T) {
 		h := fmt.Sprintf("empty-%d.example.com", n)
 		t.Cleanup(func() { db.Exec(`DELETE FROM sites WHERE host = $1`, h) })
-		if id, err := repo.Save(t.Context(), rss.Site{Host: h, URL: "https://" + h + "/"}, true, nil); err != nil || id == "" {
+		if id, err := repo.Save(t.Context(), rss.Site{Host: h, URL: "https://" + h + "/"}, true, nil, nil); err != nil || id == "" {
 			t.Errorf("Save: id %q, err %v", id, err)
 		}
 	})
@@ -238,7 +239,7 @@ func TestDiscoveryRepositorySave(t *testing.T) {
 		save := func(t *testing.T, site rss.Site, fromHome bool) {
 			t.Helper()
 			feed := []rss.FeedWithArticles{{Feed: rss.Feed{Url: "https://" + h + "/podcast.xml", Title: "Podcast"}}}
-			if _, err := repo.Save(t.Context(), site, fromHome, feed); err != nil {
+			if _, err := repo.Save(t.Context(), site, fromHome, nil, feed); err != nil {
 				t.Fatalf("Save: %v", err)
 			}
 		}
@@ -259,6 +260,68 @@ func TestDiscoveryRepositorySave(t *testing.T) {
 			t.Errorf("site = %+v; want Example at https, described Episodes", got)
 		}
 	})
+}
+
+// Only a lookup of a site's home page writes or deletes its newsletter: a
+// lookup from a feed's address or an article page never saw the form.
+func TestDiscoveryRepositorySaveNewsletter(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewDiscoveryRepository(db)
+	sites := NewSiteRepository(db)
+	h := fmt.Sprintf("newsletter-%d.example.com", psqltest.Unique())
+	t.Cleanup(func() {
+		db.Exec(`DELETE FROM feeds WHERE url LIKE $1`, "https://"+h+"/%")
+		db.Exec(`DELETE FROM sites WHERE host = $1`, h)
+	})
+
+	site := rss.Site{Host: h, URL: "https://" + h + "/", Title: "Example"}
+	feed := []rss.FeedWithArticles{{Feed: rss.Feed{Url: "https://" + h + "/feed", Title: "Posts"}}}
+	save := func(t *testing.T, fromHome bool, n *rss.SiteNewsletter) string {
+		t.Helper()
+		id, err := repo.Save(t.Context(), site, fromHome, n, feed)
+		if err != nil {
+			t.Fatalf("Save: %v", err)
+		}
+		return id
+	}
+	check := func(t *testing.T, id string, want *rss.SiteNewsletter) {
+		t.Helper()
+		got, err := sites.GetNewsletter(t.Context(), id)
+		if want == nil {
+			if !errors.Is(err, rss.ErrNoRecord) {
+				t.Errorf("GetNewsletter = %+v, %v; want rss.ErrNoRecord", got, err)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatalf("GetNewsletter: %v", err)
+		}
+		if got.SiteID != id || got.Platform != want.Platform || got.SignupURL != want.SignupURL || got.FoundAt.IsZero() {
+			t.Errorf("GetNewsletter = %+v; want %s %s for site %s", got, want.Platform, want.SignupURL, id)
+		}
+	}
+
+	substack := &rss.SiteNewsletter{Platform: "substack", SignupURL: "https://" + h + "/subscribe"}
+	ghost := &rss.SiteNewsletter{Platform: "ghost", SignupURL: "https://" + h + "/#/portal/signup"}
+
+	// A home-page lookup writes the row.
+	id := save(t, true, substack)
+	check(t, id, substack)
+
+	// A lookup of a feed or another page leaves it, with or without a form.
+	save(t, false, nil)
+	check(t, id, substack)
+	save(t, false, ghost)
+	check(t, id, substack)
+
+	// A later home-page lookup replaces it with the form it finds.
+	save(t, true, ghost)
+	check(t, id, ghost)
+
+	// One that no longer finds a form deletes it.
+	save(t, true, nil)
+	check(t, id, nil)
 }
 
 // A feed moves from a shared host's own site to a site with a path on that

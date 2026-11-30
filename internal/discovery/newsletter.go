@@ -1,0 +1,151 @@
+package discovery
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/grodier/rss/internal/textcut"
+	"golang.org/x/net/html/atom"
+)
+
+// NewsletterForm is a newsletter sign-up form ParsePage recognized on a
+// page.
+type NewsletterForm struct {
+	Platform  string // one of the Newsletter… platforms
+	SignupURL string // absolute https: the platform's hosted sign-up page when it can be worked out from the form, else the page with the form; at most signupURLMax bytes
+}
+
+// The newsletter platforms whose sign-up forms ParsePage recognizes.
+const (
+	NewsletterSubstack   = "substack"
+	NewsletterGhost      = "ghost"
+	NewsletterButtondown = "buttondown"
+	NewsletterBeehiiv    = "beehiiv"
+	NewsletterMailchimp  = "mailchimp"
+	NewsletterKit        = "kit"
+	NewsletterMailerLite = "mailerlite"
+)
+
+// SendsFeedPosts reports whether a newsletter on platform sends the posts
+// its site's feed carries: Substack, Ghost, Buttondown and beehiiv publish
+// a newsletter's posts as the site's feed. It's a rule about platforms, not
+// about anyone's mail.
+func SendsFeedPosts(platform string) bool {
+	switch platform {
+	case NewsletterSubstack, NewsletterGhost, NewsletterButtondown, NewsletterBeehiiv:
+		return true
+	}
+	return false
+}
+
+// signupURLMax is how many bytes of a sign-up URL ParsePage keeps.
+const signupURLMax = 2048
+
+// newsletterRef is a URL in a page that may be a sign-up form's, before
+// it's resolved against the document's base URL.
+type newsletterRef struct {
+	tag  atom.Atom // form (its action), a (href), iframe (src) or script (src)
+	href string
+	// ghostForm is a <form data-members-form>, Ghost's sign-up form, whose
+	// action is empty.
+	ghostForm bool
+}
+
+// newsletterForm returns the first of refs that is a recognized sign-up
+// form whose sign-up URL is absolute https, or nil. pageURL is the page's
+// own address, the sign-up URL when the platform's own page can't be
+// worked out; base is the document's base URL; substackSite says the page is
+// on Substack (its host, or its assets on substackcdn.com), where a
+// /subscribe link on its own host is the sign-up page.
+func newsletterForm(pageURL, base *url.URL, refs []newsletterRef, substackSite bool) *NewsletterForm {
+	page := *pageURL
+	page.Fragment, page.RawFragment = "", ""
+	for _, ref := range refs {
+		platform, signup := recognizeForm(&page, base, ref, substackSite)
+		if platform == "" || signup == nil || signup.Scheme != "https" || signup.Host == "" {
+			continue
+		}
+		return &NewsletterForm{Platform: platform, SignupURL: textcut.Bytes(signup.String(), signupURLMax)}
+	}
+	return nil
+}
+
+// recognizeForm returns ref's platform and sign-up URL, or "" if ref isn't
+// a sign-up form ParsePage recognizes.
+func recognizeForm(page, base *url.URL, ref newsletterRef, substackSite bool) (string, *url.URL) {
+	if ref.ghostForm {
+		return NewsletterGhost, resolveHref(page, "#/portal/signup")
+	}
+	u := resolveHref(base, ref.href)
+	if u == nil {
+		return "", nil
+	}
+	host := strings.ToLower(u.Hostname())
+	path := strings.TrimSuffix(u.Path, "/")
+	embed := ref.tag == atom.Form || ref.tag == atom.Iframe || ref.tag == atom.Script
+	sameHost := strings.EqualFold(u.Host, page.Host)
+
+	switch {
+	// Substack's form posts to /api/v1/free on substack.com or the
+	// publication's own domain; its sign-up page is /subscribe there.
+	case ref.tag == atom.Form && path == "/api/v1/free":
+		return NewsletterSubstack, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/subscribe"}
+	case ref.tag == atom.A && substackSite && sameHost && path == "/subscribe":
+		return NewsletterSubstack, &url.URL{Scheme: u.Scheme, Host: u.Host, Path: "/subscribe"}
+
+	// Ghost's Portal opens from a #/portal/signup link on the site.
+	case ref.tag == atom.A && sameHost && strings.HasPrefix(u.Fragment, "/portal/signup"):
+		return NewsletterGhost, u
+
+	// Buttondown's embedded form posts to
+	// /api/emails/embed-subscribe/<name>; its sign-up page is /<name>.
+	case embed && (host == "buttondown.com" || host == "buttondown.email") && strings.HasPrefix(path+"/", "/api/emails/embed-subscribe/"):
+		name := strings.TrimPrefix(path+"/", "/api/emails/embed-subscribe/")
+		name = strings.TrimSuffix(name, "/")
+		if name == "" || strings.Contains(name, "/") {
+			return NewsletterButtondown, page
+		}
+		return NewsletterButtondown, &url.URL{Scheme: "https", Host: "buttondown.com", Path: "/" + name}
+
+	// beehiiv's embeds name the publication by an ID, not its page.
+	case embed && (host == "embeds.beehiiv.com" || host == "subscribe-forms.beehiiv.com"):
+		return NewsletterBeehiiv, page
+
+	// Mailchimp's embedded form posts to <dc>.list-manage.com/subscribe/post
+	// with the account (u) and list (id); its hosted form is /subscribe
+	// with the same two.
+	case embed && hostIs(host, "list-manage.com") && (path == "/subscribe/post" || path == "/subscribe/post-json"):
+		q := u.Query()
+		if q.Get("u") == "" || q.Get("id") == "" {
+			return NewsletterMailchimp, page
+		}
+		hosted := url.Values{"u": {q.Get("u")}, "id": {q.Get("id")}}
+		return NewsletterMailchimp, &url.URL{Scheme: "https", Host: u.Host, Path: "/subscribe", RawQuery: hosted.Encode()}
+
+	// Kit (formerly ConvertKit) names a form by an ID, not its page.
+	case embed && (host == "app.kit.com" || hostIs(host, "convertkit.com")) && strings.HasPrefix(path, "/forms/"):
+		return NewsletterKit, page
+
+	// MailerLite: its embed's assets, or a hosted landing page, which is
+	// the sign-up page when it's linked or framed.
+	case embed && host == "assets.mailerlite.com":
+		return NewsletterMailerLite, page
+	case host == "landing.mailerlite.com" && (ref.tag == atom.A || ref.tag == atom.Iframe):
+		return NewsletterMailerLite, u
+	case host == "landing.mailerlite.com" && embed:
+		return NewsletterMailerLite, page
+	}
+	return "", nil
+}
+
+// hostIs reports whether host is domain or a subdomain of it.
+func hostIs(host, domain string) bool {
+	return host == domain || strings.HasSuffix(host, "."+domain)
+}
+
+// isSubstackAsset reports whether href, a script's or a link's, loads from
+// Substack's CDN.
+func isSubstackAsset(href string) bool {
+	u, err := url.Parse(strings.TrimSpace(href))
+	return err == nil && hostIs(strings.ToLower(u.Hostname()), "substackcdn.com")
+}

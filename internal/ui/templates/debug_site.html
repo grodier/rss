@@ -41,6 +41,7 @@
             {{range .}}<tr><th scope="row">{{.Name}}</th><td>{{or .Fetched "—"}}</td><td>{{or .Stored "—"}}</td></tr>{{end}}
           </tbody>
         </table>
+        <p>Newsletter form: {{$.Newsletter}}</p>
       </section>
 
       <section class="debug">

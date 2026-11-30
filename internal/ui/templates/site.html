@@ -46,6 +46,7 @@
         {{if .Checking}}
         <p class="facts"><span><span>Checking for new feeds… <a href="/lookups/{{.LookupID}}">see progress</a></span></span></p>
         {{end}}
+        {{with .Newsletter}}{{template "site-newsletter" .}}{{end}}
       </section>
 
       {{with .Debug}}
@@ -137,5 +138,53 @@
   <span>{{postingRate .Feed.PostsPerWeek}}</span>
   {{- if not .Facts.LatestAt.IsZero}} · <span>Latest post {{template "since-date" .Facts.LatestAt}}</span>{{end -}}
 </p>
+{{end}}
+{{end}}
+
+{{/* site-newsletter is a site's newsletter, found from its home page's
+     sign-up form (#836), for readers with newsletters: a line under the
+     site's facts, with an envelope, saying it's also a newsletter and
+     linking to its sign-up page, then the reader's address to sign up with
+     (#827's treatment: the address as text, then Copy), or Get your
+     address before they have one. When the newsletter sends the feed's
+     posts, the line says there's nothing more to sign up for, and the
+     address and sign-up link wait behind Get it by email instead. */}}
+{{define "site-newsletter"}}
+<div class="site-newsletter">
+  {{template "icon-mail"}}
+  {{if .SameAsFeed}}
+  <div class="site-newsletter-text">
+    <p>Also by email, with the same posts as its feed, so there's nothing more to sign up for.</p>
+    <details class="site-newsletter-more">
+      <summary>Get it by email instead</summary>
+      <p>Paid posts may arrive in full only by email. {{template "site-newsletter-link" .}}</p>
+      {{template "site-newsletter-address" .}}
+    </details>
+  </div>
+  {{else}}
+  <div class="site-newsletter-text">
+    <p>Also a newsletter. {{template "site-newsletter-link" .}}</p>
+    {{template "site-newsletter-address" .}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{/* site-newsletter-link is the link to the newsletter's sign-up page. */}}
+{{define "site-newsletter-link"}}<a href="{{.SignupURL}}" target="_blank" rel="noopener noreferrer">Sign up on {{.SignupHost}} ↗</a>{{end}}
+
+{{/* site-newsletter-address is the reader's address to sign up with, or
+     Get your address before they have one. */}}
+{{define "site-newsletter-address"}}
+{{if .Address}}
+<p class="site-newsletter-address">
+  <label for="newsletter-address">With your address</label>
+  <span class="copy-field">
+    <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />
+    <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>
+  </span>
+</p>
+{{else}}
+<p><a href="/settings/newsletters">Get your address</a> to sign up with.</p>
 {{end}}
 {{end}}

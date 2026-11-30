@@ -184,6 +184,16 @@ func InspectPage(pageURL *url.URL, body []byte) PageInspection {
 	}
 }
 
+// NewsletterLine describes a page's newsletter sign-up form for the site
+// inspector, which shows it on a line of its own since a form isn't a head
+// tag: "<platform>, <sign-up URL>", or "none".
+func NewsletterLine(f *NewsletterForm) string {
+	if f == nil {
+		return "none"
+	}
+	return f.Platform + ", " + f.SignupURL
+}
+
 // metaKey is a <meta>'s property, else name, else itemprop, else
 // http-equiv, as written; "" if it has none of them.
 func metaKey(attrs map[string]string) string {

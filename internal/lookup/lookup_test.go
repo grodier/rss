@@ -78,6 +78,7 @@ func (s *fakeStore) ResetStale(ctx context.Context, olderThan time.Duration, max
 type saveCall struct {
 	site         rss.Site
 	siteFromHome bool
+	newsletter   *rss.SiteNewsletter
 	feeds        []rss.FeedWithArticles
 }
 
@@ -88,10 +89,10 @@ type fakeSaver struct {
 	err    error
 }
 
-func (s *fakeSaver) Save(ctx context.Context, site rss.Site, siteFromHome bool, feeds []rss.FeedWithArticles) (string, error) {
+func (s *fakeSaver) Save(ctx context.Context, site rss.Site, siteFromHome bool, newsletter *rss.SiteNewsletter, feeds []rss.FeedWithArticles) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.calls = append(s.calls, saveCall{site, siteFromHome, feeds})
+	s.calls = append(s.calls, saveCall{site, siteFromHome, newsletter, feeds})
 	return s.siteID, s.err
 }
 
@@ -155,8 +156,9 @@ func TestRunSavesDiscoveredFeeds(t *testing.T) {
 			t.Errorf("Discover URL = %q", u)
 		}
 		return discovery.Result{
-			Site:     discovery.SiteInfo{Key: "a.example.com", URL: "https://a.example.com/", Title: "A", Description: "Site A"},
-			HomePage: true,
+			Site:       discovery.SiteInfo{Key: "a.example.com", URL: "https://a.example.com/", Title: "A", Description: "Site A"},
+			HomePage:   true,
+			Newsletter: &discovery.NewsletterForm{Platform: discovery.NewsletterGhost, SignupURL: "https://a.example.com/#/portal/signup"},
 			Feeds: []discovery.FeedInfo{
 				{URL: "https://a.example.com/feed.xml", Title: "Posts", Description: "All posts", SiteURL: "https://a.example.com/", Items: []feedparse.Item{{ID: "a", Title: "A"}, {ID: "b", Title: "B"}}},
 				{URL: "https://a.example.com/comments.xml", Title: "Comments"},
@@ -180,6 +182,10 @@ func TestRunSavesDiscoveredFeeds(t *testing.T) {
 	}
 	if !saver.calls[0].siteFromHome {
 		t.Error("Save siteFromHome = false for a site found from its home page")
+	}
+	wantNewsletter := rss.SiteNewsletter{Platform: "ghost", SignupURL: "https://a.example.com/#/portal/signup"}
+	if n := saver.calls[0].newsletter; n == nil || *n != wantNewsletter {
+		t.Errorf("Save newsletter = %+v, want %+v", n, wantNewsletter)
 	}
 	wantFeeds := []rss.FeedWithArticles{
 		{
@@ -465,7 +471,15 @@ func TestToSave(t *testing.T) {
 		},
 	}
 
-	site, feeds := ToSave(res, now)
+	site, newsletter, feeds := ToSave(res, now)
+
+	if newsletter != nil {
+		t.Errorf("newsletter = %+v, want nil: the result has none", *newsletter)
+	}
+	res.Newsletter = &discovery.NewsletterForm{Platform: discovery.NewsletterSubstack, SignupURL: "https://a.example.com/subscribe"}
+	if _, n, _ := ToSave(res, now); n == nil || *n != (rss.SiteNewsletter{Platform: "substack", SignupURL: "https://a.example.com/subscribe"}) {
+		t.Errorf("newsletter = %+v, want the result's", n)
+	}
 
 	wantSite := rss.Site{Host: "a.example.com", URL: "https://a.example.com/", Title: "A", Description: "Site A"}
 	if site != wantSite {

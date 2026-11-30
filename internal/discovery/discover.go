@@ -62,7 +62,12 @@ type Result struct {
 	// URL or where it led), so it describes the site; otherwise it was read
 	// from a feed or another page, and only stands in for a new site's.
 	HomePage bool
-	Checked  []CandidateCheck // every candidate, in order
+	// Newsletter is the home page's newsletter sign-up form
+	// (PageInfo.Newsletter) when HomePage; nil when it had none, or when
+	// the page read wasn't the home page, which says nothing about the
+	// site's newsletter.
+	Newsletter *NewsletterForm
+	Checked    []CandidateCheck // every candidate, in order
 }
 
 // Sources of a candidate, as CandidateCheck.Source reports them.
@@ -206,7 +211,11 @@ func (d *Discoverer) discover(ctx context.Context, u *url.URL) (Result, error) {
 	if err != nil {
 		return Result{Site: site, Checked: checked}, err
 	}
-	return Result{Site: site, Feeds: feeds, Checked: checked, HomePage: IsHomePage(u) || IsHomePage(resp.URL)}, nil
+	res := Result{Site: site, Feeds: feeds, Checked: checked, HomePage: IsHomePage(u) || IsHomePage(resp.URL)}
+	if res.HomePage {
+		res.Newsletter = info.Newsletter
+	}
+	return res, nil
 }
 
 // refused is discover's result for u, whose page answered with a non-2xx

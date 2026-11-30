@@ -7,6 +7,7 @@ import { localizeTimes } from "../../shared/lib/local-times";
 import * as searchClear from "../../shared/lib/search-clear";
 import * as codeCopy from "../features/code-copy";
 import * as contents from "../features/contents";
+import * as copyField from "../features/copy-field";
 import * as backForward from "../features/back-forward";
 import * as dividerDraw from "../features/divider-draw";
 import * as homeFetching from "../features/home-fetching";
@@ -28,6 +29,7 @@ backForward.init();
 saveStar.init();
 share.init();
 codeCopy.init();
+copyField.init();
 contents.init();
 busyForms.init(); // after saveStar: it skips the submits saveStar takes over
 searchClear.init();

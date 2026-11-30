@@ -289,6 +289,15 @@ type Site struct {
 	UpdatedAt   time.Time
 }
 
+// SiteNewsletter is a newsletter a site offers, found from a sign-up form
+// on its home page by a lookup (a site_newsletters row).
+type SiteNewsletter struct {
+	SiteID    string
+	Platform  string // discovery's Newsletter… platforms
+	SignupURL string // absolute https
+	FoundAt   time.Time
+}
+
 // SiteIcon is a site's icon as stored (a site_icons row).
 type SiteIcon struct {
 	SiteID       string

@@ -47,6 +47,7 @@ const entries: Record<string, string[]> = {
     "save-star",
     "share",
     "code-copy",
+    "copy-field",
     "contents",
     "busy-forms",
     "search-clear",

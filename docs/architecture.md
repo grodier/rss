@@ -246,7 +246,8 @@ users ──< subscriptions >── feeds ──< articles ──< reads >──
                               ├── discover_skips (one row per feed skipped on the picking page)
                               │
                             sites ──< lookups (site_id, once found)
-                              └──< site_icons
+                              ├──< site_icons
+                              └── site_newsletters (one row per site whose home page has a newsletter sign-up form)
 
 users ──  timeline_marks (one row per user, once reported)
 users ──< timeline_lines (one per timeline seen: Home's with no timeline_id) >── timelines
@@ -297,6 +298,8 @@ site_key_rules   (one row: the site-key rules version whose re-key last finished
   `Unsubscribe` keeps the reader's rows for the feed, so following it again finds its posts where they were.
   `MarkSeen` trims a reader's rows at the start of each visit, in the transaction that updates their `timeline_marks` row (see "You were here" in features.md).
   Every timeline that isn't starred-only or shared reads them (`ListTimeline`): an entry is at the reader's row's position when there is one, else at `timeline_at`, and rows of feeds the reader no longer follows are left out by a join with `subscriptions`.
+- **`site_newsletters`** is written only by `DiscoveryRepository.Save` for a lookup or import that read the site's home page (`discovery.Result.HomePage`): it saves the sign-up form `discovery.ParsePage` found there, or deletes the row when there was none; a lookup of a feed or another page never saw the form, so it leaves the row alone.
+  Only site pages read it, for readers with newsletters (`siteNewsletter`).
 - **`seed_sites`:** the seed list, one row per site key, the admin's intent; how it went is the `lookups` row with the same site key, joined by key with no foreign key, since an entry can be listed before it's looked up and a lookup outlives its entry.
   Its `section_id` is a hint for the section of the site's feeds, which never puts them in Discover's catalog itself, and `source` is where the uploader said the entry came from.
 - **`discover_feeds`:** Discover's catalog, the same for every reader, one row per picked feed with its section's ID.
@@ -354,7 +357,7 @@ site_key_rules   (one row: the site-key rules version whose re-key last finished
   `EmailRepository.Usage` counts the last 24 hours from `emails` (plus anything still pending) and the month from this table; rows are never deleted (one a day).
 - **No sweepers:** `authenticate` deletes an idle `user_sessions` row when it sees it and login deletes the user's idle rows; `TokenRepository.Create` and the admin's `AdminUserRepository.SendLink` delete the user's expired tokens first; the mail runner deletes finished emails after 7 days; scs deletes expired sessions.
 
-Deleting a site cascades to its feeds and their articles, `discover_feeds` rows, subscriptions, reads, saves and enrich jobs, and to its `site_icons` row, and clears `lookups.site_id` and `import_feeds.feed_id`; deleting an article deletes its saves, stars, reads, enrich job and `timeline_entries` rows; deleting a user cascades to their subscriptions, reads, `timeline_marks` row, `timeline_lines` and `timeline_entries` rows, saves, stars, tags, timelines, imports (and their `import_feeds`), `user_sessions`, `user_tokens`, `user_features`, `newsletter_addresses` and newsletter feeds (`feeds.owner_id`, and with them their articles), and leaves their `emails`.
+Deleting a site cascades to its feeds and their articles, `discover_feeds` rows, subscriptions, reads, saves and enrich jobs, and to its `site_icons` and `site_newsletters` rows, and clears `lookups.site_id` and `import_feeds.feed_id`; deleting an article deletes its saves, stars, reads, enrich job and `timeline_entries` rows; deleting a user cascades to their subscriptions, reads, `timeline_marks` row, `timeline_lines` and `timeline_entries` rows, saves, stars, tags, timelines, imports (and their `import_feeds`), `user_sessions`, `user_tokens`, `user_features`, `newsletter_addresses` and newsletter feeds (`feeds.owner_id`, and with them their articles), and leaves their `emails`.
 Deleting a subscription (unsubscribing) deletes its name, its `subscription_tags` and its `timeline_feeds` rows, so subscribing again starts clean, except for the reader's `timeline_entries` rows for the feed, which stay until a visit trims them; deleting a tag removes it from subscriptions and timelines; deleting a timeline deletes its `timeline_tags`, `timeline_feeds` and `timeline_lines` rows.
 Nothing else deletes sites, feeds or articles yet: they stay even when no one subscribes to them anymore.
 

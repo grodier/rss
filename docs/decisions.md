@@ -734,6 +734,8 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   We never GET an unsubscribe link, which is what RFC 8058 exists to stop.
   Blocks are only for senders without a feed (other mail, #833), so one mechanism covers each case, and the Blocked senders page lists both with a way to undo each.
   A newsletter forwarded from the reader's own inbox is never unsubscribed from here: its unsubscribe link belongs to their inbox, so the feed is marked as forwarded and unfollowing only stops it in Paper Round (#829, #835).
+  Unfollowing a newsletter always confirms first, Edit subscription's Unfollow included, so the unsubscribe is always offered (#835); a `mailto:`-only unsubscribe isn't used, since it would be sent from the reader's own address, not the subscribed one.
+  A failed unsubscribe (no answer, an error status or a redirect, which RFC 8058 forbids following) still unfollows, and the flash says its mail will be dropped instead (#835).
 - **Replying opens the reader's own mail app** (#832): a `mailto:` link to the newsletter's Reply-To.
   No reader we looked at sends replies; sending from the app would make every address a way to send mail, and replies to replies would come back as articles.
 - **A newsletter reads like everything else, marked only by an envelope after its name** (#832, the owner's picks at its design checkpoint: prototype A's article page and prototype B's My feeds, of three prototypes).

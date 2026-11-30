@@ -408,7 +408,7 @@ The admin runs one instance, so nothing coordinates the checks; during a deploy'
 
 ## Outbound HTTP
 
-All requests to URLs a user can influence (websites to look up, feeds and the pages they point to, articles' web pages) go through `fetch.Client` (`internal/fetch`):
+All requests to URLs a user can influence (websites to look up, feeds and the pages they point to, articles' web pages, newsletters' unsubscribe URLs) go through `fetch.Client` (`internal/fetch`):
 
 - only `http` and `https`, no credentials in URLs, at most 5 redirects, each re-checked;
 - a dialer check on the resolved IP of every connection, which blocks loopback, private, link-local, multicast and other special ranges and so also defeats DNS rebinding;
@@ -420,6 +420,8 @@ All requests to URLs a user can influence (websites to look up, feeds and the pa
 Site icons are downloaded through their own `fetch.Client`, with bodies capped at 256 KiB (`siteicon.MaxBytes`); the home page they're found on goes through the shared one.
 
 `POST /lookups` can make one request through the shared `fetch.Client` (`Services.Fetcher`) before it queues the lookup: YouTube's oEmbed endpoint, to resolve a video's link to its channel (`discovery.Owner`), within 2 s (`ownerTimeout`).
+
+Unfollowing a newsletter can make the app's one POST (`fetch.Client.PostForm`): RFC 8058's one-click unsubscribe to the newsletter's unsubscribe URL, through the shared `fetch.Client` (`Services.Fetcher`), synchronously in the request, within 10 s (`unsubscribeTimeout`), with the same checks but no redirects followed (a 3xx is answered as a failure; a context flag tells the client's `checkRedirect`, which every request shares, to stop).
 
 Inspectors (debug mode) fetch through the shared `fetch.Client` too (`Services.Fetcher`), synchronously in the request, with a 30 s budget (`inspectTimeout`) and an extended write deadline; they save nothing.
 

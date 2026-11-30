@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/grodier/rss/internal/rss"
-	"golang.org/x/net/publicsuffix"
 )
 
 // AuthServID is the authserv-id of the Authentication-Results header
@@ -244,14 +243,4 @@ func domain(addr string) string {
 		return ""
 	}
 	return strings.TrimSuffix(strings.ToLower(addr[at+1:]), ".")
-}
-
-// orgDomain returns a domain's organizational domain, by the public suffix
-// list: news.example.co.uk is example.co.uk.
-func orgDomain(d string) string {
-	d = strings.TrimSuffix(strings.ToLower(d), ".")
-	if o, err := publicsuffix.EffectiveTLDPlusOne(d); err == nil {
-		return o
-	}
-	return d
 }

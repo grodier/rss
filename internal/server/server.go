@@ -388,6 +388,30 @@ type NewsletterStore interface {
 	// one they had. rss.ErrAddressTooRecent within a day of the current
 	// one; rss.ErrDuplicateAddress if another address has localPart.
 	NewAddress(ctx context.Context, userID, localPart string) (rss.NewsletterAddress, error)
+
+	// HeldEmails returns the mail waiting for the user, newest first.
+	HeldEmails(ctx context.Context, userID string) ([]rss.HeldEmail, error)
+	// HeldEmail returns the user's waiting held email id; rss.ErrNoRecord
+	// when it's done, expired, another reader's, or there's none.
+	HeldEmail(ctx context.Context, userID, id string) (rss.HeldEmail, error)
+	// HeldDone marks the user's held email done (confirmed or dismissed);
+	// rss.ErrNoRecord as for HeldEmail, except that done twice is fine.
+	HeldDone(ctx context.Context, userID, id string) error
+	// FollowHeld makes and follows the held email's sender's feed, with the
+	// email as its first article, returning the feed's ID.
+	// rss.ErrCannotFollow when it can't be followed.
+	FollowHeld(ctx context.Context, userID, id string) (string, error)
+	// BlockHeld blocks the held email's sender and deletes their held mail.
+	// rss.ErrSenderHasFeed when the user has a feed for the sender;
+	// rss.ErrCannotBlock for unverified mail or the user's own address.
+	BlockHeld(ctx context.Context, userID, id string) error
+	// Unblock removes sender from the user's blocks.
+	Unblock(ctx context.Context, userID, sender string) error
+	// BlockedSenders returns the user's blocked senders.
+	BlockedSenders(ctx context.Context, userID string) ([]rss.BlockedSender, error)
+	// UnfollowedNewsletters returns the user's newsletter feeds they don't
+	// follow.
+	UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error)
 }
 
 // InboundStore stores the emails POST /inbound/email receives; satisfied by

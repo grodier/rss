@@ -37,6 +37,13 @@ func decision(sender, messageID string) rss.NewsletterDecision {
 			UnsubscribeOneClick: true,
 		},
 		Note: `list-id="weekly.news.example.com" verdict=pass kind=newsletter to-reader=true`,
+		Hold: rss.NewsletterHold{
+			Kind:        rss.HeldOther,
+			FromName:    "Example News",
+			FromAddress: "hello@news.example.com",
+			ConfirmKey:  "example.com",
+			Reason:      "No unsubscribe header; verdict=pass",
+		},
 		Article: rss.Article{
 			ExternalID:   "<" + unique + "@news.example.com>",
 			URL:          link,
@@ -329,7 +336,7 @@ func TestSaveNewsletterHeld(t *testing.T) {
 	userID := newTestUser(t, db)
 
 	// Already decided: nothing stored.
-	for _, outcome := range []rss.Outcome{rss.OutcomeFailedAuth, rss.OutcomeHeld} {
+	for _, outcome := range []rss.Outcome{rss.OutcomeFailedAuth} {
 		d := decision(weekly, "h-"+string(outcome))
 		d.Outcome = outcome
 		if got := save(t, db, userID, time.Now(), d); got != outcome {

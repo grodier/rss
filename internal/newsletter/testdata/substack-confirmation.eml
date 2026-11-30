@@ -1,0 +1,9 @@
+Received: from mail.substack.com (mail.substack.com [192.0.2.10]) by mx.cloudflare.net with ESMTPS; Fri, 27 Nov 2026 12:00:00 +0000
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=substack.com header.s=s1 header.b=AbCdEf12; dmarc=pass header.from=substack.com policy.dmarc=reject; arc=none smtp.remote-ip=192.0.2.10
+From: The Morning Ledger <morningledger@substack.com>
+To: reader.k7x2m9@in.example.com
+Subject: Confirm your subscription to The Morning Ledger
+Message-ID: <confirm-1@substack.com>
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Thanks for signing up to The Morning Ledger.</p><p><a href="https://morningledger.substack.com/api/v1/email-confirm?token=abc123">Confirm subscription</a></p><p><a href="https://substack.com/terms">Terms</a></p></body></html>

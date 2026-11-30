@@ -1063,3 +1063,17 @@ func (s *Server) siteDiscoverHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 	}
 }
+
+// heldDebugFields are a held email's debug panel (#833): how it was sorted
+// and why it was held, since its raw message is deleted once processed.
+// Never its body: the page shows that.
+func heldDebugFields(h rss.HeldEmail) []debugField {
+	return []debugField{
+		{Name: "kind", Value: string(h.Kind)},
+		{Name: "sender", Value: h.Sender, Note: "the feed key it would have (newsletter.Sender)"},
+		{Name: "reason", Value: h.Reason, Note: "why it was held, with Cloudflare's verdict"},
+		{Name: "unverified", Value: strconv.FormatBool(h.Unverified)},
+		{Name: "action_url", Value: h.ActionURL, Note: "never opened for the reader"},
+		{Name: "feed", Value: h.FeedID, Note: "the reader's feed for its sender"},
+	}
+}

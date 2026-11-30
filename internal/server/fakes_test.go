@@ -919,6 +919,69 @@ type fakeNewsletterStore struct {
 	currentFn func(ctx context.Context, userID string) (rss.NewsletterAddress, error)
 	newFn     func(ctx context.Context, userID, localPart string) (rss.NewsletterAddress, error)
 	made      []string // local parts NewAddress was asked for
+
+	// held is the held mail by ID, every reader's; nil holds nothing.
+	held       map[string]rss.HeldEmail
+	done       []string // held IDs HeldDone was asked for
+	followFn   func(ctx context.Context, userID, id string) (string, error)
+	blockFn    func(ctx context.Context, userID, id string) error
+	unblocked  []string
+	blocked    []rss.BlockedSender
+	unfollowed []rss.Feed
+}
+
+func (f *fakeNewsletterStore) HeldEmails(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
+	var out []rss.HeldEmail
+	for _, h := range f.held {
+		if h.UserID == userID {
+			out = append(out, h)
+		}
+	}
+	slices.SortFunc(out, func(a, b rss.HeldEmail) int { return b.ReceivedAt.Compare(a.ReceivedAt) })
+	return out, nil
+}
+
+func (f *fakeNewsletterStore) HeldEmail(ctx context.Context, userID, id string) (rss.HeldEmail, error) {
+	h, ok := f.held[id]
+	if !ok || h.UserID != userID {
+		return rss.HeldEmail{}, rss.ErrNoRecord
+	}
+	return h, nil
+}
+
+func (f *fakeNewsletterStore) HeldDone(ctx context.Context, userID, id string) error {
+	if _, err := f.HeldEmail(ctx, userID, id); err != nil {
+		return err
+	}
+	f.done = append(f.done, id)
+	return nil
+}
+
+func (f *fakeNewsletterStore) FollowHeld(ctx context.Context, userID, id string) (string, error) {
+	if f.followFn == nil {
+		return "", rss.ErrNoRecord
+	}
+	return f.followFn(ctx, userID, id)
+}
+
+func (f *fakeNewsletterStore) BlockHeld(ctx context.Context, userID, id string) error {
+	if f.blockFn == nil {
+		return rss.ErrNoRecord
+	}
+	return f.blockFn(ctx, userID, id)
+}
+
+func (f *fakeNewsletterStore) Unblock(ctx context.Context, userID, sender string) error {
+	f.unblocked = append(f.unblocked, sender)
+	return nil
+}
+
+func (f *fakeNewsletterStore) BlockedSenders(ctx context.Context, userID string) ([]rss.BlockedSender, error) {
+	return f.blocked, nil
+}
+
+func (f *fakeNewsletterStore) UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error) {
+	return f.unfollowed, nil
 }
 
 func (f *fakeNewsletterStore) CurrentAddress(ctx context.Context, userID string) (rss.NewsletterAddress, error) {

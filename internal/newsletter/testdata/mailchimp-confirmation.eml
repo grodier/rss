@@ -1,0 +1,9 @@
+Received: from mail.mcsv.net (mail.mcsv.net [192.0.2.20]) by mx.cloudflare.net with ESMTPS; Fri, 27 Nov 2026 12:00:00 +0000
+Authentication-Results: mx.cloudflare.net; dkim=pass header.d=fieldnotes.example header.s=k1 header.b=AbCdEf12; dkim=pass header.d=mcsv.net header.s=k2 header.b=GhIjKl34; dmarc=pass header.from=fieldnotes.example policy.dmarc=none; arc=none smtp.remote-ip=192.0.2.20
+From: Field Notes <hello@fieldnotes.example>
+To: reader.k7x2m9@in.example.com
+Subject: Field Notes: Please Confirm Subscription
+Message-ID: <confirm-2@mcsv.net>
+Content-Type: text/html; charset=utf-8
+
+<html><body><p>Please confirm your subscription to Field Notes.</p><p><a href="https://fieldnotes.us1.list-manage.com/subscribe/confirm?u=abc&amp;id=def&amp;e=xyz">Yes, subscribe me to this list.</a></p><p><a href="https://mailchimp.com/legal/">Mailchimp</a></p></body></html>

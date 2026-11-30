@@ -1894,6 +1894,10 @@ Planned in #218; issues #208–#217.
   Jobs with secrets run only on `main` or on pull requests from branches in this repository, never with `pull_request_target`.
   Dependabot's pull requests get no Terraform plan, since they can't read Actions secrets; copying the secrets into Dependabot's store isn't worth a second place to keep them.
   (#215)
+- **Dependency updates** (from reviewing Dependabot's PRs #767 and #769): Dependabot doesn't propose new Go minor or major releases for the build image, or new Postgres majors for the backup image, since neither is safe as the one-line bump it would open.
+  The build image's Go matches `go.mod`'s `go` directive, which CI builds with, so a Dockerfile-only bump passes CI without testing the Go it ships; an upgrade moves both in one PR, and can change other measurements (Go 1.27's gzip put the reading bundle over its budgets in `web/build_test.go`).
+  Go patch releases still come as Dependabot PRs; add the same version to `go.mod` before merging one.
+  The backup image's `pg_dump` matches the database's major version, and the restore runbook uses that version's `pg_restore`, which may not read a newer `pg_dump`'s archives; it moves with a database upgrade, and CI never runs it.
 - **The deploy workflow follows Render's deploy status**, then checks `/healthcheck` once it's live.
   Polling only `/healthcheck` for the new SHA would be shorter, but a failed pre-deploy (`migrate` refusing a schema change, which happens with every schema change while pre-alpha) would only show at a timeout, with no reason given; following the status fails within seconds and names the cause.
   A deploy Render queues behind a running one (202, no ID) fails the job rather than being tracked down: our deploys never overlap (one concurrency group), and changing a variable through the API doesn't start one, so only a dashboard deploy or a Terraform apply can be running.

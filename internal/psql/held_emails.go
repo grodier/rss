@@ -7,15 +7,11 @@ import (
 	"strconv"
 
 	"github.com/grodier/rss/internal/rss"
-	"github.com/grodier/rss/internal/textcut"
 )
 
 // Mail held for the reader instead of their timeline (#833; "Newsletters"
 // in docs/decisions.md): held_emails rows, which SaveNewsletter makes and
 // Settings › Newsletters lists, and newsletter_blocks.
-
-// heldContentMax caps a held email's HTML, as Parse caps the body.
-const heldContentMax = 1 << 20
 
 // heldMaxListed caps how many held emails the page lists: other mail is
 // kept 30 days and inbound mail is capped per reader, so a reader seldom
@@ -40,16 +36,18 @@ func deleteExpiredHeld(ctx context.Context, q querier, userID string) error {
 	return err
 }
 
-// holdEmail holds d's email for userID as h says. An email processed twice
-// (its inbound row couldn't be deleted) is held once, by its external ID.
+// holdEmail holds d's email for userID as h says, received at its article's
+// PublishedAt. Its content is as Parse cut it (at most 1 MiB). An email
+// processed twice (its inbound row couldn't be deleted) is held once, by its
+// external ID.
 func holdEmail(ctx context.Context, q querier, userID string, d rss.NewsletterDecision, h rss.NewsletterHold) (rss.Outcome, error) {
 	a := d.Article
 	_, err := q.ExecContext(ctx, `INSERT INTO held_emails (user_id, kind, sender, from_name, from_address,
 			subject, excerpt, image_url, content, external_id, url, canonical_url, action_url, reason, unverified, received_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, coalesce($16, now()))
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		ON CONFLICT (user_id, external_id) DO NOTHING`,
 		userID, h.Kind, d.Sender, h.FromName, h.FromAddress, a.Title, a.Excerpt, a.ImageURL,
-		textcut.Bytes(a.Content, heldContentMax), a.ExternalID, a.URL, a.CanonicalURL, h.ActionURL, h.Reason, h.Unverified, sql.NullTime{Time: a.PublishedAt, Valid: !a.PublishedAt.IsZero()})
+		a.Content, a.ExternalID, a.URL, a.CanonicalURL, h.ActionURL, h.Reason, h.Unverified, a.PublishedAt)
 	if err != nil {
 		return "", err
 	}
@@ -126,6 +124,20 @@ const heldFrom = `held_emails h
 	JOIN users u ON u.id = h.user_id
 	LEFT JOIN feeds f ON f.owner_id = h.user_id AND f.sender = h.sender`
 
+// scanHeldRows reads every row of rows with scanHeld, and closes rows.
+func scanHeldRows(rows *sql.Rows) ([]rss.HeldEmail, error) {
+	defer rows.Close()
+	var held []rss.HeldEmail
+	for rows.Next() {
+		h, err := scanHeld(rows)
+		if err != nil {
+			return nil, err
+		}
+		held = append(held, h)
+	}
+	return held, rows.Err()
+}
+
 func scanHeld(row interface{ Scan(...any) error }) (rss.HeldEmail, error) {
 	var h rss.HeldEmail
 	err := row.Scan(&h.ID, &h.UserID, &h.Kind, &h.Sender, &h.FromName, &h.FromAddress, &h.Subject, &h.Excerpt,
@@ -144,16 +156,7 @@ func (r *NewsletterRepository) HeldEmails(ctx context.Context, userID string) ([
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var held []rss.HeldEmail
-	for rows.Next() {
-		h, err := scanHeld(rows)
-		if err != nil {
-			return nil, err
-		}
-		held = append(held, h)
-	}
-	return held, rows.Err()
+	return scanHeldRows(rows)
 }
 
 // HeldEmail returns userID's waiting held email id; rss.ErrNoRecord when
@@ -201,7 +204,12 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 	if err != nil {
 		return "", err
 	}
-	if h.Unverified || h.FromReader || h.Kind != rss.HeldOther {
+	// Its page offers Go to its feed when the sender has one, but a feed
+	// can be made meanwhile (the sender's newsletter arrives), and Follow
+	// sender then follows it: only the sender's own rules refuse.
+	followable := h
+	followable.FeedID = ""
+	if !followable.CanFollow() {
 		return "", rss.ErrCannotFollow
 	}
 	feedID, followed, err := ownedFeed(ctx, tx, userID, h.Sender)
@@ -233,17 +241,8 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 	if err != nil {
 		return "", err
 	}
-	var held []rss.HeldEmail
-	for rows.Next() {
-		m, err := scanHeld(rows)
-		if err != nil {
-			rows.Close()
-			return "", err
-		}
-		held = append(held, m)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	held, err := scanHeldRows(rows)
+	if err != nil {
 		return "", err
 	}
 	for _, m := range held {
@@ -266,9 +265,6 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 		if _, err := tx.ExecContext(ctx, `UPDATE held_emails SET done_at = now() WHERE id = $1`, m.ID); err != nil {
 			return "", err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM newsletter_blocks WHERE user_id = $1 AND sender = $2`, userID, h.Sender); err != nil {
-		return "", err
 	}
 	return feedID, tx.Commit()
 }
@@ -299,7 +295,7 @@ func (r *NewsletterRepository) BlockHeld(ctx context.Context, userID, id string)
 	switch {
 	case h.FeedID != "":
 		return rss.ErrSenderHasFeed
-	case h.Unverified || h.FromReader:
+	case !h.CanBlock():
 		return rss.ErrCannotBlock
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO newsletter_blocks (user_id, sender) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, h.Sender); err != nil {

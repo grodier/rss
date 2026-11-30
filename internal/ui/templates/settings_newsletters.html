@@ -54,7 +54,7 @@
 
       {{/* Held mail (#833): confirmations first, then other mail, then
            Blocked senders. Each row opens its email, whose page has the
-           actions (partials/held.html); an empty section is a quiet line
+           actions (settings_newsletter_held.html); an empty section is a quiet line
            in the rows' rhythm, as two centered blocks left holes. */}}
       <section class="held-section" aria-labelledby="held-waiting">
         <div class="list-head"><h2 id="held-waiting">Waiting for you</h2></div>
@@ -97,3 +97,24 @@
 </body>
 
 </html>
+
+{{/* A held email's row (#833, the owner's pick at its design
+     checkpoint): the whole row is the email's link. It leads with who sent
+     it; under that, a confirmation says what it's waiting for in the accent
+     color (its subject only repeats the sender), and other mail shows its
+     subject. */}}
+{{define "held-row"}}
+<li>
+  <a class="held-row" href="/settings/newsletters/held/{{.ID}}">
+    {{template "avatar" (avatar .Sender .Name "")}}
+    <span class="held-row-text">
+      <span class="held-row-top"><span class="held-row-name">{{.Name}}</span> <span class="held-row-when">{{template "since-date" .ReceivedAt}}</span></span>
+      {{if eq .Kind "forwarding"}}<span class="held-row-ask">Confirm forwarding to this address</span>
+      {{else if eq .Kind "confirmation"}}<span class="held-row-ask">Confirm your subscription</span>
+      {{else}}<span class="held-row-subject">{{or .Subject "(No subject)"}}</span>{{end}}
+      {{if .Unverified}}<span class="held-unverified">Couldn't verify who sent this</span>{{end}}
+    </span>
+    {{template "icon-chevron"}}
+  </a>
+</li>
+{{end}}

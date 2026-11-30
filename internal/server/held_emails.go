@@ -219,12 +219,12 @@ func (s *Server) unblockHandler(w http.ResponseWriter, r *http.Request) {
 		s.formErrorResponse(w, r, err)
 		return
 	}
-	userID, _ := s.authenticatedUserID(r)
-	if err := s.services.NewsletterService.Unblock(r.Context(), userID, form.Sender); err != nil {
-		s.serverErrorHTML(w, r, err)
-		return
-	}
 	if form.Sender != "" {
+		userID, _ := s.authenticatedUserID(r)
+		if err := s.services.NewsletterService.Unblock(r.Context(), userID, form.Sender); err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
 		s.sessionManager.Put(r.Context(), "flash", "Unblocked "+form.Sender+".")
 	}
 	http.Redirect(w, r, "/settings/newsletters/blocked", http.StatusSeeOther)

@@ -53,7 +53,7 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 		FromAddress: e.From,
 		ConfirmKey:  rss.ConfirmKey(e.From),
 		ActionURL:   ConfirmLink(e, k),
-		Reason:      holdReason(e, k) + "; verdict=" + string(v),
+		Reason:      holdReason(k) + "; verdict=" + string(v),
 	}
 	switch {
 	case k == Failed:
@@ -88,9 +88,11 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 	return d
 }
 
-// holdReason says why an email of kind k would be held, for debug mode:
-// never its subject or body.
-func holdReason(e rss.Email, k Kind) string {
+// holdReason says why an email of kind k is held, for debug mode: never its
+// subject or body. Newsletters and hand-forwards are never held (they're
+// articles), so anything else is other mail, which has no list headers
+// (Classify).
+func holdReason(k Kind) string {
 	switch k {
 	case Failed:
 		return "Its sender failed authentication"
@@ -98,13 +100,6 @@ func holdReason(e rss.Email, k Kind) string {
 		return "Gmail's forwarding confirmation"
 	case Confirmation:
 		return "Subject looks like a confirmation"
-	case ManualForward:
-		return "A forward"
-	case Newsletter:
-		return "Has list headers"
 	}
-	if e.ListUnsubscribe == "" && e.ListID == "" {
-		return "No unsubscribe header"
-	}
-	return "Not a newsletter"
+	return "No unsubscribe header"
 }

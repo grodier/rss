@@ -82,15 +82,17 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 // sortNewsletter is SaveNewsletter's rules, in its transaction.
 func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.NewsletterDecision) (rss.Outcome, error) {
 	// A hand-forward is the reader's own choice, so it gets through a block
-	// of the sender it names.
-	var blocked bool
-	if err := tx.QueryRowContext(ctx, `SELECT $3 <> 'manual_forward'
-			AND EXISTS (SELECT 1 FROM newsletter_blocks WHERE user_id = $1 AND sender = $2)`,
-		userID, d.Sender, d.Kind).Scan(&blocked); err != nil {
-		return "", err
-	}
-	if blocked {
-		return rss.OutcomeBlocked, nil
+	// of the sender it names. (Kinds are newsletter.Kind's, which this
+	// package doesn't import.)
+	if d.Kind != "manual_forward" {
+		var blocked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM newsletter_blocks WHERE user_id = $1 AND sender = $2)`,
+			userID, d.Sender).Scan(&blocked); err != nil {
+			return "", err
+		}
+		if blocked {
+			return rss.OutcomeBlocked, nil
+		}
 	}
 	if d.HoldNow {
 		return holdEmail(ctx, tx, userID, d, d.Hold)

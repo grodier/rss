@@ -404,7 +404,7 @@ Locally, `make inbound/post to=<address> file=<message.eml>` posts a signed `.em
 
 1. `internal/server/newsletters.go` (`requireFeature`, `newsletterLocalPart`, the two handlers, `replyURL`) and `settings_newsletters.html`.
 2. `internal/psql/newsletters.go` (`NewAddress`).
-3. Held mail: `internal/server/held_emails.go` (`heldDoneHandler`, `heldFollowHandler`, `heldBlockHandler`), `partials/held.html`, `settings_newsletter_held.html` and `settings_newsletters_blocked.html`; `internal/psql/held_emails.go` (`holdEmail`, `FollowHeld`, `BlockHeld`, `deleteExpiredHeld`).
+3. Held mail: `internal/server/held_emails.go` (`heldDoneHandler`, `heldFollowHandler`, `heldBlockHandler`), `settings_newsletter_held.html`, `settings_newsletters.html` (`held-row`) and `settings_newsletters_blocked.html`; `internal/psql/held_emails.go` (`holdEmail`, `FollowHeld`, `BlockHeld`, `deleteExpiredHeld`).
 4. `infra/email-worker/worker.ts`, `internal/server/inbound.go` (`inboundEmailHandler`) and `internal/psql/inbound.go` (`ResolveAddress`, `Store`).
 5. `internal/newsletter` (`Runner.handle`, `Decide`, `Authenticate`, `Classify`, `Excerpt`, `FirstImage`), with its fixtures in `testdata`, and `internal/psql/newsletter_save.go` (`SaveNewsletter`) and `inbound.go` (`ClaimInbound`, `FailInbound`).
 6. `internal/validator/newsletter.go`, and its callers in `internal/server/user.go`, `email_change.go`, `waitlist.go` and `internal/admin/invites.go`.

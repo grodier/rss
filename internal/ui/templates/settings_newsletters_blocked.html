@@ -14,9 +14,13 @@
     {{template "app-nav" .Nav}}
 
     <main class="column">
+      {{/* "Newsletters" is a small link above the name, as on Discover's
+           section pages, not a back link. */}}
       <header class="page-head">
-        <a class="head-kicker" href="/settings/newsletters">Newsletters</a>
-        <h1>Blocked senders</h1>
+        <div>
+          <p class="held-kicker"><a href="/settings/newsletters">Newsletters</a></p>
+          <h1>Blocked senders</h1>
+        </div>
       </header>
 
       {{with .Flash}}
@@ -36,13 +40,13 @@
           </span>
           <form action="/settings/newsletters/blocked/unblock" method="post">
             <input type="hidden" name="sender" value="{{.Sender}}" />
-            <button class="btn-sm" type="submit">Unblock</button>
+            <button class="btn-sm" type="submit">Unblock<span class="visually-hidden"> {{.Sender}}</span></button>
           </form>
         </li>
         {{end}}
       </ul>
       {{else}}
-      <p class="empty">You haven't blocked anyone.</p>
+      <p class="held-empty">You haven't blocked anyone.</p>
       {{end}}
 
       <div class="list-head"><h2>Unfollowed newsletters</h2></div>
@@ -51,18 +55,18 @@
         {{range .}}
         <li class="settings-action">
           <span class="settings-stack">
-            <a class="settings-label" href="/feeds/{{.ID}}">{{or .Title .SenderAddress}} {{template "newsletter-mark"}}</a>
+            <a class="settings-label held-feed-name" href="/feeds/{{.ID}}">{{or .Title .SenderAddress}} {{template "newsletter-mark"}}</a>
             <span class="hint settings-email">From {{or .SenderAddress .Sender}}</span>
           </span>
           <form action="/feeds/{{.ID}}/subscribe" method="post">
             <input type="hidden" name="return_to" value="/settings/newsletters/blocked" />
-            <button class="btn-sm" type="submit">Follow again</button>
+            <button class="btn-sm" type="submit">Follow again<span class="visually-hidden"> {{or .Title .SenderAddress}}</span></button>
           </form>
         </li>
         {{end}}
       </ul>
       {{else}}
-      <p class="empty">You haven't unfollowed any newsletters.</p>
+      <p class="held-empty">You haven't unfollowed any newsletters.</p>
       {{end}}
     </main>
   </div>

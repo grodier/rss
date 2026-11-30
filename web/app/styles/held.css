@@ -1,7 +1,9 @@
 /* A held email's page (#833): the article page's reader, with the held
-   email's warning and actions. In the partials' order (see base.css). */
+   email's warning and actions, and Block in feeds.css's danger zone at its
+   foot. In the partials' order (see base.css). */
 @import "./partials/empty.css";
 @import "./partials/held.css";
+@import "./partials/feeds.css";
 @import "./partials/article.css";
 @import "./partials/phone.css";
 @import "./partials/debug.css";

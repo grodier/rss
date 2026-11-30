@@ -1,48 +1,76 @@
 {{/* Mail held for the reader on Settings › Newsletters (#833), and a held
-     email's page. Data is an rss.HeldEmail. Confirm opens the publisher's
-     page in a new tab, never followed by us, and pings the email done
-     (read-pings.ts sends it as a beacon, as Firefox sends no pings). */}}
+     email's page. Data is an rss.HeldEmail. Prototype A: the whole row
+     opens the email, and its page holds every action, so the list has no
+     buttons. Confirm opens the publisher's page in a new tab, never
+     followed by us, and pings the email done (the browser's own ping:
+     Firefox sends none, so a confirmation is also done when its newsletter
+     arrives, or when it's dismissed). */}}
 
 {{define "held-confirm"}}<a class="btn btn-primary btn-sm" href="{{.ActionURL}}" target="_blank" rel="noopener noreferrer" ping="/settings/newsletters/held/{{.ID}}/done">Confirm on {{.ActionHost}} ↗</a>{{end}}
 
-{{define "held-dismiss"}}
-<form action="/settings/newsletters/held/{{.ID}}/done" method="post">
-  <input type="hidden" name="return_to" value="/settings/newsletters" />
-  <button class="btn-sm" type="submit">Dismiss</button>
-</form>
-{{end}}
-
-{{/* A held email's page's actions: what can be done about it. */}}
+{{/* What a held email's page says it's for, then its one main action
+     (Confirm, Follow sender or Go to its feed) and, for a confirmation,
+     Dismiss beside it. Block isn't here: it loses the sender's mail, so it
+     sits at the page's foot ("held-block"), as Delete does on other pages,
+     and the line here links to it. */}}
 {{define "held-actions"}}
-<div class="held-actions">
-  {{if .ActionURL}}{{template "held-confirm" .}}{{end}}
-  {{if .CanFollow}}
-  <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">
-    <button class="btn-sm{{if not .ActionURL}} btn-primary{{end}}" type="submit">Follow sender</button>
-  </form>
-  {{end}}
-  {{if .FeedID}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>{{end}}
-  {{if ne .Kind "other"}}{{template "held-dismiss" .}}{{end}}
-  {{if .CanBlock}}
-  <form action="/settings/newsletters/held/{{.ID}}/block" method="post">
-    <input type="hidden" name="return_to" value="/settings/newsletters" />
-    <button class="btn-sm btn-danger-quiet" type="submit">Block</button>
-  </form>
+<div class="held-panel">
+  <p class="held-next">
+    {{- if eq .Kind "confirmation"}}Confirm on the publisher's page and the newsletter arrives as a feed you follow. We never open these links for you, so nobody else can sign you up. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
+    {{- else if eq .Kind "forwarding"}}Gmail is asking to forward mail to your address. Confirm to allow it; we never open these links for you.
+    {{- else if .FeedID}}This is from a newsletter you follow, but it doesn't look like an issue, so it waits here for 30 days instead of joining the feed.
+    {{- else if .Unverified}}It can't be followed. {{if .CanBlock}}<a href="#block">Block the sender</a>, or leave it: it's{{else}}It's{{end}} deleted 30 days after it arrived.
+    {{- else if .CanFollow}}It doesn't look like a newsletter, so it waits here for 30 days and never reaches your timeline. Follow the sender to get their mail there{{if .CanBlock}}, or <a href="#block">block them</a>{{end}}.
+    {{- else}}It waits here for 30 days and never reaches your timeline.{{end -}}
+  </p>
+  {{if or .ActionURL (and .CanFollow (eq .Kind "other")) .FeedID}}
+  <div class="held-actions">
+    {{if .ActionURL}}{{template "held-confirm" .}}
+    {{else if .FeedID}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
+    {{else}}
+    <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">
+      <button class="btn-sm" type="submit">Follow sender</button>
+    </form>
+    {{end}}
+    {{if .ActionURL}}
+    <form action="/settings/newsletters/held/{{.ID}}/done" method="post">
+      <input type="hidden" name="return_to" value="/settings/newsletters" />
+      <button class="btn-sm" type="submit">Dismiss</button>
+    </form>
+    {{end}}
+  </div>
   {{end}}
 </div>
 {{end}}
 
-{{/* A row on Settings › Newsletters: who it's from, what it's about and
-     when it came, then one action: Confirm for a confirmation, else Open. */}}
+{{/* Block, at the foot of a held email's page under a divider, with what
+     it does: it deletes the sender's held mail too. */}}
+{{define "held-block"}}
+{{if .CanBlock}}
+<form class="danger-zone held-block" id="block" action="/settings/newsletters/held/{{.ID}}/block" method="post">
+  <p class="hint">Blocking deletes this sender's mail here and drops anything they send later. You can undo it in Blocked senders.</p>
+  <input type="hidden" name="return_to" value="/settings/newsletters" />
+  <button class="btn-sm btn-danger-quiet" type="submit">Block sender</button>
+</form>
+{{end}}
+{{end}}
+
+{{/* A row on Settings › Newsletters: the whole row is the email's link.
+     It leads with who sent it; under that, a confirmation says what it's
+     waiting for in the accent color (its subject only repeats the
+     sender), and other mail shows its subject. */}}
 {{define "held-row"}}
-<li class="held-row">
-  {{template "avatar" (avatar .Sender .Name "")}}
-  <span class="held-row-text">
-    <a class="held-row-subject" href="/settings/newsletters/held/{{.ID}}">{{or .Subject "(No subject)"}}</a>
-    <span class="hint">{{.Name}} · {{template "since-date" .ReceivedAt}}{{if .Unverified}} · <span class="held-unverified">Couldn't verify sender</span>{{end}}</span>
-  </span>
-  <span class="held-row-action">
-    {{if .ActionURL}}{{template "held-confirm" .}}{{else}}<a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">Open</a>{{end}}
-  </span>
+<li>
+  <a class="held-row" href="/settings/newsletters/held/{{.ID}}">
+    {{template "avatar" (avatar .Sender .Name "")}}
+    <span class="held-row-text">
+      <span class="held-row-top"><span class="held-row-name">{{.Name}}</span> <span class="held-row-when">{{template "since-date" .ReceivedAt}}</span></span>
+      {{if eq .Kind "forwarding"}}<span class="held-row-ask">Confirm forwarding to this address</span>
+      {{else if .ActionURL}}<span class="held-row-ask">Confirm your subscription</span>
+      {{else}}<span class="held-row-subject">{{or .Subject "(No subject)"}}</span>{{end}}
+      {{if .Unverified}}<span class="held-unverified">Couldn't verify who sent this</span>{{end}}
+    </span>
+    {{template "icon-chevron"}}
+  </a>
 </li>
 {{end}}

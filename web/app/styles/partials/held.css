@@ -7,45 +7,97 @@
     list-style: none;
   }
 
+  /* The whole row is the email's link, like a Settings row: no buttons in
+     the list, since the email's page holds them. */
   .held-row {
     display: flex;
     align-items: center;
     gap: 0.75rem;
     padding: 0.875rem 1rem;
     border-block-end: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+    transition: background-color var(--duration-quick) var(--ease-out);
+  }
+
+  .held-row:hover {
+    background: var(--surface);
+  }
+
+  .held-row > .avatar {
+    align-self: start;
+  }
+
+  .held-row > .icon {
+    flex: none;
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    color: var(--text-3);
   }
 
   .held-row-text {
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: 0.125rem;
     min-inline-size: 0;
   }
 
-  .held-row-subject {
+  /* Who sent it, and when, on one line; a long name is cut, never the
+     time. */
+  .held-row-top {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-inline-size: 0;
+  }
+
+  .held-row-name {
     overflow: hidden;
-    color: var(--text);
     font-weight: 600;
-    text-decoration: none;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .held-row-subject:hover {
-    text-decoration: underline;
+  .held-row-when {
+    flex: none;
+    color: var(--text-3);
+    font-size: 0.8125rem;
   }
 
-  .held-row-action {
-    flex: none;
+  /* A subject wraps to two lines rather than one cut short, which on a
+     phone left a word or two. */
+  .held-row-subject {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* What a waiting email needs from the reader, in the accent, so the
+     section reads as things to do without a button on each row. */
+  .held-row-ask {
+    color: var(--accent);
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
 
   .held-unverified {
     color: var(--danger);
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
-  .held-intro {
-    padding-block: 0.75rem;
+  /* A section's line under its head, and an empty section's, in the rows'
+     rhythm rather than the centered empty block. */
+  .held-intro,
+  .held-empty {
+    padding: 0.75rem 1rem;
     border-block-end: 1px solid var(--border);
+    color: var(--text-2);
     font-size: 0.875rem;
   }
 
@@ -53,9 +105,63 @@
     margin-block-start: 1rem;
   }
 
-  .held-back {
+  /* Blocked senders' newsletters link to their feeds, set as the row's
+     label. */
+  .held-feed-name {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .held-feed-name:hover {
+    text-decoration: underline;
+  }
+
+  /* "Newsletters", small, above a held email's sender (with the section
+     it waits in) and above Blocked senders' name: a way up, not a back
+     link, like Discover's section pages' head-kicker. */
+  .held-kicker {
+    color: var(--text-3);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .reader > .held-kicker {
     margin-block-end: 1rem;
-    font-size: 0.875rem;
+  }
+
+  .held-kicker a {
+    color: inherit;
+    font-size: inherit;
+    text-decoration: none;
+  }
+
+  .held-kicker a:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+
+  /* Two classes, to win over article.css's .reader-meta, which comes
+     later. */
+  .reader-meta.held-meta {
+    flex-wrap: nowrap;
+    align-items: start;
+  }
+
+  .held-meta .avatar {
+    flex: none;
+  }
+
+  /* Beside the avatar, wrapping under itself: a long address goes to the
+     next line, not the avatar alone on the first. */
+  .held-from {
+    min-inline-size: 0;
+    line-height: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .held-name {
+    color: var(--text);
+    font-weight: 650;
   }
 
   .held-address {
@@ -64,7 +170,7 @@
   }
 
   .held-warning {
-    margin-block: 1rem;
+    margin-block-start: 1rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--danger);
     border-radius: var(--radius-sm);
@@ -72,11 +178,31 @@
     color: var(--on-danger-bg);
   }
 
+  /* What the email is for and what to do, between the head and the
+     email, set apart from the email by a rule so its words can't pass for
+     the sender's. */
+  .held-panel {
+    margin-block: 1.25rem 1.5rem;
+    padding-block-end: 1.25rem;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .held-next {
+    color: var(--text-2);
+    font-size: 0.9375rem;
+  }
+
   .held-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-block: 1rem 1.5rem;
+    margin-block-start: 0.875rem;
+  }
+
+  /* Block, at the foot, which the line under the head links to. */
+  .held-block {
+    padding-block-start: 1rem;
+    scroll-margin-block-start: 1rem;
   }
 }

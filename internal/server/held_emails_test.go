@@ -112,12 +112,9 @@ func TestSettingsNewslettersHeldSections(t *testing.T) {
 	if strings.Contains(body, "Not yours") {
 		t.Error("the page lists another reader's mail")
 	}
-	// The Confirm link names its host, opens in a new tab and pings done.
-	assertBodyContains(t, body,
-		`href="https://www.ledger.substack.com/confirm?t=1"`,
-		`ping="/settings/newsletters/held/`+heldConfirmID+`/done"`,
-		`target="_blank"`,
-		"Confirm on ledger.substack.com")
+	// A confirmation's row opens its page, which has Confirm, and says
+	// what it's waiting for.
+	assertBodyContains(t, body, `href="/settings/newsletters/held/`+heldConfirmID+`"`, "Confirm your subscription")
 	if strings.Index(body, "Confirm your subscription") > strings.Index(body, "Lunch next week?") {
 		t.Error("Other mail comes before Waiting for you")
 	}
@@ -157,6 +154,28 @@ func TestHeldEmailPage(t *testing.T) {
 	assertBodyContains(t, body, `href="/feeds/f0000000-0000-4000-8000-000000000001"`)
 	if strings.Contains(body, "/block\"") || strings.Contains(body, "/follow\"") {
 		t.Error("a sender with a feed is offered Block or Follow sender")
+	}
+}
+
+func TestHeldEmailConfirmation(t *testing.T) {
+	s := newsletterServer(t, heldStore())
+	rr, _ := serveNewsletters(t, s, s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldConfirmID, nil), newsletterSession)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d", rr.Code)
+	}
+	body := rr.Body.String()
+	// The Confirm link names its host, opens in a new tab and pings done;
+	// Dismiss posts to the same route, and Block is offered.
+	assertBodyContains(t, body,
+		`href="https://www.ledger.substack.com/confirm?t=1"`,
+		`ping="/settings/newsletters/held/`+heldConfirmID+`/done"`,
+		`target="_blank"`,
+		"Confirm on ledger.substack.com",
+		`action="/settings/newsletters/held/`+heldConfirmID+`/done"`,
+		`action="/settings/newsletters/held/`+heldConfirmID+`/block"`)
+	// Confirming is how a confirmation's newsletter is followed.
+	if strings.Contains(body, "/follow\"") {
+		t.Error("a confirmation offers Follow sender")
 	}
 }
 

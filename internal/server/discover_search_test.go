@@ -674,6 +674,33 @@ func hasClassAncestor(n *html.Node, class string) bool {
 	return false
 }
 
+// TestSearchHandle checks a handle in the box is searched as text as typed,
+// matched exactly by its profile's site key, and offered for Look up at its
+// profile's address.
+func TestSearchHandle(t *testing.T) {
+	f := breadFixture(time.Now())
+	services := f.services()
+	var gotQ, gotKey string
+	services.SearchService = &fakeSearchStore{searchFn: func(_ context.Context, q, siteKey, _ string, _ int) ([]rss.SiteWithFeeds, []rss.SiteGroup, error) {
+		gotQ, gotKey = q, siteKey
+		return nil, nil, nil
+	}}
+	s := newTestServerWith(t, services)
+	rr := discoverRequestAs(t, s, "user-1", url.QueryEscape("@bob@mastodon.social")+"&scope=top")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+	if gotQ != "@bob@mastodon.social" || gotKey != "mastodon.social/@bob" {
+		t.Errorf("Search got q %q, site key %q; want the handle as typed and mastodon.social/@bob", gotQ, gotKey)
+	}
+	body := rr.Body.String()
+	for _, want := range []string{`class="search-result search-lookup"`, `name="q" value="mastodon.social/@bob"`, `aria-label="Look up mastodon.social/@bob"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+}
+
 func TestDiscoverSuggestions(t *testing.T) {
 	now := time.Now()
 	// get asks for the suggestions, as live search does: q without scope.

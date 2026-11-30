@@ -173,6 +173,23 @@ func TestSearchRepository(t *testing.T) {
 		}
 	})
 
+	t.Run("handle's profile found first by its site key", func(t *testing.T) {
+		// A handle's words don't match the profile's site; its key does, and
+		// ranks it before a site whose title contains the handle.
+		host := "m-" + tok + ".example"
+		key := host + "/@bob"
+		addSite(key, "Bob")
+		other := "n-" + tok + ".example"
+		addSite(other, "AAA @bob@"+host)
+		res, _, err := repo.Search(ctx, "@bob@"+host, key, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := siteHosts(res); len(got) != 2 || got[0] != key || got[1] != other {
+			t.Errorf("got sites %v; want [%s %s]", got, key, other)
+		}
+	})
+
 	t.Run("percent matches literally", func(t *testing.T) {
 		hostD := "d-" + tok + ".example.dev"
 		addSite(hostD, "100% "+tok)

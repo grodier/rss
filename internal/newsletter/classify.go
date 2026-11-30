@@ -86,18 +86,18 @@ func Sender(e rss.Email, v Verdict, readerEmail string) string {
 	}
 	authenticated := authenticatedDomains(e, v)
 	if e.ListID != "" {
-		list := orgDomain(e.ListID)
+		list := rss.OrgDomain(e.ListID)
 		for _, d := range authenticated {
-			if orgDomain(d) == list {
+			if rss.OrgDomain(d) == list {
 				return e.ListID
 			}
 		}
 	}
 	if v == PassVia {
-		from := orgDomain(domain(e.From))
+		from := rss.OrgDomain(domain(e.From))
 		aligned := false
 		for _, d := range authenticated {
-			aligned = aligned || orgDomain(d) == from
+			aligned = aligned || rss.OrgDomain(d) == from
 		}
 		if !aligned && len(authenticated) > 0 {
 			return e.From + " via " + authenticated[0]

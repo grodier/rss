@@ -244,9 +244,3 @@ func domain(addr string) string {
 	}
 	return strings.TrimSuffix(strings.ToLower(addr[at+1:]), ".")
 }
-
-// orgDomain returns a domain's organizational domain, by the public suffix
-// list: news.example.co.uk is example.co.uk.
-func orgDomain(d string) string {
-	return rss.OrgDomain(d)
-}

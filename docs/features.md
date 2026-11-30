@@ -403,8 +403,8 @@ A newsletter is never grouped under the internal site, but placed by its own nam
 In debug mode, a newsletter feed's panel shows its `last_email_note`: how its latest email was authenticated and sorted, never its subject or body.
 Locally, `make inbound/post to=<address> file=<message.eml>` posts a signed `.eml` file (see README), and the runner saves it.
 
-**A site's newsletter.** A lookup of a site's home page records the newsletter its sign-up form offers (`site_newsletters`; see "Discover, site lookups and discovery"), and the site page shows it to readers with newsletters (`siteNewsletter`, the `site-newsletter` block in `site.html`): a line under the site's facts linking to the sign-up page, then the reader's address with Copy (`copy-field.ts`), or Get your address before they have one.
-On Substack, Ghost, Buttondown and beehiiv, whose feeds carry the newsletter's posts (`discovery.SendsFeedPosts`), a site with a live feed says there's nothing more to sign up for, with the link and the address behind "Get it by email instead".
+**A site's newsletter.** A lookup of a site's home page records the newsletter its sign-up form offers (`site_newsletters`; see "Discover, site lookups and discovery"), and the site page shows it to readers with newsletters (`siteNewsletter`, the `site-newsletter` block in `site.html`): a row at the foot of the site's header with the newsletter's name, Sign up (to the sign-up page, named by its platform, or "its site" when it's on the site's own host), one sentence on what happens and the reader's address with Copy (`copy-field.ts`); before they have an address, Get your address takes Sign up's place.
+On Substack, Ghost, Buttondown and beehiiv, whose feeds carry the newsletter's posts (`discovery.SendsFeedPosts`), a site with a live feed says there's nothing more to sign up for, with Sign up and the address behind "Get it by email instead".
 The site inspector's Run discovery shows the home page's form on a line of its own (`discovery.NewsletterLine`).
 
 **Start at:**

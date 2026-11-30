@@ -142,49 +142,61 @@
 {{end}}
 
 {{/* site-newsletter is a site's newsletter, found from its home page's
-     sign-up form (#836), for readers with newsletters: a line under the
-     site's facts, with an envelope, saying it's also a newsletter and
-     linking to its sign-up page, then the reader's address to sign up with
-     (#827's treatment: the address as text, then Copy), or Get your
-     address before they have one. When the newsletter sends the feed's
-     posts, the line says there's nothing more to sign up for, and the
-     address and sign-up link wait behind Get it by email instead. */}}
+     sign-up form (#836), for readers with newsletters: a row at the foot
+     of the site's header, set off by a rule, with an envelope, the
+     newsletter's name, one sentence on what happens, and Sign up (a
+     button, as it leaves the app) beside the name, then the reader's
+     address with Copy (#827's treatment). Before the reader has an
+     address, Get your address takes Sign up's place. When the newsletter
+     sends the feed's posts, the sentence says there's nothing more to sign
+     up for, and the address and Sign up wait behind Get it by email
+     instead. */}}
 {{define "site-newsletter"}}
-<div class="site-newsletter">
-  {{template "icon-mail"}}
+<div class="site-newsletter{{if .SameAsFeed}} site-newsletter-same{{end}}">
+  <span class="site-newsletter-icon">{{template "icon-mail"}}</span>
+  <p class="site-newsletter-name">{{.Name}} by email</p>
   {{if .SameAsFeed}}
-  <div class="site-newsletter-text">
-    <p>Also by email, with the same posts as its feed, so there's nothing more to sign up for.</p>
-    <details class="site-newsletter-more">
-      <summary>Get it by email instead</summary>
-      <p>Paid posts may arrive in full only by email. {{template "site-newsletter-link" .}}</p>
+  <p class="site-newsletter-text">Sends the same posts as the feed, so there's nothing more to sign up for. Paid posts may arrive in full only by email.</p>
+  <details class="site-newsletter-more">
+    <summary>Get it by email instead</summary>
+    <div class="site-newsletter-more-body">
       {{template "site-newsletter-address" .}}
-    </details>
-  </div>
+      {{template "site-newsletter-action" .}}
+    </div>
+  </details>
   {{else}}
-  <div class="site-newsletter-text">
-    <p>Also a newsletter. {{template "site-newsletter-link" .}}</p>
-    {{template "site-newsletter-address" .}}
-  </div>
+  {{template "site-newsletter-action" .}}
+  {{if .Address}}
+  <p class="site-newsletter-text">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
+  {{else}}
+  <p class="site-newsletter-text">Get your address, then sign up on {{.Where}} with it, and it arrives as a feed.</p>
+  {{end}}
+  {{template "site-newsletter-address" .}}
   {{end}}
 </div>
 {{end}}
 
-{{/* site-newsletter-link is the link to the newsletter's sign-up page. */}}
-{{define "site-newsletter-link"}}<a href="{{.SignupURL}}" target="_blank" rel="noopener noreferrer">Sign up on {{.SignupHost}} ↗</a>{{end}}
-
-{{/* site-newsletter-address is the reader's address to sign up with, or
-     Get your address before they have one. */}}
-{{define "site-newsletter-address"}}
+{{/* site-newsletter-action is Sign up, opening the newsletter's sign-up
+     page, whose host is in its title, or Get your address before the
+     reader has one. */}}
+{{define "site-newsletter-action"}}
 {{if .Address}}
+<a class="btn btn-sm site-newsletter-action" href="{{.SignupURL}}" target="_blank" rel="noopener noreferrer" title="Opens {{.SignupHost}}">Sign up<span class="visually-hidden"> to {{.Name}} on {{.Where}}</span> ↗</a>
+{{else}}
+<a class="btn btn-sm site-newsletter-action" href="/settings/newsletters">Get your address</a>
+{{end}}
+{{end}}
+
+{{/* site-newsletter-address is the reader's address to sign up with, as
+     text with Copy; nothing before they have one. */}}
+{{define "site-newsletter-address"}}
+{{with .Address}}
 <p class="site-newsletter-address">
-  <label for="newsletter-address">With your address</label>
+  <label for="newsletter-address">Your address</label>
   <span class="copy-field">
-    <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />
+    <input class="address-text" type="text" id="newsletter-address" value="{{.}}" size="{{len .}}" readonly spellcheck="false" />
     <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>
   </span>
 </p>
-{{else}}
-<p><a href="/settings/newsletters">Get your address</a> to sign up with.</p>
 {{end}}
 {{end}}

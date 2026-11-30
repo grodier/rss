@@ -166,11 +166,11 @@ type manifestEntry struct {
 // 6 of JavaScript for read marks and Try again's focus finding its link.
 // #836's site newsletter raised both only enough to fit: about 600 bytes of
 // JavaScript for Copy beside the reader's address (copy-field.ts and
-// copied.ts, new to the reading pages), and about 200 of CSS for the line
+// copied.ts, new to the reading pages), and about 300 of CSS for the row
 // and the address text, moved from settings.css to feeds.css.
 const (
 	readingJSBudget  = 15064 // 11875 measured; 13058 before #774, 13223 with it, 13413 with #517, 14076 with #514, 14099 with #862, 14454 with Back to the opened row, 14466 with #859, 15064 with #836
-	readingCSSBudget = 12147 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859, 11760 with #831 (newsletters' inline icons and quiet footer), 11890 with #832 (the newsletter envelope, kept when a long name is cut, Reply by email and a newsletter's sender), 11950 with #833 (the head kicker, Discover's, moved to the shell so Settings › Newsletters' pages share it), 12147 with #836 (a site's newsletter line and the address text)
+	readingCSSBudget = 12244 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859, 11760 with #831 (newsletters' inline icons and quiet footer), 11890 with #832 (the newsletter envelope, kept when a long name is cut, Reply by email and a newsletter's sender), 11950 with #833 (the head kicker, Discover's, moved to the shell so Settings › Newsletters' pages share it), 12244 with #836 (a site's newsletter row and the address text)
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

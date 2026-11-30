@@ -220,3 +220,14 @@ func TestSendsFeedPosts(t *testing.T) {
 		}
 	}
 }
+
+func TestNewsletterPlatformName(t *testing.T) {
+	for p, want := range map[string]string{
+		NewsletterSubstack: "Substack", NewsletterGhost: "Ghost", NewsletterButtondown: "Buttondown", NewsletterBeehiiv: "beehiiv",
+		NewsletterMailchimp: "Mailchimp", NewsletterKit: "Kit", NewsletterMailerLite: "MailerLite", "other": "",
+	} {
+		if got := NewsletterPlatformName(p); got != want {
+			t.Errorf("NewsletterPlatformName(%q) = %q, want %q", p, got, want)
+		}
+	}
+}

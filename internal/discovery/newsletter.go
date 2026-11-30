@@ -38,6 +38,28 @@ func SendsFeedPosts(platform string) bool {
 	return false
 }
 
+// NewsletterPlatformName is platform's name as readers know it
+// ("Mailchimp"), or "" for a platform ParsePage doesn't recognize.
+func NewsletterPlatformName(platform string) string {
+	switch platform {
+	case NewsletterSubstack:
+		return "Substack"
+	case NewsletterGhost:
+		return "Ghost"
+	case NewsletterButtondown:
+		return "Buttondown"
+	case NewsletterBeehiiv:
+		return "beehiiv"
+	case NewsletterMailchimp:
+		return "Mailchimp"
+	case NewsletterKit:
+		return "Kit"
+	case NewsletterMailerLite:
+		return "MailerLite"
+	}
+	return ""
+}
+
 // signupURLMax is how many bytes of a sign-up URL ParsePage keeps.
 const signupURLMax = 2048
 

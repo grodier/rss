@@ -140,8 +140,13 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 
 // siteNewsletterView is a site's newsletter as its page shows it.
 type siteNewsletterView struct {
+	Name       string // the site's title, else its host
 	SignupURL  string
 	SignupHost string // the sign-up page's host, without www.
+	// Where names where the reader signs up: "its site" when the sign-up
+	// page is on the site's own host, else the platform's name
+	// ("Mailchimp"), so a long host like a Mailchimp list's isn't shown.
+	Where string
 	// SameAsFeed says the newsletter sends the posts the site's feed
 	// carries (discovery.SendsFeedPosts, on a site with a live feed), so
 	// there's nothing more to sign up for.
@@ -167,12 +172,18 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 		return nil, err
 	}
 	view := &siteNewsletterView{
+		Name:       cmp.Or(site.Title, site.Host),
 		SignupURL:  n.SignupURL,
 		SignupHost: n.SignupURL,
+		Where:      cmp.Or(discovery.NewsletterPlatformName(n.Platform), "its site"),
 		SameAsFeed: live && discovery.SendsFeedPosts(n.Platform),
 	}
 	if u, err := url.Parse(n.SignupURL); err == nil && u.Host != "" {
 		view.SignupHost = strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+		siteHost := strings.TrimPrefix(discovery.KeyHost(site.Host), "www.")
+		if view.SignupHost == siteHost || strings.HasSuffix(view.SignupHost, "."+siteHost) {
+			view.Where = "its site"
+		}
 	}
 	userID, _ := s.authenticatedUserID(r)
 	a, err := s.services.NewsletterService.CurrentAddress(r.Context(), userID)

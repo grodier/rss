@@ -175,10 +175,8 @@ func TestHeldConfirmations(t *testing.T) {
 	userID := newTestUser(t, db)
 
 	// Substack's confirmation comes from the publication's substack.com
-	// address, Mailchimp's from the publisher's domain; both may carry list
-	// headers.
+	// address, Mailchimp's from the publisher's domain.
 	substack := held(rss.HeldConfirmation, "morningledger@substack.com", "morningledger@substack.com", "c1")
-	substack.StartsFeed = true
 	mailchimp := held(rss.HeldConfirmation, "hello@fieldnotes.example", "hello@fieldnotes.example", "c2")
 	for _, d := range []rss.NewsletterDecision{substack, mailchimp} {
 		if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeHeld {
@@ -235,16 +233,11 @@ func TestHeldConfirmations(t *testing.T) {
 	}
 
 	// A confirmation from a domain the reader already has a newsletter from
-	// isn't held as a confirmation: it's a newsletter when it may start a
-	// feed, else other mail, without its link.
+	// isn't held as a confirmation: it's other mail, without its link, and
+	// never an article.
 	again := held(rss.HeldConfirmation, "other@fieldnotes.example", "other@fieldnotes.example", "c7")
 	if got := save(t, db, userID, time.Now(), again); got != rss.OutcomeHeld {
 		t.Errorf("a confirmation from a followed domain: outcome %q, want held", got)
-	}
-	again2 := held(rss.HeldConfirmation, "third@fieldnotes.example", "third@fieldnotes.example", "c8")
-	again2.StartsFeed = true
-	if got := save(t, db, userID, time.Now(), again2); got != rss.OutcomeNewsletter {
-		t.Errorf("a confirmation from a followed domain with list headers: outcome %q, want newsletter", got)
 	}
 	var kind, reason, action string
 	if err := db.QueryRow(`SELECT kind, reason, action_url FROM held_emails WHERE user_id = $1 AND sender = 'other@fieldnotes.example'`, userID).Scan(&kind, &reason, &action); err != nil {

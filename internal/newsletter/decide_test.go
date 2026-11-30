@@ -77,6 +77,10 @@ func TestDecideHoldReason(t *testing.T) {
 }
 
 func TestDecideStartsFeed(t *testing.T) {
+	withListID := load(t, "confirmation.eml")
+	withListID.ListUnsubscribe, withListID.ListID = "", "list.example.com"
+	bare := load(t, "confirmation.eml")
+	bare.ListUnsubscribe = ""
 	tests := []struct {
 		name string
 		e    rss.Email
@@ -84,26 +88,14 @@ func TestDecideStartsFeed(t *testing.T) {
 	}{
 		{"a newsletter", load(t, "pass.eml"), true},
 		{"a manual forward", load(t, "manual-forward.eml"), true},
-		// A confirmation carrying list headers may start a feed, when the
-		// store doesn't hold it as a confirmation.
-		{"a confirmation with List-Unsubscribe", load(t, "confirmation.eml"), true},
+		// A confirmation waits for the reader, whatever its headers: #829
+		// let one with list headers start a feed, which put it in the
+		// timeline.
+		{"a confirmation with List-Unsubscribe", load(t, "confirmation.eml"), false},
+		{"a confirmation with only List-Id", withListID, false},
+		{"a confirmation without list headers", bare, false},
 		{"other mail", load(t, "other.eml"), false},
 	}
-	withListID := load(t, "confirmation.eml")
-	withListID.ListUnsubscribe, withListID.ListID = "", "list.example.com"
-	tests = append(tests, struct {
-		name string
-		e    rss.Email
-		want bool
-	}{"a confirmation with only List-Id", withListID, true})
-	bare := load(t, "confirmation.eml")
-	bare.ListUnsubscribe = ""
-	tests = append(tests, struct {
-		name string
-		e    rss.Email
-		want bool
-	}{"a confirmation without list headers", bare, false})
-
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d := Decide(tt.e, testReader, testNewsletter, time.Now())

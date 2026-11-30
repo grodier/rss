@@ -51,7 +51,7 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 		Kind:        rss.HeldOther,
 		FromName:    e.FromName,
 		FromAddress: e.From,
-		OrgDomain:   rss.OrgDomain(e.From),
+		ConfirmKey:  rss.ConfirmKey(e.From),
 		ActionURL:   ConfirmLink(e, k),
 		Reason:      holdReason(e, k) + "; verdict=" + string(v),
 	}
@@ -68,7 +68,7 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 	// Sender is never empty once From isn't; the check keeps a feed keyed ''
 	// (web feeds' value) impossible however Sender changes.
 	if d.Sender == "" || (k != ManualForward && strings.EqualFold(e.From, readerEmail)) {
-		d.HoldNow, d.Hold.Kind = true, rss.HeldOther
+		d.HoldNow, d.Hold.Kind, d.Hold.ActionURL = true, rss.HeldOther, ""
 		d.Hold.Reason = "From the reader's own address; verdict=" + string(v)
 		return d
 	}

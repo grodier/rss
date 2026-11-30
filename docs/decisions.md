@@ -686,6 +686,9 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   Only mail with `List-Unsubscribe` or `List-Id` counts as a newsletter: bulk senders must send them (Gmail's and Yahoo's 2024 rules), and spam, receipts and personal mail usually don't.
   Confirmations and Gmail's forwarding confirmation wait in Settings › Newsletters, and other mail waits there for 30 days, never reaching the timeline, with Follow sender, Dismiss and Block.
   Rejected: holding every new sender until the reader follows it (a waiting list that feels like an inbox), and refusing other mail (a misjudged newsletter would be lost without a trace).
+- **A confirmation is matched with newsletters by organizational domain, except on shared sending domains** (#833's review, revising the issue's "by domain"): a platform's confirmation and its newsletter usually come from different addresses on the publisher's domain, but on Substack, beehiiv, Mailchimp's domains and the like, and on personal mail providers, one domain is many unrelated senders, so there they're matched by address (`rss.ConfirmKey`).
+  By domain alone, one followed Substack newsletter would turn every later Substack confirmation into other mail, and any Substack issue would mark every waiting Substack confirmation done.
+- **A hand-forward gets through a block of the sender it names** (#833's review): forwarding is the reader's own choice.
 - **Confirmations are never clicked for the reader** (#833): anyone who knew the address could then sign them up to anything.
   Readwise clicks Gmail's forwarding confirmation; here its link is shown for the reader to open, since it has no code (#869).
   Confirm opens the publisher's page in a new tab, labeled with the link's host, and its `ping` marks the confirmation done; Firefox sends no ping, so a confirmation is also done when a newsletter arrives from its organizational domain, or when it's dismissed, and no script stands in for the ping.
@@ -695,6 +698,8 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   The list has no buttons, so it reads like the rest of Settings and answers the planning prototype's blocky outlined buttons; every decision is made after seeing the email, which matters when anyone can send something that looks like a confirmation, and the reader sees Confirm's whole host before opening it.
   Confirming takes a second tap, once per newsletter.
   Confirmations offer no Follow sender (confirming is how their newsletter is followed), and any held email can be dismissed, so clearing a friend's email doesn't mean blocking them.
+  Mail that failed authentication can't be followed or blocked, only dismissed: its From may be a real sender's, and a block would drop their genuine mail (#833's review).
+  Follow sender makes every waiting email from that sender that passed authentication an article, not only the one it was pressed on.
   Rejected: one primary action per row (option B: Confirm or Follow in the row; uneven rows, Follow beside a receipt, and the row can't show where Confirm goes) and quiet text actions in each row (option C: a long host wraps the row as tall as the buttons it replaced, and text links read as less pressable on touch screens, as #742 found).
 - **A waiting confirmation gets one line in the notice spot above the first article**, on Home and My feeds (#847).
   It's the one exception to "no indicators" under "Reading": a call to action with something to do, not a count, with no number, no badge and nothing in the nav, and it goes when the confirmation is done or dismissed.

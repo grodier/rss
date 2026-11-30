@@ -149,11 +149,15 @@ func (s *Server) heldBlockHandler(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, rss.ErrNoRecord):
 		s.notFoundResponse(w, r)
 		return
-	case errors.Is(err, rss.ErrSenderHasFeed):
+	case errors.Is(err, rss.ErrSenderHasFeed) && h.FeedID != "":
 		http.Redirect(w, r, "/feeds/"+h.FeedID, http.StatusSeeOther)
 		return
-	case errors.Is(err, rss.ErrCannotFollow):
-		s.sessionManager.Put(r.Context(), "flash", "You can't block your own address.")
+	case errors.Is(err, rss.ErrSenderHasFeed):
+		// The feed was made since the email was loaded: its page now says so.
+		http.Redirect(w, r, "/settings/newsletters/held/"+h.ID, http.StatusSeeOther)
+		return
+	case errors.Is(err, rss.ErrCannotBlock):
+		s.sessionManager.Put(r.Context(), "flash", "You can't block this sender.")
 		http.Redirect(w, r, "/settings/newsletters/held/"+h.ID, http.StatusSeeOther)
 		return
 	case err != nil:

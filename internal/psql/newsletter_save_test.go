@@ -41,7 +41,7 @@ func decision(sender, messageID string) rss.NewsletterDecision {
 			Kind:        rss.HeldOther,
 			FromName:    "Example News",
 			FromAddress: "hello@news.example.com",
-			OrgDomain:   "example.com",
+			ConfirmKey:  "example.com",
 			Reason:      "No unsubscribe header; verdict=pass",
 		},
 		Article: rss.Article{

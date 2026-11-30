@@ -403,7 +403,7 @@ type NewsletterStore interface {
 	FollowHeld(ctx context.Context, userID, id string) (string, error)
 	// BlockHeld blocks the held email's sender and deletes their held mail.
 	// rss.ErrSenderHasFeed when the user has a feed for the sender;
-	// rss.ErrCannotFollow for the user's own address.
+	// rss.ErrCannotBlock for unverified mail or the user's own address.
 	BlockHeld(ctx context.Context, userID, id string) error
 	// Unblock removes sender from the user's blocks.
 	Unblock(ctx context.Context, userID, sender string) error

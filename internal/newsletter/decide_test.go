@@ -50,7 +50,7 @@ func TestDecideOutcomes(t *testing.T) {
 			if h.Kind != tt.kind || h.Unverified != tt.unverified || (h.ActionURL != "") != tt.link {
 				t.Errorf("Hold = %+v; want kind %q, unverified %v, a link %v", h, tt.kind, tt.unverified, tt.link)
 			}
-			if h.FromAddress == "" || h.OrgDomain == "" || !strings.Contains(h.Reason, "verdict=") {
+			if h.FromAddress == "" || h.ConfirmKey == "" || !strings.Contains(h.Reason, "verdict=") {
 				t.Errorf("Hold = %+v; want its From, organizational domain and a reason with the verdict", h)
 			}
 			if d.Article.ExternalID == "" {

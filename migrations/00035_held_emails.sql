@@ -12,6 +12,8 @@ CREATE TABLE held_emails (
     image_url TEXT NOT NULL DEFAULT '',    -- as articles.image_url
     content TEXT NOT NULL DEFAULT '',      -- the email's HTML, at most 1 MiB, sanitized when shown
     external_id TEXT NOT NULL,             -- as articles.external_id, so an email processed twice is held once
+    url TEXT NOT NULL DEFAULT '',          -- as articles.url: its view-online link
+    canonical_url TEXT NOT NULL DEFAULT '', -- as articles.canonical_url
     action_url TEXT NOT NULL DEFAULT '',   -- a confirmation's link, or Gmail's forwarding confirmation's
     reason TEXT NOT NULL DEFAULT '',       -- why it was held, with the authentication verdict; shown in debug mode
     unverified BOOLEAN NOT NULL DEFAULT false, -- its sender failed authentication: never followed

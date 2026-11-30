@@ -189,9 +189,20 @@ func TestHeldEmailUnverified(t *testing.T) {
 	s := newsletterServer(t, store)
 	rr, _ := serveNewsletters(t, s, s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldOtherID, nil), newsletterSession)
 	body := rr.Body.String()
-	assertBodyContains(t, body, "We couldn't verify who sent this")
-	if strings.Contains(body, "/follow\"") {
-		t.Error("unverified mail offers Follow sender")
+	assertBodyContains(t, body, "We couldn't verify who sent this", `action="/settings/newsletters/held/`+heldOtherID+`/done"`)
+	// Its From may be a real sender's: no Follow sender or Block.
+	if strings.Contains(body, "/follow\"") || strings.Contains(body, "/block\"") {
+		t.Error("unverified mail offers Follow sender or Block")
+	}
+
+	// Forged mail claiming a followed newsletter's sender isn't vouched for.
+	f := store.held[heldFeedID]
+	f.Unverified = true
+	store.held[heldFeedID] = f
+	rr, _ = serveNewsletters(t, s, s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldFeedID, nil), newsletterSession)
+	body = rr.Body.String()
+	if strings.Contains(body, "Go to its feed") || strings.Contains(body, "newsletter you follow") {
+		t.Error("unverified mail is presented as a followed newsletter's")
 	}
 }
 
@@ -274,6 +285,19 @@ func TestHeldBlock(t *testing.T) {
 	rr, _ = serveNewsletters(t, s, s.heldBlockHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/block", heldFeedID, url.Values{}), newsletterSession)
 	if rr.Header().Get("Location") != "/feeds/f0000000-0000-4000-8000-000000000001" {
 		t.Errorf("block of a sender with a feed: to %q, want its feed", rr.Header().Get("Location"))
+	}
+	// A feed made since the email was loaded: back to the email's page,
+	// which now offers it.
+	store.blockFn = func(ctx context.Context, userID, id string) error { return rss.ErrSenderHasFeed }
+	rr, _ = serveNewsletters(t, s, s.heldBlockHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/block", heldOtherID, url.Values{}), newsletterSession)
+	if want := "/settings/newsletters/held/" + heldOtherID; rr.Header().Get("Location") != want {
+		t.Errorf("block racing a new feed: to %q, want %q", rr.Header().Get("Location"), want)
+	}
+	// Unverified mail or the reader's own can't be blocked.
+	store.blockFn = func(ctx context.Context, userID, id string) error { return rss.ErrCannotBlock }
+	rr, flash = serveNewsletters(t, s, s.heldBlockHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/block", heldOtherID, url.Values{}), newsletterSession)
+	if rr.Code != http.StatusSeeOther || flash != "You can't block this sender." {
+		t.Errorf("block refused: %d, flash %q", rr.Code, flash)
 	}
 }
 

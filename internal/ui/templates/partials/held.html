@@ -18,14 +18,14 @@
   <p class="held-next">
     {{- if eq .Kind "confirmation"}}Confirm on the publisher's page and the newsletter arrives as a feed you follow. We never open these links for you, so nobody else can sign you up. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
     {{- else if eq .Kind "forwarding"}}Gmail is asking to forward mail to your address. Confirm to allow it; we never open these links for you.
+    {{- else if .Unverified}}Anyone could have sent it under this name, so it can't be followed or blocked. Dismiss it, or leave it: it's deleted 30 days after it arrived.
     {{- else if .FeedID}}This is from a newsletter you follow, but it doesn't look like an issue, so it waits here for 30 days instead of joining the feed.
-    {{- else if .Unverified}}It can't be followed. Dismiss it{{if .CanBlock}} or <a href="#block">block the sender</a>{{end}}; otherwise it's deleted 30 days after it arrived.
     {{- else if .CanFollow}}It doesn't look like a newsletter, so it waits here for 30 days and never reaches your timeline. Follow the sender to get their mail there{{if .CanBlock}}, or <a href="#block">block them</a>{{end}}.
     {{- else}}It waits here for 30 days and never reaches your timeline.{{end -}}
   </p>
   <div class="held-actions">
-    {{if .ActionURL}}{{template "held-confirm" .}}
-    {{else if .FeedID}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
+    {{if and .ActionURL (ne .Kind "other")}}{{template "held-confirm" .}}
+    {{else if and .FeedID (not .Unverified)}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
     {{else if .CanFollow}}
     <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">
       <button class="btn-sm" type="submit">Follow sender</button>
@@ -62,7 +62,7 @@
     <span class="held-row-text">
       <span class="held-row-top"><span class="held-row-name">{{.Name}}</span> <span class="held-row-when">{{template "since-date" .ReceivedAt}}</span></span>
       {{if eq .Kind "forwarding"}}<span class="held-row-ask">Confirm forwarding to this address</span>
-      {{else if .ActionURL}}<span class="held-row-ask">Confirm your subscription</span>
+      {{else if eq .Kind "confirmation"}}<span class="held-row-ask">Confirm your subscription</span>
       {{else}}<span class="held-row-subject">{{or .Subject "(No subject)"}}</span>{{end}}
       {{if .Unverified}}<span class="held-unverified">Couldn't verify who sent this</span>{{end}}
     </span>

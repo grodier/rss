@@ -45,11 +45,11 @@ func deleteExpiredHeld(ctx context.Context, q querier, userID string) error {
 func holdEmail(ctx context.Context, q querier, userID string, d rss.NewsletterDecision, h rss.NewsletterHold) (rss.Outcome, error) {
 	a := d.Article
 	_, err := q.ExecContext(ctx, `INSERT INTO held_emails (user_id, kind, sender, from_name, from_address,
-			subject, excerpt, image_url, content, external_id, action_url, reason, unverified, received_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, coalesce($14, now()))
+			subject, excerpt, image_url, content, external_id, url, canonical_url, action_url, reason, unverified, received_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, coalesce($16, now()))
 		ON CONFLICT (user_id, external_id) DO NOTHING`,
 		userID, h.Kind, d.Sender, h.FromName, h.FromAddress, a.Title, a.Excerpt, a.ImageURL,
-		textcut.Bytes(a.Content, heldContentMax), a.ExternalID, h.ActionURL, h.Reason, h.Unverified, sql.NullTime{Time: a.PublishedAt, Valid: !a.PublishedAt.IsZero()})
+		textcut.Bytes(a.Content, heldContentMax), a.ExternalID, a.URL, a.CanonicalURL, h.ActionURL, h.Reason, h.Unverified, sql.NullTime{Time: a.PublishedAt, Valid: !a.PublishedAt.IsZero()})
 	if err != nil {
 		return "", err
 	}
@@ -59,36 +59,33 @@ func holdEmail(ctx context.Context, q querier, userID string, d rss.NewsletterDe
 	return rss.OutcomeHeld, nil
 }
 
-// senderAddressDomains returns the organizational domains of userID's
-// newsletter feeds' sender addresses.
-func senderAddressDomains(ctx context.Context, q querier, userID string) (map[string]bool, error) {
+// followsConfirmKey reports whether one of userID's newsletter feeds has a
+// sender address whose rss.ConfirmKey is key.
+func followsConfirmKey(ctx context.Context, q querier, userID, key string) (bool, error) {
+	if key == "" {
+		return false, nil
+	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT sender_address FROM feeds WHERE owner_id = $1 AND sender_address <> ''`, userID)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	defer rows.Close()
-	domains := map[string]bool{}
 	for rows.Next() {
 		var addr string
 		if err := rows.Scan(&addr); err != nil {
-			return nil, err
+			return false, err
 		}
-		domains[rss.OrgDomain(addr)] = true
+		if rss.ConfirmKey(addr) == key {
+			return true, nil
+		}
 	}
-	return domains, rows.Err()
+	return false, rows.Err()
 }
 
-// followsDomain reports whether one of userID's newsletter feeds has a
-// sender address whose organizational domain is domain.
-func followsDomain(ctx context.Context, q querier, userID, domain string) (bool, error) {
-	domains, err := senderAddressDomains(ctx, q, userID)
-	return domain != "" && domains[domain], err
-}
-
-// confirmationsDone marks userID's waiting confirmations from domain, an
-// organizational domain, done: a newsletter from it has arrived.
-func confirmationsDone(ctx context.Context, q querier, userID, domain string) error {
-	if domain == "" {
+// confirmationsDone marks userID's waiting confirmations whose sender's
+// rss.ConfirmKey is key done: a newsletter they go with has arrived.
+func confirmationsDone(ctx context.Context, q querier, userID, key string) error {
+	if key == "" {
 		return nil
 	}
 	rows, err := q.QueryContext(ctx, `SELECT h.id, h.from_address FROM held_emails h
@@ -103,7 +100,7 @@ func confirmationsDone(ctx context.Context, q querier, userID, domain string) er
 			rows.Close()
 			return err
 		}
-		if rss.OrgDomain(from) == domain {
+		if rss.ConfirmKey(from) == key {
 			ids = append(ids, id)
 		}
 	}
@@ -121,8 +118,8 @@ func confirmationsDone(ctx context.Context, q querier, userID, domain string) er
 // heldColumns are held_emails h's columns as scanHeld reads them, with the
 // reader's feed for its sender (f) and whether it's from the reader (u).
 const heldColumns = `h.id, h.user_id, h.kind, h.sender, h.from_name, h.from_address, h.subject, h.excerpt,
-	h.image_url, h.content, h.external_id, h.action_url, h.reason, h.unverified, h.received_at,
-	coalesce(f.id::text, ''), h.sender = lower(u.email)`
+	h.image_url, h.content, h.external_id, h.url, h.canonical_url, h.action_url, h.reason, h.unverified, h.received_at,
+	coalesce(f.id::text, ''), lower(h.from_address) = lower(u.email)`
 
 // heldFrom joins what heldColumns reads.
 const heldFrom = `held_emails h
@@ -132,16 +129,17 @@ const heldFrom = `held_emails h
 func scanHeld(row interface{ Scan(...any) error }) (rss.HeldEmail, error) {
 	var h rss.HeldEmail
 	err := row.Scan(&h.ID, &h.UserID, &h.Kind, &h.Sender, &h.FromName, &h.FromAddress, &h.Subject, &h.Excerpt,
-		&h.ImageURL, &h.Content, &h.ExternalID, &h.ActionURL, &h.Reason, &h.Unverified, &h.ReceivedAt, &h.FeedID, &h.FromReader)
+		&h.ImageURL, &h.Content, &h.ExternalID, &h.URL, &h.CanonicalURL, &h.ActionURL, &h.Reason, &h.Unverified, &h.ReceivedAt, &h.FeedID, &h.FromReader)
 	return h, err
 }
 
-// HeldEmails returns the mail waiting for userID, newest first: not done
-// and not expired, at most heldMaxListed.
+// HeldEmails returns the mail waiting for userID: not done and not
+// expired, at most heldMaxListed, confirmations first so a flood of other
+// mail can't push them out, each kind newest first.
 func (r *NewsletterRepository) HeldEmails(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
 		WHERE `+heldLive+`
-		ORDER BY h.received_at DESC, h.id DESC
+		ORDER BY h.kind = 'other', h.received_at DESC, h.id DESC
 		LIMIT `+strconv.Itoa(heldMaxListed), userID)
 	if err != nil {
 		return nil, err
@@ -179,8 +177,9 @@ func (r *NewsletterRepository) HeldDone(ctx context.Context, userID, id string) 
 
 // FollowHeld is Follow sender: it makes userID's newsletter feed for the
 // held email id's sender (titled with its From's name, else its domain),
-// follows it, makes the email its first article and marks the email done,
-// returning the feed's ID. The sender's later mail, with or without list
+// follows it, makes the email and the sender's other waiting other mail
+// that passed authentication its articles and marks them done, returning
+// the feed's ID. The sender's later mail, with or without list
 // headers, joins the feed. A feed the reader already has for the sender is
 // followed and used instead. rss.ErrCannotFollow when the email can't be
 // followed (rss.HeldEmail.CanFollow, but a feed of the sender's may
@@ -227,19 +226,46 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 		}
 	}
 
-	article := rss.Article{
-		ExternalID:  h.ExternalID,
-		ImageURL:    h.ImageURL,
-		Title:       h.Subject,
-		Content:     h.Content,
-		Excerpt:     h.Excerpt,
-		PublishedAt: h.ReceivedAt,
-	}
-	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
+	rows, err := tx.QueryContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE h.sender = $2 AND h.kind = 'other' AND NOT h.unverified AND `+heldLive+`
+		ORDER BY h.received_at
+		FOR UPDATE OF h`, userID, h.Sender)
+	if err != nil {
 		return "", err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE held_emails SET done_at = now() WHERE id = $1`, h.ID); err != nil {
+	var held []rss.HeldEmail
+	for rows.Next() {
+		m, err := scanHeld(rows)
+		if err != nil {
+			rows.Close()
+			return "", err
+		}
+		held = append(held, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return "", err
+	}
+	for _, m := range held {
+		article := rss.Article{
+			ExternalID:   m.ExternalID,
+			URL:          m.URL,
+			CanonicalURL: m.CanonicalURL,
+			ImageURL:     m.ImageURL,
+			Title:        m.Subject,
+			Content:      m.Content,
+			Excerpt:      m.Excerpt,
+			PublishedAt:  m.ReceivedAt,
+		}
+		if err := dropRepeatedLink(ctx, tx, feedID, &article); err != nil {
+			return "", err
+		}
+		if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
+			return "", err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE held_emails SET done_at = now() WHERE id = $1`, m.ID); err != nil {
+			return "", err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM newsletter_blocks WHERE user_id = $1 AND sender = $2`, userID, h.Sender); err != nil {
 		return "", err
@@ -250,7 +276,8 @@ func (r *NewsletterRepository) FollowHeld(ctx context.Context, userID, id string
 // BlockHeld is Block: it adds the held email id's sender to userID's
 // blocks, so their mail is dropped, and deletes the sender's held mail.
 // rss.ErrSenderHasFeed when the reader has a feed for the sender (they
-// unfollow it instead) and rss.ErrCannotFollow for mail from the reader
+// unfollow it instead), and rss.ErrCannotBlock for mail that failed
+// authentication (its From may be a real sender's) or from the reader
 // themselves; rss.ErrNoRecord when the email is expired, another reader's,
 // or there's none.
 func (r *NewsletterRepository) BlockHeld(ctx context.Context, userID, id string) error {
@@ -272,8 +299,8 @@ func (r *NewsletterRepository) BlockHeld(ctx context.Context, userID, id string)
 	switch {
 	case h.FeedID != "":
 		return rss.ErrSenderHasFeed
-	case h.FromReader:
-		return rss.ErrCannotFollow
+	case h.Unverified || h.FromReader:
+		return rss.ErrCannotBlock
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO newsletter_blocks (user_id, sender) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, h.Sender); err != nil {
 		return err

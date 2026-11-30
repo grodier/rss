@@ -26,7 +26,7 @@ func held(kind rss.HeldKind, sender, address, messageID string) rss.NewsletterDe
 		Kind:        kind,
 		FromName:    "Sender " + messageID,
 		FromAddress: address,
-		OrgDomain:   rss.OrgDomain(address),
+		ConfirmKey:  rss.ConfirmKey(address),
 		Reason:      "No unsubscribe header; verdict=pass",
 	}
 	if kind == rss.HeldConfirmation {
@@ -95,6 +95,16 @@ func TestHeldBlockedSenderFirst(t *testing.T) {
 		t.Fatalf("BlockedSenders = %+v, %v", blocked, err)
 	}
 
+	// A hand-forward naming the sender is the reader's own choice.
+	forward := decision("spam@spam.example", "b5")
+	forward.Kind, forward.UpdatesFeed = "manual_forward", false
+	if got := save(t, db, userID, time.Now(), forward); got != rss.OutcomeNewsletter {
+		t.Errorf("a hand-forward of a blocked sender: outcome %q, want newsletter", got)
+	}
+	if _, err := db.Exec(`DELETE FROM feeds WHERE owner_id = $1`, userID); err != nil {
+		t.Fatal(err)
+	}
+
 	// Unblock lets it through.
 	if err := repo.Unblock(t.Context(), userID, "spam@spam.example"); err != nil {
 		t.Fatalf("Unblock: %v", err)
@@ -129,6 +139,13 @@ func TestHeldFailedAuthentication(t *testing.T) {
 	if _, err := NewNewsletterRepository(db).FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
 		t.Errorf("FollowHeld on unverified mail: %v, want rss.ErrCannotFollow", err)
 	}
+	// Its From may be a real sender's: blocking it would block them.
+	if h[0].CanBlock() {
+		t.Error("unverified mail can be blocked")
+	}
+	if err := NewNewsletterRepository(db).BlockHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotBlock) {
+		t.Errorf("BlockHeld on unverified mail: %v, want rss.ErrCannotBlock", err)
+	}
 }
 
 func TestHeldGmailForwarding(t *testing.T) {
@@ -154,10 +171,12 @@ func TestHeldGmailForwarding(t *testing.T) {
 func TestHeldConfirmations(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
 	userID := newTestUser(t, db)
 
-	// Substack's confirmation comes from substack.com, Mailchimp's from the
-	// publisher's domain; both may carry list headers.
+	// Substack's confirmation comes from the publication's substack.com
+	// address, Mailchimp's from the publisher's domain; both may carry list
+	// headers.
 	substack := held(rss.HeldConfirmation, "morningledger@substack.com", "morningledger@substack.com", "c1")
 	substack.StartsFeed = true
 	mailchimp := held(rss.HeldConfirmation, "hello@fieldnotes.example", "hello@fieldnotes.example", "c2")
@@ -171,51 +190,68 @@ func TestHeldConfirmations(t *testing.T) {
 		t.Fatalf("held = %+v, want both confirmations and no feeds", h)
 	}
 	for _, e := range h {
-		if e.Kind != rss.HeldConfirmation || !strings.HasPrefix(e.ActionURL, "https://") {
-			t.Errorf("held %+v, want a confirmation with its link", e)
+		if e.Kind != rss.HeldConfirmation || !strings.HasPrefix(e.ActionURL, "https://") || e.CanFollow() {
+			t.Errorf("held %+v, want a confirmation with its link, without Follow sender", e)
 		}
 	}
-
 	// A confirmation's newsletter comes once it's confirmed: Follow sender
 	// isn't for it.
-	if _, err := NewNewsletterRepository(db).FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
+	if _, err := repo.FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
 		t.Errorf("FollowHeld on a confirmation: %v, want rss.ErrCannotFollow", err)
 	}
-	if h[0].CanFollow() {
-		t.Error("a confirmation can be followed")
-	}
 
-	// The newsletter arrives from another substack.com address: Field Notes'
-	// confirmation still waits, The Morning Ledger's is done.
-	issue := decision("ledger.substack.com", "c3")
-	issue.Hold.OrgDomain = "substack.com"
-	issue.Fields.SenderAddress = "morningledger@substack.com"
-	if got := save(t, db, userID, time.Now(), issue); got != rss.OutcomeNewsletter {
-		t.Fatalf("the newsletter: outcome %q", got)
+	// Field Notes' newsletter arrives from another fieldnotes.example
+	// address (its domain matches), and another Substack newsletter: The
+	// Morning Ledger's confirmation still waits, as substack.com is shared.
+	fieldNotes := decision("list.fieldnotes.example", "c3")
+	fieldNotes.Fields.SenderAddress = "news@fieldnotes.example"
+	fieldNotes.Hold.ConfirmKey = rss.ConfirmKey("news@fieldnotes.example")
+	other := decision("dispatch@substack.com", "c4")
+	other.Fields.SenderAddress = "dispatch@substack.com"
+	other.Hold.ConfirmKey = rss.ConfirmKey("dispatch@substack.com")
+	for _, d := range []rss.NewsletterDecision{fieldNotes, other} {
+		if got := save(t, db, userID, time.Now(), d); got != rss.OutcomeNewsletter {
+			t.Fatalf("%s: outcome %q", d.Sender, got)
+		}
 	}
 	h = heldEmails(t, db, userID)
-	if len(h) != 1 || h[0].FromAddress != "hello@fieldnotes.example" {
-		t.Errorf("held = %+v, want only Field Notes' confirmation", h)
+	if len(h) != 1 || h[0].FromAddress != "morningledger@substack.com" {
+		t.Fatalf("held = %+v, want only The Morning Ledger's confirmation", h)
+	}
+
+	// Another Substack publication's confirmation is still held as one.
+	another := held(rss.HeldConfirmation, "weekly@substack.com", "weekly@substack.com", "c5")
+	if got := save(t, db, userID, time.Now(), another); got != rss.OutcomeHeld {
+		t.Errorf("another Substack confirmation: outcome %q", got)
+	}
+	// The Morning Ledger's own newsletter marks its confirmation done.
+	ledger := decision("ledger.substack.com", "c6")
+	ledger.Fields.SenderAddress = "morningledger@substack.com"
+	ledger.Hold.ConfirmKey = rss.ConfirmKey("morningledger@substack.com")
+	save(t, db, userID, time.Now(), ledger)
+	h = heldEmails(t, db, userID)
+	if len(h) != 1 || h[0].FromAddress != "weekly@substack.com" || h[0].Kind != rss.HeldConfirmation {
+		t.Fatalf("held = %+v, want only the other publication's confirmation", h)
 	}
 
 	// A confirmation from a domain the reader already has a newsletter from
 	// isn't held as a confirmation: it's a newsletter when it may start a
-	// feed, else other mail.
-	again := held(rss.HeldConfirmation, "other@substack.com", "other@substack.com", "c4")
+	// feed, else other mail, without its link.
+	again := held(rss.HeldConfirmation, "other@fieldnotes.example", "other@fieldnotes.example", "c7")
 	if got := save(t, db, userID, time.Now(), again); got != rss.OutcomeHeld {
 		t.Errorf("a confirmation from a followed domain: outcome %q, want held", got)
 	}
-	again2 := held(rss.HeldConfirmation, "third@substack.com", "third@substack.com", "c5")
+	again2 := held(rss.HeldConfirmation, "third@fieldnotes.example", "third@fieldnotes.example", "c8")
 	again2.StartsFeed = true
 	if got := save(t, db, userID, time.Now(), again2); got != rss.OutcomeNewsletter {
 		t.Errorf("a confirmation from a followed domain with list headers: outcome %q, want newsletter", got)
 	}
-	var kind, reason string
-	if err := db.QueryRow(`SELECT kind, reason FROM held_emails WHERE user_id = $1 AND sender = 'other@substack.com'`, userID).Scan(&kind, &reason); err != nil {
+	var kind, reason, action string
+	if err := db.QueryRow(`SELECT kind, reason, action_url FROM held_emails WHERE user_id = $1 AND sender = 'other@fieldnotes.example'`, userID).Scan(&kind, &reason, &action); err != nil {
 		t.Fatal(err)
 	}
-	if kind != string(rss.HeldOther) || !strings.Contains(reason, "a newsletter feed has its domain") {
-		t.Errorf("held as %q (%q), want other mail saying why", kind, reason)
+	if kind != string(rss.HeldOther) || action != "" || !strings.Contains(reason, "a newsletter feed has its domain") {
+		t.Errorf("held as %q (%q, link %q), want other mail without its link, saying why", kind, reason, action)
 	}
 }
 
@@ -247,6 +283,14 @@ func TestHeldFollowSender(t *testing.T) {
 	repo := NewNewsletterRepository(db)
 	userID := newTestUser(t, db)
 
+	// Two emails from the sender, one with a view-online link, and one that
+	// failed authentication under its name.
+	earlier := held(rss.HeldOther, "friend@friends.example", "friend@friends.example", "s0")
+	earlier.Article.URL, earlier.Article.CanonicalURL = "https://friends.example/p/1", "https://friends.example/p/1"
+	save(t, db, userID, time.Now().Add(-time.Hour), earlier)
+	forged := held(rss.HeldOther, "friend@friends.example", "friend@friends.example", "s0f")
+	forged.HoldNow, forged.Hold.Unverified = true, true
+	save(t, db, userID, time.Now().Add(-time.Minute), forged)
 	save(t, db, userID, time.Now(), held(rss.HeldOther, "friend@friends.example", "friend@friends.example", "s1"))
 	h := heldEmails(t, db, userID)
 	feedID, err := repo.FollowHeld(t.Context(), userID, h[0].ID)
@@ -258,8 +302,21 @@ func TestHeldFollowSender(t *testing.T) {
 	if !ok || f.ID != feedID || f.Title != "Sender s1" || f.SenderAddress != "friend@friends.example" {
 		t.Fatalf("feeds = %+v, want the sender's feed titled with its name", feeds)
 	}
-	if articleCount(t, db, userID) != 1 || len(heldEmails(t, db, userID)) != 0 {
-		t.Error("want the email as the feed's first article, and no longer waiting")
+	// Both verified emails are its articles, the link kept; the forged one
+	// still waits.
+	if n := articleCount(t, db, userID); n != 2 {
+		t.Errorf("%d articles, want both verified emails", n)
+	}
+	var links int
+	db.QueryRow(`SELECT count(*) FROM articles WHERE feed_id = $1 AND url = 'https://friends.example/p/1'`, feedID).Scan(&links)
+	if links != 1 {
+		t.Error("the view-online link was lost")
+	}
+	if left := heldEmails(t, db, userID); len(left) != 1 || !left[0].Unverified {
+		t.Errorf("left = %+v, want only the unverified email", left)
+	}
+	if _, err := db.Exec(`DELETE FROM held_emails WHERE user_id = $1`, userID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := repo.FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrNoRecord) {
 		t.Errorf("FollowHeld twice: %v, want rss.ErrNoRecord", err)
@@ -305,8 +362,19 @@ func TestHeldFromTheReader(t *testing.T) {
 	if _, err := repo.FollowHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
 		t.Errorf("FollowHeld: %v, want rss.ErrCannotFollow", err)
 	}
-	if err := repo.BlockHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotFollow) {
-		t.Errorf("BlockHeld: %v, want rss.ErrCannotFollow", err)
+	if err := repo.BlockHeld(t.Context(), userID, h[0].ID); !errors.Is(err, rss.ErrCannotBlock) {
+		t.Errorf("BlockHeld: %v, want rss.ErrCannotBlock", err)
+	}
+
+	// The reader's post to a mailing list is keyed by the list, but it's
+	// still from the reader.
+	onList := held(rss.HeldOther, "list.inbox.example", email, "o2")
+	onList.HoldNow = true
+	save(t, db, userID, time.Now(), onList)
+	for _, h := range heldEmails(t, db, userID) {
+		if h.Sender == "list.inbox.example" && (!h.FromReader || h.CanFollow() || h.CanBlock()) {
+			t.Errorf("held = %+v, want the reader's own mail, though keyed by the list", h)
+		}
 	}
 }
 

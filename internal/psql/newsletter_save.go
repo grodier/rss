@@ -14,22 +14,24 @@ import (
 // and is returned as it is. Otherwise it first deletes the reader's expired
 // held mail (deleteExpiredHeld), then the first that applies:
 //
-//  1. The reader blocked d.Sender: nothing, as rss.OutcomeBlocked.
+//  1. The reader blocked d.Sender, and it isn't a hand-forward: nothing, as
+//     rss.OutcomeBlocked.
 //  2. d.HoldNow: held as d.Hold says, as rss.OutcomeFailedAuth when it's
 //     unverified, else rss.OutcomeHeld.
 //  3. The reader has a feed for d.Sender: an article of it, as
 //     rss.OutcomeNewsletter, or nothing, as rss.OutcomeMuted, when they've
 //     unfollowed it. A manual forward ends here or below, never held.
 //  4. A confirmation when none of the reader's newsletter feeds has a
-//     sender address with the same organizational domain as its From: held
-//     as a confirmation, as rss.OutcomeHeld. A platform's confirmation and
-//     its newsletter usually have different senders, so it's by domain.
+//     sender address with its rss.ConfirmKey: held as a confirmation, as
+//     rss.OutcomeHeld. A platform's confirmation and its newsletter usually
+//     have different senders, so it's by organizational domain, except on
+//     shared sending domains, where it's by address.
 //  5. d.StartsFeed: a new feed the reader follows, with this email as its
 //     first article, as rss.OutcomeNewsletter.
 //  6. Otherwise held as other mail, as rss.OutcomeHeld.
 //
 // An article from a sender (not a manual forward) marks the reader's held
-// confirmations from its organizational domain done: the newsletter they
+// confirmations with its rss.ConfirmKey done: the newsletter they
 // confirmed has arrived. When d.UpdatesFeed, the feed's fields take
 // d.Fields and its note d.Note with how it was sorted. The article is placed
 // as news at its PublishedAt, the time received (placeAsNews), never as
@@ -79,9 +81,12 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 
 // sortNewsletter is SaveNewsletter's rules, in its transaction.
 func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.NewsletterDecision) (rss.Outcome, error) {
+	// A hand-forward is the reader's own choice, so it gets through a block
+	// of the sender it names.
 	var blocked bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM newsletter_blocks WHERE user_id = $1 AND sender = $2)`,
-		userID, d.Sender).Scan(&blocked); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT $3 <> 'manual_forward'
+			AND EXISTS (SELECT 1 FROM newsletter_blocks WHERE user_id = $1 AND sender = $2)`,
+		userID, d.Sender, d.Kind).Scan(&blocked); err != nil {
 		return "", err
 	}
 	if blocked {
@@ -102,14 +107,14 @@ func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.Newsle
 	default:
 		hold := d.Hold
 		if hold.Kind == rss.HeldConfirmation {
-			follows, err := followsDomain(ctx, tx, userID, hold.OrgDomain)
+			follows, err := followsConfirmKey(ctx, tx, userID, hold.ConfirmKey)
 			if err != nil {
 				return "", err
 			}
 			if !follows {
 				return holdEmail(ctx, tx, userID, d, hold)
 			}
-			hold.Kind = rss.HeldOther
+			hold.Kind, hold.ActionURL = rss.HeldOther, ""
 			hold.Reason += "; a newsletter feed has its domain"
 		}
 		if !d.StartsFeed {
@@ -125,30 +130,38 @@ func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.Newsle
 		if err := updateNewsletterFeed(ctx, tx, feedID, d.Fields, d.Note+" sorted="+sorted); err != nil {
 			return "", err
 		}
-		if err := confirmationsDone(ctx, tx, userID, d.Hold.OrgDomain); err != nil {
+		if err := confirmationsDone(ctx, tx, userID, d.Hold.ConfirmKey); err != nil {
 			return "", err
 		}
 	}
 	article := d.Article
-	if article.CanonicalURL != "" {
-		// A view-online link an earlier issue of this feed already has isn't
-		// this issue's own page (a "latest issue" or app link): kept, it
-		// would make the issues copies of each other, and the later ones
-		// would collapse behind the first.
-		var repeated bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM articles
-				WHERE feed_id = $1 AND canonical_url = $2 AND external_id <> $3)`,
-			feedID, article.CanonicalURL, article.ExternalID).Scan(&repeated); err != nil {
-			return "", err
-		}
-		if repeated {
-			article.URL, article.CanonicalURL = "", ""
-		}
+	if err := dropRepeatedLink(ctx, tx, feedID, &article); err != nil {
+		return "", err
 	}
 	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
 		return "", err
 	}
 	return rss.OutcomeNewsletter, nil
+}
+
+// dropRepeatedLink drops a's view-online link when an earlier issue of
+// feedID already has it: it isn't this issue's own page (a "latest issue"
+// or app link), and kept it would make the issues copies of each other, so
+// the later ones would collapse behind the first.
+func dropRepeatedLink(ctx context.Context, q querier, feedID string, a *rss.Article) error {
+	if a.CanonicalURL == "" {
+		return nil
+	}
+	var repeated bool
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM articles
+			WHERE feed_id = $1 AND canonical_url = $2 AND external_id <> $3)`,
+		feedID, a.CanonicalURL, a.ExternalID).Scan(&repeated); err != nil {
+		return err
+	}
+	if repeated {
+		a.URL, a.CanonicalURL = "", ""
+	}
+	return nil
 }
 
 // ownedFeed returns userID's newsletter feed for sender, locked for this

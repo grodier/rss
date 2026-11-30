@@ -56,6 +56,9 @@ var (
 	// ErrCannotFollow is Follow sender on a held email that can't make a
 	// feed (see HeldEmail.CanFollow).
 	ErrCannotFollow = errors.New("rss: this email's sender can't be followed")
+	// ErrCannotBlock is Block on a held email whose sender can't be blocked
+	// (see HeldEmail.CanBlock), other than one with a feed.
+	ErrCannotBlock = errors.New("rss: this email's sender can't be blocked")
 	// ErrSenderHasFeed is Block on a sender the reader has a feed for, which
 	// unfollowing stops instead.
 	ErrSenderHasFeed = errors.New("rss: the sender has a feed")
@@ -168,10 +171,10 @@ type NewsletterHold struct {
 	Kind        HeldKind
 	FromName    string
 	FromAddress string
-	// OrgDomain is From's organizational domain (OrgDomain), which the store
-	// compares with the reader's newsletter feeds' and held confirmations'.
-	OrgDomain string
-	ActionURL string // a confirmation's link to open, "" when there's none
+	// ConfirmKey is how the store matches a confirmation with the reader's
+	// newsletters (rss.ConfirmKey of From).
+	ConfirmKey string
+	ActionURL  string // a confirmation's link to open, "" when there's none
 	// Reason is why it's held and how it was authenticated, for debug mode;
 	// never its subject or body.
 	Reason string
@@ -211,11 +214,15 @@ type HeldEmail struct {
 	Excerpt     string
 	ImageURL    string
 	Content     string // the email's HTML: render it only through sanitize.Email
-	ExternalID  string // as Article.ExternalID, for the article Follow sender makes
-	ActionURL   string
-	Reason      string // for debug mode
-	Unverified  bool
-	ReceivedAt  time.Time
+	// ExternalID, URL and CanonicalURL are as Article's, for the article
+	// Follow sender makes.
+	ExternalID   string
+	URL          string
+	CanonicalURL string
+	ActionURL    string
+	Reason       string // for debug mode
+	Unverified   bool
+	ReceivedAt   time.Time
 	// FeedID is the reader's newsletter feed for Sender, "" when they have
 	// none: then the email offers Go to its feed instead of Follow sender
 	// and Block.
@@ -251,16 +258,44 @@ func (h HeldEmail) CanFollow() bool {
 	return h.Kind == HeldOther && !h.Unverified && h.FeedID == "" && !h.FromReader
 }
 
-// CanBlock reports whether Block is offered: the sender has no feed (one
-// with a feed is stopped by unfollowing it) and isn't the reader.
+// CanBlock reports whether Block is offered: the sender passed
+// authentication (a forger could otherwise get a real sender blocked), has
+// no feed (one with a feed is stopped by unfollowing it) and isn't the
+// reader.
 func (h HeldEmail) CanBlock() bool {
-	return h.FeedID == "" && !h.FromReader
+	return !h.Unverified && h.FeedID == "" && !h.FromReader
 }
 
 // BlockedSender is a sender a reader blocked (a newsletter_blocks row).
 type BlockedSender struct {
 	Sender    string
 	BlockedAt time.Time
+}
+
+// sharedSendingDomains are organizational domains many unrelated senders
+// mail from: newsletter platforms and personal mail providers. On them, a
+// domain says nothing about which newsletter a confirmation is for.
+var sharedSendingDomains = map[string]bool{
+	"substack.com": true, "beehiiv.com": true, "ghost.io": true, "buttondown.email": true, "buttondown.com": true,
+	"mcsv.net": true, "mailchimp.com": true, "mailchimpapp.net": true, "list-manage.com": true,
+	"convertkit.com": true, "kit.com": true, "ck.page": true, "mailerlite.com": true, "brevo.com": true,
+	"sendinblue.com": true, "sendgrid.net": true, "mailgun.org": true, "amazonses.com": true,
+	"gmail.com": true, "googlemail.com": true, "outlook.com": true, "hotmail.com": true, "live.com": true,
+	"yahoo.com": true, "icloud.com": true, "me.com": true, "proton.me": true, "protonmail.com": true, "fastmail.com": true,
+}
+
+// ConfirmKey returns what matches a confirmation from addr with a newsletter
+// (#833): its organizational domain (OrgDomain), since a platform's
+// confirmation and its newsletter usually come from different addresses;
+// but addr itself, lowercased, on a shared sending domain, where the domain
+// would match every newsletter on the platform. "" for an address without
+// a domain.
+func ConfirmKey(addr string) string {
+	d := OrgDomain(addr)
+	if sharedSendingDomains[d] {
+		return strings.ToLower(strings.TrimSpace(addr))
+	}
+	return d
 }
 
 // OrgDomain returns the organizational domain of an address's or a

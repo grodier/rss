@@ -1,6 +1,7 @@
 // Package fetch is the only way the app makes outbound HTTP requests to
-// user-influenced URLs. It blocks private and internal addresses, limits
-// redirects, response size and time.
+// user-influenced URLs: GETs, and the form POST of a one-click unsubscribe.
+// It blocks private and internal addresses, limits redirects, response size
+// and time.
 package fetch
 
 import (
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -135,6 +137,41 @@ func (c *Client) Get(ctx context.Context, rawURL string, header http.Header) (*R
 	req.Header.Set("User-Agent", c.opts.UserAgent)
 	req.Header.Set("Accept", acceptHeader)
 
+	return c.do(req)
+}
+
+// PostForm posts form to rawURL as application/x-www-form-urlencoded, with
+// Get's protections (the address check, the size and time limits), and
+// answers a redirect with the 3xx itself rather than following it, as
+// RFC 8058's one-click unsubscribe requires. Like Get, a non-2xx status is
+// returned as a Response, not an error.
+func (c *Client) PostForm(ctx context.Context, rawURL string, form url.Values) (*Response, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("fetch: %w", err)
+	}
+	if err := checkURL(u); err != nil {
+		return nil, err
+	}
+
+	ctx = context.WithValue(ctx, noRedirectsKey{}, true)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("fetch: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", c.opts.UserAgent)
+
+	return c.do(req)
+}
+
+// noRedirectsKey marks a request's context so checkRedirect stops at the
+// first redirect: the client's policy is shared by every request, and only
+// PostForm's refuse to follow.
+type noRedirectsKey struct{}
+
+// do sends req and reads its body, up to the size limit.
+func (c *Client) do(req *http.Request) (*Response, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
@@ -158,6 +195,9 @@ func (c *Client) Get(ctx context.Context, rawURL string, header http.Header) (*R
 }
 
 func (c *Client) checkRedirect(req *http.Request, via []*http.Request) error {
+	if noRedirects, _ := req.Context().Value(noRedirectsKey{}).(bool); noRedirects {
+		return http.ErrUseLastResponse
+	}
 	// via holds the requests already made, so this allows exactly
 	// MaxRedirects redirects.
 	if len(via) > c.opts.MaxRedirects {

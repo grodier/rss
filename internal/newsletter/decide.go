@@ -28,9 +28,10 @@ import (
 //     as other mail (HoldNow). It never makes or joins a feed.
 //  5. Anything else is for the store: an article of the reader's feed for
 //     its Sender (a manual forward's is the forwarded block's sender), which
-//     it may start when it's a newsletter, a manual forward, or a
-//     confirmation carrying List-Unsubscribe or List-Id; else it's held, as
-//     a confirmation (with its link) or other mail.
+//     it may start when it's a newsletter or a manual forward; else it's
+//     held, as a confirmation (with its link) or other mail. A confirmation
+//     never starts a feed, list headers or not: it waits for the reader,
+//     and its newsletter starts the feed once it's confirmed.
 //
 // Its fields follow the email unless it's a manual forward, whose From is
 // the reader. The unsubscribe fields come only from an email sent to
@@ -72,8 +73,7 @@ func Decide(e rss.Email, readerEmail, address string, receivedAt time.Time) rss.
 		d.Hold.Reason = "From the reader's own address; verdict=" + string(v)
 		return d
 	}
-	d.StartsFeed = k == Newsletter || k == ManualForward ||
-		(k == Confirmation && (e.ListUnsubscribe != "" || e.ListID != ""))
+	d.StartsFeed = k == Newsletter || k == ManualForward
 	d.FeedTitle = feedTitle(e, k)
 	d.UpdatesFeed = k != ManualForward
 	if d.UpdatesFeed {

@@ -45,6 +45,15 @@ func TestParseInput(t *testing.T) {
 		{"https://old.reddit.com:8443/r/golang", "https://www.reddit.com:8443/r/golang"},
 		{"music.youtube.com/x", "https://music.youtube.com/x"},
 		{"staff.tumblr.com", "https://staff.tumblr.com/"},
+		// Handles: the fediverse, Bluesky and Reddit.
+		{"@bob@mastodon.social", "https://mastodon.social/@bob"},
+		{" @Bob@Mastodon.Social ", "https://mastodon.social/@Bob"},
+		{"@alice.bsky.social", "https://bsky.app/profile/alice.bsky.social"},
+		{"@npr.org", "https://bsky.app/profile/npr.org"},
+		{"r/golang", "https://www.reddit.com/r/golang"},
+		{"/r/golang", "https://www.reddit.com/r/golang"},
+		{"u/spez", "https://www.reddit.com/user/spez"},
+		{"/u/spez", "https://www.reddit.com/user/spez"},
 
 		{"hacker news", ""},
 		{"example.com/a b", ""},
@@ -78,6 +87,20 @@ func TestParseInput(t *testing.T) {
 		{"www.newsletters", ""},
 		{"https://WWW.newsletters/", ""},
 		{"www.com", ""},
+		// Not handles: no platform, an invalid host or name, an email address.
+		{"@bob", ""},
+		{"@bob@localhost", ""},
+		{"@bob@127.0.0.1", ""},
+		{"@bob@", ""},
+		{"@@mastodon.social", ""},
+		{"@bob@mastodon.social/x", ""},
+		{"@bob.@mastodon.social", ""},
+		{"@" + strings.Repeat("b", 65) + "@mastodon.social", ""},
+		{"bob@mastodon.social", ""},
+		{"r/", ""},
+		{"r/go lang", ""},
+		{"r/golang.", ""},
+		{"@alice.", ""},
 	}
 	for _, tt := range tests {
 		got, err := ParseInput(tt.in)

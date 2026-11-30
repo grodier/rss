@@ -341,6 +341,9 @@ Planned in #50 (issues #51–#67).
   The input has `autocapitalize="none" autocorrect="off" spellcheck="false"` and `enterkeyhint="search"`, and keeps `type="search"`; the Saved page's search box keeps spellcheck, since it searches article text.
   Only whitespace next to `.`, `/` or `:` is removed (`npr. org`, `https: //npr.org`); any other whitespace still means the query isn't an address, so free text such as `news on npr.org` isn't glued into one.
   The query shown back stays as typed; only the lookup offer and the site-key match use the cleaned-up address.
+  Handles are the third kind of input (#853): `ParseInput` turns one into its profile's address, so Look up, the site-key match and imports take a handle wherever they take an address, and the Look up row shows the address it will fetch ("Look up mastodon.social/@bob"), which teaches it.
+  Only forms that can't be read another way count: `@name@host` is the fediverse, at Mastodon's `https://host/@name` (servers using another path need WebFinger, in the backlog); `@handle` with a dot is Bluesky, at `https://bsky.app/profile/handle`, even `@npr.org`, whose Look up row shows where it goes so a reader who meant the website can type `npr.org`; `r/name` and `u/name`, with or without a leading `/`, are Reddit.
+  `@name` with no dot isn't a handle, since X, Threads, Instagram, YouTube and others all use it, and `name@host` without the leading `@` reads as an email address and stays refused.
 - **Search updates as you type by fetching the page itself** (#449): no new route; `live-search.ts` fetches `/discover?q=…` and swaps in the page's results container, as infinite scroll does with the next page, so its markup lives in one template.
   The cost is a heavier response than a list of names (3–14 KB with about 1,300 sites and feeds locally; timings are in the watchlist's "Search scans with `ILIKE`").
   A request goes out about 250 ms after the last keystroke, from 2 characters, aborting any still in flight; an empty box shows the empty page without a request.
@@ -688,6 +691,9 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   Rejected: holding every new sender until the reader follows it (a waiting list that feels like an inbox), and refusing other mail (a misjudged newsletter would be lost without a trace).
 - **A confirmation is matched with newsletters by organizational domain, except on shared sending domains** (#833's review, revising the issue's "by domain"): a platform's confirmation and its newsletter usually come from different addresses on the publisher's domain, but on Substack, beehiiv, Mailchimp's domains and the like, and on personal mail providers, one domain is many unrelated senders, so there they're matched by address (`rss.ConfirmKey`).
   By domain alone, one followed Substack newsletter would turn every later Substack confirmation into other mail, and any Substack issue would mark every waiting Substack confirmation done.
+- **A confirmation never starts a feed, whatever its headers** (#833's follow-up, after the owner found one in their timeline): #829 let a confirmation carrying `List-Unsubscribe` or `List-Id` start a feed while only testers had access, which put it in the timeline as an article, and #833's holding replaced that.
+  A confirmation from a domain the reader already has a newsletter from is other mail, not a new feed; a newsletter issue whose subject happens to read as a confirmation waits too, until the next issue starts the feed and marks it done.
+  The confirmations #829 had already saved as articles were left as they are: only testers had newsletters, and the one found was cleared by hand rather than by a migration.
 - **A hand-forward gets through a block of the sender it names** (#833's review): forwarding is the reader's own choice.
 - **Confirmations are never clicked for the reader** (#833): anyone who knew the address could then sign them up to anything.
   Readwise clicks Gmail's forwarding confirmation; here its link is shown for the reader to open, since it has no code (#869).
@@ -728,6 +734,12 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   We never GET an unsubscribe link, which is what RFC 8058 exists to stop.
   Blocks are only for senders without a feed (other mail, #833), so one mechanism covers each case, and the Blocked senders page lists both with a way to undo each.
   A newsletter forwarded from the reader's own inbox is never unsubscribed from here: its unsubscribe link belongs to their inbox, so the feed is marked as forwarded and unfollowing only stops it in Paper Round (#829, #835).
+  Unfollowing a newsletter always confirms first, Edit subscription's Unfollow included, so the unsubscribe is always offered (#835); a `mailto:`-only unsubscribe isn't used, since it would be sent from the reader's own address, not the subscribed one.
+  A failed unsubscribe (no answer, an error status or a redirect, which RFC 8058 forbids following) still unfollows, and the flash says its mail will be dropped instead (#835).
+- **Unfollowing a newsletter confirms with "Also unsubscribe from <name>", ticked, under its row** (#835, the owner's pick, option A of three at its design checkpoint).
+  The page keeps one Unfollow, as every unfollow confirmation does, and the unsubscribe is a choice the reader sees and can untick, ticked so leaving the list is the easy path.
+  Where we can't unsubscribe, a line takes its place: a text link "Unsubscribe on <host> ↗" for a link-only sender (not a button, so Unfollow stays the page's only action besides Cancel), the forwarded line, or that its emails will be dropped.
+  Rejected: two buttons, "Unsubscribe and unfollow" and "Just unfollow" (three buttons, wrapping on phones), and one button that always unsubscribes when it can (it takes away muting without leaving the list).
 - **Replying opens the reader's own mail app** (#832): a `mailto:` link to the newsletter's Reply-To.
   No reader we looked at sends replies; sending from the app would make every address a way to send mail, and replies to replies would come back as articles.
 - **A newsletter reads like everything else, marked only by an envelope after its name** (#832, the owner's picks at its design checkpoint: prototype A's article page and prototype B's My feeds, of three prototypes).

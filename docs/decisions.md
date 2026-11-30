@@ -690,7 +690,7 @@ Where newsletters live was revised before building, with #862 (see "Newsletters 
   By domain alone, one followed Substack newsletter would turn every later Substack confirmation into other mail, and any Substack issue would mark every waiting Substack confirmation done.
 - **A confirmation never starts a feed, whatever its headers** (#833's follow-up, after the owner found one in their timeline): #829 let a confirmation carrying `List-Unsubscribe` or `List-Id` start a feed while only testers had access, which put it in the timeline as an article, and #833's holding replaced that.
   A confirmation from a domain the reader already has a newsletter from is other mail, not a new feed; a newsletter issue whose subject happens to read as a confirmation waits too, until the next issue starts the feed and marks it done.
-  Migration 36 moved the confirmations #829 had saved as articles: one that alone made its feed is held (and its feed deleted, so the newsletter starts it again once confirmed), and one followed by issues, so confirmed, is deleted.
+  The confirmations #829 had already saved as articles were left as they are: only testers had newsletters, and the one found was cleared by hand rather than by a migration.
 - **A hand-forward gets through a block of the sender it names** (#833's review): forwarding is the reader's own choice.
 - **Confirmations are never clicked for the reader** (#833): anyone who knew the address could then sign them up to anything.
   Readwise clicks Gmail's forwarding confirmation; here its link is shown for the reader to open, since it has no code (#869).

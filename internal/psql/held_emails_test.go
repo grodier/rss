@@ -451,7 +451,7 @@ func TestHeldExpiry(t *testing.T) {
 
 	// Done (dismissed or confirmed) leaves the page; done twice is fine.
 	for range 2 {
-		if err := repo.HeldDone(t.Context(), userID, dismissed); err != nil {
+		if _, err := repo.HeldDone(t.Context(), userID, dismissed); err != nil {
 			t.Fatalf("HeldDone: %v", err)
 		}
 	}
@@ -480,7 +480,7 @@ func TestHeldExpiry(t *testing.T) {
 	if _, err := repo.HeldEmail(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
 		t.Errorf("HeldEmail of another reader's: %v, want rss.ErrNoRecord", err)
 	}
-	if err := repo.HeldDone(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
+	if _, err := repo.HeldDone(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
 		t.Errorf("HeldDone of another reader's: %v, want rss.ErrNoRecord", err)
 	}
 }
@@ -536,8 +536,11 @@ func TestHeldConfirmationStates(t *testing.T) {
 		t.Fatalf("after HeldOpened: %+v, %v; want it waiting, opened", h, err)
 	}
 
-	// ✕ hides the one not yet opened; the opened one isn't marked.
-	if err := repo.HideConfirmationNotice(t.Context(), userID); err != nil {
+	// One arrives after the notice showed Ledger's, before ✕.
+	save(t, db, userID, time.Now(), held(rss.HeldConfirmation, "hello@weekly.example", "hello@weekly.example", "s5"))
+	// ✕ hides what the notice showed (received by Ledger's): not the
+	// opened one, nor the one that arrived since.
+	if err := repo.HideConfirmationNotice(t.Context(), userID, ledger.ReceivedAt); err != nil {
 		t.Fatalf("HideConfirmationNotice: %v", err)
 	}
 	for _, h := range waiting() {
@@ -545,10 +548,31 @@ func TestHeldConfirmationStates(t *testing.T) {
 			t.Errorf("%s: hidden = %v, want %v", h.FromAddress, hidden, h.ID == ledger.ID)
 		}
 	}
-	// One arriving after ✕ isn't hidden.
-	save(t, db, userID, time.Now(), held(rss.HeldConfirmation, "hello@weekly.example", "hello@weekly.example", "s5"))
-	if w := waiting(); len(w) != 3 || w[0].FromAddress != "hello@weekly.example" || !w[0].NoticeHiddenAt.IsZero() {
-		t.Errorf("waiting = %+v, want the new confirmation first, not hidden", w)
+
+	// Dismissed twice is fine, and says what it was.
+	weekly := waiting()[0]
+	for range 2 {
+		h, err := repo.HeldDone(t.Context(), userID, weekly.ID)
+		if err != nil || h.Kind != rss.HeldConfirmation || h.Name() != weekly.Name() || h.ActionURL != weekly.ActionURL {
+			t.Fatalf("HeldDone: %+v, %v; want the confirmation's kind, name and link", h, err)
+		}
+	}
+
+	// The lists leave out the emails' bodies.
+	if all := heldEmails(t, db, userID); len(all) == 0 || all[0].Content != "" {
+		t.Errorf("HeldEmails = %+v, want rows without bodies", all)
+	}
+	if one, _ := repo.HeldEmail(t.Context(), userID, ledger.ID); one.Content == "" {
+		t.Error("HeldEmail left out the body its page shows")
+	}
+
+	// Opened longer ago than rss.HeldOpenedFor, it stops waiting: its
+	// newsletter may come from an address that can't be matched to it.
+	if _, err := db.Exec(`UPDATE held_emails SET opened_at = now() - $2::interval WHERE id = $1`, ledger.ID, "25 hours"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.HeldEmail(t.Context(), userID, ledger.ID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("an opened confirmation past rss.HeldOpenedFor: %v, want rss.ErrNoRecord", err)
 	}
 
 	// Its newsletter arriving marks the opened one done.

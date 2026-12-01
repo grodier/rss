@@ -201,6 +201,13 @@ const (
 	HeldConfirmationFor = 14 * 24 * time.Hour
 )
 
+// HeldOpenedFor is how long a confirmation waits once the reader pressed
+// Confirm, as "Finish confirming", unless its newsletter arrives first:
+// enough to come back and finish, and an end to it when the newsletter
+// can't be matched to it (its sender on a shared sending domain, where
+// rss.ConfirmKey is the whole address).
+const HeldOpenedFor = 24 * time.Hour
+
 // HeldEmail is an email held for the reader (a held_emails row), with what
 // the page needs to know about its sender.
 type HeldEmail struct {

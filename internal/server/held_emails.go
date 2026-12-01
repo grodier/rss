@@ -69,20 +69,22 @@ func (s *Server) heldEmail(w http.ResponseWriter, r *http.Request) (rss.HeldEmai
 }
 
 // heldDoneHandler is Dismiss: it marks a held email done, which takes it
-// off every list, and goes back to its return_to. A confirmation's flash
-// says how to undo it, since ignoring a double opt-in link is refusing it.
+// off every list, and goes back to its return_to. Done twice (a double
+// submit, a second tab) is fine. A confirmation's flash says how to undo
+// it, since ignoring a double opt-in link is refusing it.
 func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
 	var form returnForm
 	if err := s.decodePostForm(w, r, &form); err != nil {
 		s.formErrorResponse(w, r, err)
 		return
 	}
-	h, ok := s.heldEmail(w, r)
+	id, ok := s.uuidParam(w, r, "id")
 	if !ok {
 		return
 	}
 	userID, _ := s.authenticatedUserID(r)
-	switch err := s.services.NewsletterService.HeldDone(r.Context(), userID, h.ID); {
+	h, err := s.services.NewsletterService.HeldDone(r.Context(), userID, id)
+	switch {
 	case errors.Is(err, rss.ErrNoRecord):
 		s.notFoundResponse(w, r)
 		return
@@ -100,26 +102,32 @@ func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
 
 // heldConfirmHandler is Confirm, a form posted to a new tab: it records the
 // press and sends the tab on to the email's link, the stored ActionURL,
-// never one from the form. We never open the link ourselves. A newsletter
-// confirmation is only recorded as opened, since the reader may not finish
-// on the publisher's page: it waits until its newsletter arrives (#847).
-// Gmail's forwarding confirmation is done once opened, as nothing arrives
-// to show it worked. It replaces the link's ping, which Firefox never sent.
+// never one from the form, without a Referer (as the link's noreferrer
+// did). We never open the link ourselves. A newsletter confirmation is
+// only recorded as opened, since the reader may not finish on the
+// publisher's page: it waits until its newsletter arrives, or for
+// rss.HeldOpenedFor (#847). Gmail's forwarding confirmation is done once
+// opened, as nothing arrives to show it worked; pressed again, from a tab
+// left open, it still goes to the link. It replaces the link's ping, which
+// Firefox never sent.
 func (s *Server) heldConfirmHandler(w http.ResponseWriter, r *http.Request) {
-	h, ok := s.heldEmail(w, r)
+	id, ok := s.uuidParam(w, r, "id")
 	if !ok {
 		return
 	}
-	if h.Kind == rss.HeldOther || h.ActionURL == "" {
-		s.notFoundResponse(w, r)
-		return
-	}
 	userID, _ := s.authenticatedUserID(r)
-	record := s.services.NewsletterService.HeldOpened
-	if h.Kind == rss.HeldForwarding {
-		record = s.services.NewsletterService.HeldDone
+	store := s.services.NewsletterService
+	h, err := store.HeldEmail(r.Context(), userID, id)
+	switch {
+	case err == nil && h.Kind == rss.HeldOther:
+		err = rss.ErrNoRecord // nothing to confirm
+	case err == nil && h.Kind == rss.HeldConfirmation:
+		err = store.HeldOpened(r.Context(), userID, id)
+	case err == nil, errors.Is(err, rss.ErrNoRecord):
+		// Forwarding's first press, or a held email already done.
+		h, err = store.HeldDone(r.Context(), userID, id)
 	}
-	switch err := record(r.Context(), userID, h.ID); {
+	switch {
 	case errors.Is(err, rss.ErrNoRecord):
 		s.notFoundResponse(w, r)
 		return
@@ -127,6 +135,11 @@ func (s *Server) heldConfirmHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
+	if h.Kind == rss.HeldOther || h.ActionURL == "" {
+		s.notFoundResponse(w, r)
+		return
+	}
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	http.Redirect(w, r, h.ActionURL, http.StatusSeeOther)
 }
 

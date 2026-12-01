@@ -25,6 +25,7 @@
   {{with .Newsletters}}
   <div class="notice-part notice-closable">
     <form class="notice-close" action="/settings/newsletters/notice/hide" method="post">
+      <input type="hidden" name="shown_until" value="{{$.ShownUntil}}" />
       <input type="hidden" name="return_to" value="{{$.ReturnTo}}" />
       <button class="row-icon-btn" type="submit" title="Hide from Home">{{template "icon-close"}}<span class="visually-hidden">Hide newsletter confirmations from Home</span></button>
     </form>
@@ -46,7 +47,7 @@
      newsletter and where, so several in a list are told apart; the arrow
      isn't read. Data: an rss.HeldEmail. */}}
 {{define "confirm-button"}}
-<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank">
+<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank" rel="noopener noreferrer">
   <button class="btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} {{.Name}} on {{.ActionHost}}, in a new tab</span></button>
 </form>
 {{end}}

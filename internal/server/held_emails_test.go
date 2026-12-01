@@ -173,7 +173,7 @@ func TestHeldEmailConfirmation(t *testing.T) {
 	// Confirm names its host and posts to our route in a new tab, which
 	// records it and goes on to the link; Dismiss and Block are offered.
 	assertBodyContains(t, body,
-		`<form action="/settings/newsletters/held/`+heldConfirmID+`/confirm" method="post" target="_blank">`,
+		`<form action="/settings/newsletters/held/`+heldConfirmID+`/confirm" method="post" target="_blank" rel="noopener noreferrer">`,
 		"Confirm on ledger.substack.com ↗",
 		`action="/settings/newsletters/held/`+heldConfirmID+`/done"`,
 		`action="/settings/newsletters/held/`+heldConfirmID+`/block"`)
@@ -232,6 +232,10 @@ func TestHeldDismiss(t *testing.T) {
 	if want := []string{heldOtherID, heldConfirmID}; !slices.Equal(store.done, want) {
 		t.Errorf("done = %v, want %v", store.done, want)
 	}
+	// Done twice (a double submit, a second tab) goes back as the first.
+	if rr, _ := dismiss(heldConfirmID, "/feeds?kind=newsletters"); rr.Code != http.StatusSeeOther {
+		t.Errorf("dismissed twice: %d, want 303", rr.Code)
+	}
 	// An unsafe return_to goes to the page.
 	rr, _ = dismiss(heldOtherID, "https://evil.example/")
 	if rr.Header().Get("Location") != "/settings/newsletters" {
@@ -256,6 +260,10 @@ func TestHeldConfirm(t *testing.T) {
 	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "https://www.ledger.substack.com/confirm?t=1" {
 		t.Errorf("confirm: %d to %q, want 303 to the confirmation's link", rr.Code, rr.Header().Get("Location"))
 	}
+	// The publisher isn't told the reader came from Paper Round.
+	if got := rr.Header().Get("Referrer-Policy"); got != "no-referrer" {
+		t.Errorf("Referrer-Policy = %q, want no-referrer", got)
+	}
 	if !slices.Equal(store.opened, []string{heldConfirmID}) || len(store.done) != 0 {
 		t.Errorf("opened %v, done %v; want it opened only", store.opened, store.done)
 	}
@@ -264,9 +272,14 @@ func TestHeldConfirm(t *testing.T) {
 	if rr := confirm(forwardingID); rr.Header().Get("Location") != "https://mail-settings.google.com/mail/vf-1" || !slices.Equal(store.done, []string{forwardingID}) {
 		t.Errorf("confirm forwarding: to %q, done %v", rr.Header().Get("Location"), store.done)
 	}
-	// Other mail has nothing to confirm.
-	if rr := confirm(heldOtherID); rr.Code != http.StatusNotFound {
-		t.Errorf("confirm other mail: %d, want 404", rr.Code)
+	// Pressed again from a tab left open, after it's done: still the link.
+	if rr := confirm(forwardingID); rr.Header().Get("Location") != "https://mail-settings.google.com/mail/vf-1" {
+		t.Errorf("confirm forwarding again: %d to %q, want the link", rr.Code, rr.Header().Get("Location"))
+	}
+	// Other mail has nothing to confirm, and isn't dismissed by trying.
+	done := len(store.done)
+	if rr := confirm(heldOtherID); rr.Code != http.StatusNotFound || len(store.done) != done {
+		t.Errorf("confirm other mail: %d, done %v; want 404 and nothing done", rr.Code, store.done)
 	}
 }
 

@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/grodier/rss/internal/httpserve"
 	"github.com/grodier/rss/internal/rss"
@@ -23,6 +24,12 @@ type waitingNotice struct {
 	Newsletters []rss.HeldEmail
 	// ReturnTo is where ✕ comes back to.
 	ReturnTo string
+}
+
+// ShownUntil is when the newest confirmation shown arrived, which ✕ sends
+// so it hides only what the reader saw (RFC 3339, to the nanosecond).
+func (n *waitingNotice) ShownUntil() string {
+	return n.Newsletters[0].ReceivedAt.UTC().Format(time.RFC3339Nano)
 }
 
 // Others reports whether more than two confirmations wait, which the
@@ -53,17 +60,29 @@ func (s *Server) waitingNotice(r *http.Request, newsletters bool) *waitingNotice
 	return n
 }
 
+// hideNoticeForm is ✕: when the newest confirmation the notice showed
+// arrived, and where to go back to.
+type hideNoticeForm struct {
+	ShownUntil string `form:"shown_until"`
+	ReturnTo   string `form:"return_to"`
+}
+
 // hideConfirmationNoticeHandler is the notice's ✕: it hides the waiting
-// confirmations from Home until another arrives, and goes back to its
-// return_to. They still wait in My feeds.
+// confirmations it showed from Home until another arrives, and goes back
+// to its return_to. They still wait in My feeds.
 func (s *Server) hideConfirmationNoticeHandler(w http.ResponseWriter, r *http.Request) {
-	var form returnForm
+	var form hideNoticeForm
 	if err := s.decodePostForm(w, r, &form); err != nil {
 		s.formErrorResponse(w, r, err)
 		return
 	}
+	upTo, err := time.Parse(time.RFC3339Nano, form.ShownUntil)
+	if err != nil {
+		s.errorHTML(w, r, http.StatusBadRequest, "Bad request", "That button isn't valid. Go back and reload the page.")
+		return
+	}
 	userID, _ := s.authenticatedUserID(r)
-	if err := s.services.NewsletterService.HideConfirmationNotice(r.Context(), userID); err != nil {
+	if err := s.services.NewsletterService.HideConfirmationNotice(r.Context(), userID, upTo); err != nil {
 		s.serverErrorHTML(w, r, err)
 		return
 	}

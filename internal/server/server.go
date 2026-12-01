@@ -403,15 +403,15 @@ type NewsletterStore interface {
 	// confirmations, newest first.
 	WaitingConfirmations(ctx context.Context, userID string) ([]rss.HeldEmail, error)
 	// HeldDone marks the user's held email done (dismissed, or Gmail's
-	// forwarding confirmation opened); rss.ErrNoRecord as for HeldEmail,
-	// except that done twice is fine.
-	HeldDone(ctx context.Context, userID, id string) error
+	// forwarding confirmation opened), returning its kind, sender and link;
+	// rss.ErrNoRecord as for HeldEmail, except that done twice is fine.
+	HeldDone(ctx context.Context, userID, id string) (rss.HeldEmail, error)
 	// HeldOpened records that the user pressed Confirm on the held email,
 	// which keeps waiting; rss.ErrNoRecord as for HeldEmail.
 	HeldOpened(ctx context.Context, userID, id string) error
 	// HideConfirmationNotice hides the user's waiting confirmations not
-	// yet opened from Home's notice.
-	HideConfirmationNotice(ctx context.Context, userID string) error
+	// yet opened and received by upTo from Home's notice.
+	HideConfirmationNotice(ctx context.Context, userID string, upTo time.Time) error
 	// FollowHeld makes and follows the held email's sender's feed, with the
 	// email as its first article, returning the feed's ID.
 	// rss.ErrCannotFollow when it can't be followed.

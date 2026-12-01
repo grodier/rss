@@ -54,7 +54,7 @@
             {{- else}}It waits here for 30 days and never reaches your timeline.{{end -}}
           </p>
           <div class="held-actions">
-            {{if and .ActionURL (ne .Kind "other")}}<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn-primary btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} on {{.ActionHost}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} on {{.ActionHost}}, in a new tab</span></button></form>
+            {{if and .ActionURL (ne .Kind "other")}}<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank" rel="noopener noreferrer"><button class="btn-primary btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} on {{.ActionHost}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} on {{.ActionHost}}, in a new tab</span></button></form>
             {{else if and .FeedID (not .Unverified)}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
             {{else if .CanFollow}}
             <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">

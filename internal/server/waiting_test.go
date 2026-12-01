@@ -95,9 +95,10 @@ func TestWaitingNoticeOnHome(t *testing.T) {
 		assertBodyContains(t, body, label,
 			`<a href="/settings/newsletters/held/`+id+`">Letter 1</a> sent a confirmation`,
 			"If you signed up, confirm on <strong>letter1.example</strong>.",
-			`<form action="/settings/newsletters/held/`+id+`/confirm" method="post" target="_blank">`,
+			`<form action="/settings/newsletters/held/`+id+`/confirm" method="post" target="_blank" rel="noopener noreferrer">`,
 			`<span aria-hidden="true">Confirm ↗</span><span class="visually-hidden">Confirm Letter 1 on letter1.example, in a new tab</span>`,
 			`<form class="notice-close" action="/settings/newsletters/notice/hide" method="post">`,
+			`<input type="hidden" name="shown_until" value="`,
 			`<input type="hidden" name="return_to" value="/" />`)
 		// No Dismiss beside ✕, so ✕ can't be read as one.
 		if strings.Contains(body, "/done") {
@@ -144,6 +145,24 @@ func TestWaitingNoticeOnHome(t *testing.T) {
 		}
 	})
 
+	t.Run("not on a script's fetch or an older page", func(t *testing.T) {
+		s := waitingServer(t, waitingStore(1))
+		fetch := func(target string) string {
+			req := httptest.NewRequest(http.MethodGet, target, nil)
+			req.Header.Set("Sec-Fetch-Mode", "cors")
+			rr := httptest.NewRecorder()
+			s.sessionManager.LoadAndSave(http.HandlerFunc(s.homeHandler)).ServeHTTP(rr, withSession(req, confirmedReader))
+			return rr.Body.String()
+		}
+		cur := url.QueryEscape(encodeCursor(rss.ArticleCursor{At: time.Now(), ID: "123e4567-e89b-12d3-a456-426614174000"}))
+		if strings.Contains(fetch("/"), "notice-label") {
+			t.Error("Home's poll renders the notice")
+		}
+		if strings.Contains(getPage(t, s, s.homeHandler, "/?before="+cur, confirmedReader, ""), "notice-label") {
+			t.Error("an older page shows the notice")
+		}
+	})
+
 	t.Run("a flash wins the spot", func(t *testing.T) {
 		s := waitingServer(t, waitingStore(1))
 		body := getPage(t, s, s.homeHandler, "/", confirmedReader, "Following Example.")
@@ -185,8 +204,10 @@ func TestWaitingNoticeOnHome(t *testing.T) {
 func TestHideConfirmationNotice(t *testing.T) {
 	store := waitingStore(1)
 	s := newsletterServer(t, store)
+	shown := time.Date(2026, 12, 1, 9, 30, 0, 123456789, time.UTC)
 	hide := func(returnTo string) (*httptest.ResponseRecorder, string) {
-		return serveNewsletters(t, s, s.hideConfirmationNoticeHandler, postFormRequest("/settings/newsletters/notice/hide", url.Values{"return_to": {returnTo}}), newsletterSession)
+		return serveNewsletters(t, s, s.hideConfirmationNoticeHandler, postFormRequest("/settings/newsletters/notice/hide",
+			url.Values{"shown_until": {shown.Format(time.RFC3339Nano)}, "return_to": {returnTo}}), newsletterSession)
 	}
 	rr, flash := hide("/timelines/" + waitingTimelineID)
 	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/timelines/"+waitingTimelineID {
@@ -195,8 +216,13 @@ func TestHideConfirmationNotice(t *testing.T) {
 	if want := "Hidden from Home. They still wait in My feeds."; flash != want {
 		t.Errorf("flash = %q, want %q", flash, want)
 	}
-	if len(store.hid) != 1 || store.hid[0] != newsletterSession.User.ID {
-		t.Errorf("hid = %v, want the reader's", store.hid)
+	if len(store.hid) != 1 || store.hid[0] != newsletterSession.User.ID || !store.hidUpTo.Equal(shown) {
+		t.Errorf("hid = %v up to %v, want the reader's up to %v", store.hid, store.hidUpTo, shown)
+	}
+	// Without a valid time it hides nothing.
+	rr, _ = serveNewsletters(t, s, s.hideConfirmationNoticeHandler, postFormRequest("/settings/newsletters/notice/hide", url.Values{"shown_until": {"yesterday"}}), newsletterSession)
+	if rr.Code != http.StatusBadRequest || len(store.hid) != 1 {
+		t.Errorf("an invalid shown_until: %d, hid %v; want 400 and nothing hidden", rr.Code, store.hid)
 	}
 	if rr, _ := hide("https://evil.example/"); rr.Header().Get("Location") != "/" {
 		t.Errorf("unsafe return_to: to %q, want /", rr.Header().Get("Location"))

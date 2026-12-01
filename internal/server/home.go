@@ -179,6 +179,13 @@ func (s *Server) renderTimelineWith(w http.ResponseWriter, r *http.Request, user
 		following = homeFollowing{rss.Following{Sites: following.Sites}}
 	}
 
+	// What waits for the reader shows on the newest page they load, not on
+	// a script's fetch (Home's polls, infinite scroll), which never shows it.
+	var notice *waitingNotice
+	if before.IsZero() && !scripted(r) {
+		notice = s.waitingNotice(r, true)
+	}
+
 	data := struct {
 		Nav       navData
 		Flash     string
@@ -204,7 +211,7 @@ func (s *Server) renderTimelineWith(w http.ResponseWriter, r *http.Request, user
 		NoSources: filter.OnlyIncluded && len(filter.IncludeTagIDs) == 0 && len(filter.IncludeFeedIDs) == 0,
 		Following: following,
 		Flash:     s.sessionManager.PopString(r.Context(), "flash"),
-		Notice:    s.waitingNotice(r, true),
+		Notice:    notice,
 		Rows:      rows,
 		Before:    !before.IsZero(),
 		Next:      next,

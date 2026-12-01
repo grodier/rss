@@ -243,12 +243,6 @@ Each with when it pays off:
   On a site page whose newsletter was found (#836), a Sign up button that submits the reader's address to the platform's form for them (Substack, Buttondown, Ghost and Mailchimp take a plain POST), instead of copying the address and signing up on the publisher's page.
   Buttondown already skips double opt-in for known reader domains, so it would be instant there.
   Fragile: CAPTCHAs, platforms' terms and forms that change; plan it once copy-and-link has been used.
-- [ ] **Sign up through Paper Round, and the site page's confirmation states** (left out of #847 to keep its PR reviewable; designed at its checkpoint).
-  Sign up on a site's newsletter row becomes a POST that records the press and redirects, so a confirmation that arrives within a day is "expected": its sentence says "You opened its sign-up page today. Confirm on <host>." and Confirm is primary, everywhere.
-  The site page's row then gains states, its sentence (in the row's hint) and an action line changing together: after Sign up, "Waiting for its email: Confirm shows up here when it arrives", keeping Copy and Sign up, for a day; arrived, Confirm and Dismiss; after Confirm, "Finish confirming…", until the first email or a day; after the first issue, "You get it by email", with Go to its feed, for a day.
-  Matching a confirmation to the site needs care on shared hosts (Substack's confirmations come from substack.com: `rss.ConfirmKey`).
-- [ ] **Refresh a waiting confirmation's row when its tab is shown again** (#847's review): Confirm and Sign up open a new tab, so the tab the reader returns to still shows the old state until reloaded; on `visibilitychange`, fetch the page once and swap the row (site page) or the "Waiting for you" section (My feeds), as `home-fetching.ts` swaps rows.
-- [ ] **The held email page's Confirm and Dismiss stack on two lines on a phone** (found at #847's checkpoint): a long host makes "Confirm on <host> ↗" wide; the host could go in the sentence above, as on Home and My feeds.
 - [ ] **Learn which newsletters exist from received mail.**
   Many readers receiving one `List-Id` shows a newsletter exists even when its site has no sign-up form #836 recognizes.
   It's cross-user use ("Cross-user use (later)" under "Filtering and timelines" in decisions.md): aggregates above a minimum count only, never a private list (a school, an employer, a bank), and after a privacy policy update.

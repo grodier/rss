@@ -18,7 +18,7 @@
         <h1>Account</h1>
       </header>
 
-      {{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}
+      {{with .Notice}}{{template "waiting-notice" .}}{{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>

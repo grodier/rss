@@ -100,6 +100,11 @@ type feedKind struct {
 	None string
 }
 
+// waitingShown is how many waiting confirmations My feeds lists before
+// "Show N more", so a reader who signed up to several at once still sees
+// their feeds (#847).
+const waitingShown = 3
+
 // kindNewsletters is My feeds' Newsletters kind (#832): the reader's
 // newsletter feeds, which no other kind lists. It's only for readers with
 // rss.FeatureNewsletters, who always get the choice.
@@ -229,6 +234,19 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// All and Newsletters start with the confirmations waiting for the
+	// reader (#847), the first waitingShown and the rest behind a
+	// disclosure. A failure to read them is logged and leaves them out.
+	var waiting, waitingMore []rss.HeldEmail
+	if newsletters && (kind.Kind == "" || kind.Kind == kindNewsletters) {
+		held, err := s.services.NewsletterService.WaitingConfirmations(r.Context(), userID)
+		if err != nil {
+			s.logError(r, err)
+		}
+		waiting = held[:min(len(held), waitingShown)]
+		waitingMore = held[len(waiting):]
+	}
+
 	var sites []siteSubscriptions
 	if sort == feedsSortUpdated {
 		// Newest latest article first, feeds without articles last; ties
@@ -313,6 +331,11 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		// Address is the reader's newsletter address on the Newsletters
 		// kind; "" elsewhere or before they have one.
 		Address string
+		// Waiting is the newsletter confirmations waiting for the reader,
+		// on All and Newsletters: the first few, then WaitingMore.
+		Waiting, WaitingMore []rss.HeldEmail
+		// Here is this page's URL, where Dismiss comes back to.
+		Here string
 	}{
 		Nav:              s.nav(r, "feeds"),
 		Sites:            sites,
@@ -338,7 +361,10 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 			ClearURL:    feedsURL(kind.Kind, sort, ""),
 			InPlace:     true,
 		},
-		Address: address,
+		Address:     address,
+		Waiting:     waiting,
+		WaitingMore: waitingMore,
+		Here:        r.URL.RequestURI(),
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "feeds.html", data); err != nil {

@@ -53,6 +53,26 @@
       </div>
       {{end}}
 
+      {{- /* The newsletter confirmations waiting for the reader (#847), on All
+           and Newsletters: where newsletters live, above the search, as My
+           feeds rows whose actions sit on a line of their own (#836's
+           rule). The first few, then the rest behind a disclosure, so a
+           reader who signed up to several at once still sees their feeds.
+           The name opens the email, where Block is. */}}
+      {{if .Waiting}}
+      <section class="my-feeds-site waiting-feeds" aria-labelledby="waiting-title">
+        <div class="list-head"><h2 id="waiting-title">Waiting for you</h2></div>
+        <p class="held-intro">Confirm each on its publisher's page, and its issues arrive as a feed.</p>
+        <ul role="list">{{range .Waiting}}{{template "waiting-row" (waitingRow . $.Here)}}{{end}}</ul>
+        {{with .WaitingMore}}
+        <details class="waiting-more">
+          <summary>Show {{len .}} more</summary>
+          <ul role="list">{{range .}}{{template "waiting-row" (waitingRow . $.Here)}}{{end}}</ul>
+        </details>
+        {{end}}
+      </section>
+      {{end}}
+
       {{if .Total}}
       {{if .Count}}
       <form class="page-search" role="search" method="get" action="/feeds" data-feeds-filter>
@@ -139,3 +159,27 @@
 </body>
 
 </html>
+
+{{/* waiting-row is a waiting confirmation in My feeds: its name (which
+     opens the email), one sentence for its state, then Confirm (or Open it
+     again, once pressed) and Dismiss. Data: a waitingRowView. */}}
+{{define "waiting-row"}}{{with .Held}}
+<li class="feed-row waiting-row">
+  {{template "avatar" (avatar .Sender .Name "")}}
+  <div>
+    <a class="feed-row-title" href="/settings/newsletters/held/{{.ID}}">{{.Name}} {{template "newsletter-mark"}}</a>
+    {{if .Opened}}
+    <p>Finish confirming on <strong class="waiting-host">{{.ActionHost}}</strong>, and its issues arrive in Home.</p>
+    {{else}}
+    <p>Arrived {{template "since-date" .ReceivedAt}}. If you signed up, confirm on <strong class="waiting-host">{{.ActionHost}}</strong>.</p>
+    {{end}}
+    <div class="row-actions">
+      {{template "confirm-button" .}}
+      <form action="/settings/newsletters/held/{{.ID}}/done" method="post">
+        <input type="hidden" name="return_to" value="{{$.ReturnTo}}" />
+        <button class="btn-sm" type="submit"><span aria-hidden="true">Dismiss</span><span class="visually-hidden">Dismiss {{.Name}}'s confirmation</span></button>
+      </form>
+    </div>
+  </div>
+</li>
+{{end}}{{end}}

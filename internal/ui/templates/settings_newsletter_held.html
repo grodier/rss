@@ -35,17 +35,18 @@
         {{end}}
         {{/* What the email is for, then its one main action (Confirm,
              Follow sender or Go to its feed), if any, and Dismiss, which
-             clears any held email without blocking its sender. Confirm opens
-             the publisher's page in a new tab, never followed by us, and
-             pings the email done (the browser's own ping: Firefox sends
-             none, so a confirmation is also done when its newsletter
-             arrives, or when it's dismissed). Block isn't here: it loses the
+             clears any held email without blocking its sender. Confirm posts
+             to a new tab, which records the press and goes on to the
+             publisher's page (heldConfirmHandler); we never open the link
+             ourselves. A confirmation then says it was opened, and waits
+             until its newsletter arrives or it's dismissed. Block isn't here: it loses the
              sender's mail, so it's at the page's foot, as Delete is on other
              pages, and the line here links to it. */}}
         {{with $h}}
         <div class="held-panel">
           <p class="held-next">
-            {{- if eq .Kind "confirmation"}}Confirm on the publisher's page and the newsletter arrives as a feed you follow. We never open these links for you, so nobody else can sign you up. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
+            {{- if and (eq .Kind "confirmation") .Opened}}You opened its link {{template "since-date" .OpenedAt}}. Once you've confirmed there, its first issue arrives in Home; if you didn't finish, open it again. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
+            {{- else if eq .Kind "confirmation"}}Confirm on the publisher's page and the newsletter arrives as a feed you follow. We never open these links for you, so nobody else can sign you up. Didn't sign up? Dismiss it{{if .CanBlock}}, or <a href="#block">block the sender</a>{{end}}.
             {{- else if eq .Kind "forwarding"}}Gmail is asking to forward mail to your address. Confirm to allow it; we never open these links for you.
             {{- else if .Unverified}}Anyone could have sent it under this name, so it can't be followed or blocked. Dismiss it, or leave it: it's deleted 30 days after it arrived.
             {{- else if .FeedID}}This is from a newsletter you follow, but it doesn't look like an issue, so it waits here for 30 days instead of joining the feed.
@@ -53,7 +54,7 @@
             {{- else}}It waits here for 30 days and never reaches your timeline.{{end -}}
           </p>
           <div class="held-actions">
-            {{if and .ActionURL (ne .Kind "other")}}<a class="btn btn-primary btn-sm" href="{{.ActionURL}}" target="_blank" rel="noopener noreferrer" ping="/settings/newsletters/held/{{.ID}}/done">Confirm on {{.ActionHost}} ↗</a>
+            {{if and .ActionURL (ne .Kind "other")}}<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank" rel="noopener noreferrer"><button class="btn-primary btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} on {{.ActionHost}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} on {{.ActionHost}}, in a new tab</span></button></form>
             {{else if and .FeedID (not .Unverified)}}<a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
             {{else if .CanFollow}}
             <form action="/settings/newsletters/held/{{.ID}}/follow" method="post">

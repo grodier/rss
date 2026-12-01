@@ -179,36 +179,43 @@ func (s *Server) renderTimelineWith(w http.ResponseWriter, r *http.Request, user
 		following = homeFollowing{rss.Following{Sites: following.Sites}}
 	}
 
+	// What waits for the reader shows on the newest page they load, not on
+	// a script's fetch (Home's polls, infinite scroll), which never shows it.
+	var notice *waitingNotice
+	if before.IsZero() && !scripted(r) {
+		notice = s.waitingNotice(r, true)
+	}
+
 	data := struct {
-		Nav           navData
-		Flash         string
-		ConfirmNotice *confirmNotice
-		Timeline      rss.Timeline
-		Home          bool // current is Home
-		Tabs          timelineTabs
-		TabID         string // the timeline the beacon reports for: homeTabID or its ID
-		Path          string // the timeline's URL, for the pager
-		NoSources     bool   // it shows only some feeds but has none to show
-		Following     homeFollowing
-		Rows          []articleRow
-		Before        bool
-		Next          string
-		SeenUpTo      time.Time // the position seen-beacon.ts reports when the page is shown or hidden; zero for none
+		Nav       navData
+		Flash     string
+		Notice    *waitingNotice
+		Timeline  rss.Timeline
+		Home      bool // current is Home
+		Tabs      timelineTabs
+		TabID     string // the timeline the beacon reports for: homeTabID or its ID
+		Path      string // the timeline's URL, for the pager
+		NoSources bool   // it shows only some feeds but has none to show
+		Following homeFollowing
+		Rows      []articleRow
+		Before    bool
+		Next      string
+		SeenUpTo  time.Time // the position seen-beacon.ts reports when the page is shown or hidden; zero for none
 	}{
-		Nav:           s.nav(r, "home"),
-		Timeline:      current,
-		Home:          home,
-		Tabs:          timelineTabs{Timelines: tabs, CurrentID: current.ID},
-		TabID:         tabID(current),
-		Path:          path,
-		NoSources:     filter.OnlyIncluded && len(filter.IncludeTagIDs) == 0 && len(filter.IncludeFeedIDs) == 0,
-		Following:     following,
-		Flash:         s.sessionManager.PopString(r.Context(), "flash"),
-		ConfirmNotice: s.confirmNotice(r),
-		Rows:          rows,
-		Before:        !before.IsZero(),
-		Next:          next,
-		SeenUpTo:      seenUpTo,
+		Nav:       s.nav(r, "home"),
+		Timeline:  current,
+		Home:      home,
+		Tabs:      timelineTabs{Timelines: tabs, CurrentID: current.ID},
+		TabID:     tabID(current),
+		Path:      path,
+		NoSources: filter.OnlyIncluded && len(filter.IncludeTagIDs) == 0 && len(filter.IncludeFeedIDs) == 0,
+		Following: following,
+		Flash:     s.sessionManager.PopString(r.Context(), "flash"),
+		Notice:    notice,
+		Rows:      rows,
+		Before:    !before.IsZero(),
+		Next:      next,
+		SeenUpTo:  seenUpTo,
 	}
 
 	// Only a navigation moves the reader to a tab. A script's fetch of a

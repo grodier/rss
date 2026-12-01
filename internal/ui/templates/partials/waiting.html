@@ -1,0 +1,53 @@
+{{/* waiting-notice is what waits for the reader (#847): a labeled frame
+     with a part per request, each its sentence and then its actions on a
+     line of their own. On Home it holds the request to confirm their email
+     address and their waiting newsletter confirmations; on Settings, the
+     email part only. One confirmation gets its sentence and Confirm;
+     several get the first two names, "and others" past two (no count), and
+     a way to My feeds, which lists them. ✕ hides the confirmations from
+     Home until another arrives; the email request can't be hidden. No
+     Dismiss here, so ✕ can't be read as one. Data: a *waitingNotice. */}}
+{{define "waiting-notice"}}
+<section class="notice" aria-labelledby="notice-label">
+  <h2 class="notice-label" id="notice-label">Waiting for you</h2>
+  {{with .Email}}
+  <div class="notice-part">
+    <p>Confirm your email address: we sent a link to <strong>{{.Email}}</strong>.</p>
+    <div class="notice-actions">
+      <form action="/confirm-email/resend" method="post">
+        <input type="hidden" name="return_to" value="{{.ReturnTo}}" />
+        <button class="btn-sm" type="submit">Resend</button>
+      </form>
+      <a class="btn btn-sm" href="/settings/email">Change address</a>
+    </div>
+  </div>
+  {{end}}
+  {{with .Newsletters}}
+  <div class="notice-part notice-closable">
+    <form class="notice-close" action="/settings/newsletters/notice/hide" method="post">
+      <input type="hidden" name="shown_until" value="{{$.ShownUntil}}" />
+      <input type="hidden" name="return_to" value="{{$.ReturnTo}}" />
+      <button class="row-icon-btn" type="submit" title="Hide from Home">{{template "icon-close"}}<span class="visually-hidden">Hide newsletter confirmations from Home</span></button>
+    </form>
+    {{if eq (len .) 1}}{{with index . 0}}
+    <p><a href="/settings/newsletters/held/{{.ID}}">{{.Name}}</a> sent a confirmation {{template "since-date" .ReceivedAt}}. If you signed up, confirm on <strong>{{.ActionHost}}</strong>.</p>
+    <div class="notice-actions">{{template "confirm-button" .}}</div>
+    {{end}}{{else}}
+    <p><strong>{{(index . 0).Name}}</strong>{{if $.Others}}, {{else}} and {{end}}<strong>{{(index . 1).Name}}</strong>{{if $.Others}} and others{{end}} are waiting for you to confirm.</p>
+    <div class="notice-actions"><a class="btn btn-sm" href="/feeds?kind=newsletters">Confirm in My feeds</a></div>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{/* confirm-button is a confirmation's Confirm: a form posted to a new tab,
+     which records the press and goes on to the publisher's link
+     (heldConfirmHandler); Open it again once pressed. Its name says which
+     newsletter and where, so several in a list are told apart; the arrow
+     isn't read. Data: an rss.HeldEmail. */}}
+{{define "confirm-button"}}
+<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank" rel="noopener noreferrer">
+  <button class="btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} {{.Name}} on {{.ActionHost}}, in a new tab</span></button>
+</form>
+{{end}}

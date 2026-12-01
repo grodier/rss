@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"html/template"
-	"mime"
 	"net/http"
 
 	"github.com/grodier/rss/internal/httpserve"
@@ -12,7 +11,7 @@ import (
 )
 
 // Mail held for the reader on Settings › Newsletters (#833; "Newsletters" in
-// docs/decisions.md): a held email's page, Confirm's ping and Dismiss,
+// docs/decisions.md): a held email's page, Confirm and Dismiss,
 // Follow sender, Block, and the Blocked senders page.
 
 // heldEmailPage is a held email's page.
@@ -69,27 +68,23 @@ func (s *Server) heldEmail(w http.ResponseWriter, r *http.Request) (rss.HeldEmai
 	return h, true
 }
 
-// heldDoneHandler marks a held email done. Confirm's link pings it
-// (<a ping>, sent as text/ping when the reader opens the publisher's page),
-// and is answered 204 with its body ignored, as articleReadHandler does;
-// CrossOriginProtection rejects cross-site POSTs. Dismiss posts a form to
-// it, which goes back to its return_to.
+// heldDoneHandler is Dismiss: it marks a held email done, which takes it
+// off every list, and goes back to its return_to. Done twice (a double
+// submit, a second tab) is fine. A confirmation's flash says how to undo
+// it, since ignoring a double opt-in link is refusing it.
 func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
-	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	isForm := mediaType == "application/x-www-form-urlencoded" || mediaType == "multipart/form-data"
 	var form returnForm
-	if isForm {
-		if err := s.decodePostForm(w, r, &form); err != nil {
-			s.formErrorResponse(w, r, err)
-			return
-		}
+	if err := s.decodePostForm(w, r, &form); err != nil {
+		s.formErrorResponse(w, r, err)
+		return
 	}
 	id, ok := s.uuidParam(w, r, "id")
 	if !ok {
 		return
 	}
 	userID, _ := s.authenticatedUserID(r)
-	switch err := s.services.NewsletterService.HeldDone(r.Context(), userID, id); {
+	h, err := s.services.NewsletterService.HeldDone(r.Context(), userID, id)
+	switch {
 	case errors.Is(err, rss.ErrNoRecord):
 		s.notFoundResponse(w, r)
 		return
@@ -97,12 +92,55 @@ func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	if !isForm {
-		w.WriteHeader(http.StatusNoContent)
+	flash := "Dismissed."
+	if h.Kind == rss.HeldConfirmation {
+		flash = "Dismissed " + h.Name() + ". Sign up again if you change your mind."
+	}
+	s.sessionManager.Put(r.Context(), "flash", flash)
+	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, "/settings/newsletters"), http.StatusSeeOther)
+}
+
+// heldConfirmHandler is Confirm, a form posted to a new tab: it records the
+// press and sends the tab on to the email's link, the stored ActionURL,
+// never one from the form, without a Referer (as the link's noreferrer
+// did). We never open the link ourselves. A newsletter confirmation is
+// only recorded as opened, since the reader may not finish on the
+// publisher's page: it waits until its newsletter arrives, or for
+// rss.HeldOpenedFor (#847). Gmail's forwarding confirmation is done once
+// opened, as nothing arrives to show it worked; pressed again, from a tab
+// left open, it still goes to the link. It replaces the link's ping, which
+// Firefox never sent.
+func (s *Server) heldConfirmHandler(w http.ResponseWriter, r *http.Request) {
+	id, ok := s.uuidParam(w, r, "id")
+	if !ok {
 		return
 	}
-	s.sessionManager.Put(r.Context(), "flash", "Dismissed.")
-	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, "/settings/newsletters"), http.StatusSeeOther)
+	userID, _ := s.authenticatedUserID(r)
+	store := s.services.NewsletterService
+	h, err := store.HeldEmail(r.Context(), userID, id)
+	switch {
+	case err == nil && h.Kind == rss.HeldOther:
+		err = rss.ErrNoRecord // nothing to confirm
+	case err == nil && h.Kind == rss.HeldConfirmation:
+		err = store.HeldOpened(r.Context(), userID, id)
+	case err == nil, errors.Is(err, rss.ErrNoRecord):
+		// Forwarding's first press, or a held email already done.
+		h, err = store.HeldDone(r.Context(), userID, id)
+	}
+	switch {
+	case errors.Is(err, rss.ErrNoRecord):
+		s.notFoundResponse(w, r)
+		return
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	if h.Kind == rss.HeldOther || h.ActionURL == "" {
+		s.notFoundResponse(w, r)
+		return
+	}
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, h.ActionURL, http.StatusSeeOther)
 }
 
 // heldFollowHandler is Follow sender: it makes and follows the sender's

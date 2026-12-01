@@ -20,8 +20,9 @@ func (s *Server) sendConfirmation(ctx context.Context, user rss.User) error {
 	return s.sendLink(ctx, link)
 }
 
-// confirmNotice is what the confirm-notice partial shows: the address to
-// confirm, and the page Resend returns to.
+// confirmNotice is the email part of the waiting-notice partial
+// (waitingNotice.Email): the address to confirm, and the page Resend
+// returns to.
 type confirmNotice struct {
 	Email    string
 	ReturnTo string

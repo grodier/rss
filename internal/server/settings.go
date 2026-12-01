@@ -21,22 +21,26 @@ import (
 func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	nav := s.nav(r, "settings")
 	data := struct {
-		Nav           navData
-		User          rss.User
-		Flash         string
-		ConfirmNotice *confirmNotice
-		DebugAllowed  bool
+		Nav          navData
+		User         rss.User
+		Flash        string
+		Notice       *waitingNotice
+		DebugAllowed bool
 		// Newsletters shows the Newsletters row, whose hint is
 		// NewsletterAddress, or Get your address while that's "".
 		Newsletters       bool
 		NewsletterAddress string
+		// NewsletterWaiting is the confirmations waiting for the reader
+		// not yet opened, newest first, which the row names under the
+		// address (#847).
+		NewsletterWaiting []rss.HeldEmail
 	}{
-		Nav:           nav,
-		User:          nav.User,
-		Flash:         s.sessionManager.PopString(r.Context(), "flash"),
-		ConfirmNotice: s.confirmNotice(r),
-		DebugAllowed:  s.debugAllowed(r),
-		Newsletters:   s.hasFeature(r, rss.FeatureNewsletters),
+		Nav:          nav,
+		User:         nav.User,
+		Flash:        s.sessionManager.PopString(r.Context(), "flash"),
+		Notice:       s.waitingNotice(r, false),
+		DebugAllowed: s.debugAllowed(r),
+		Newsletters:  s.hasFeature(r, rss.FeatureNewsletters),
 	}
 	if data.Newsletters {
 		a, err := s.services.NewsletterService.CurrentAddress(r.Context(), nav.User.ID)
@@ -47,6 +51,16 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		default:
 			data.NewsletterAddress = a.Email(s.config.NewsletterDomain)
+		}
+		// The line is decoration: on a store error the row has none.
+		held, err := s.services.NewsletterService.HeldEmails(r.Context(), nav.User.ID)
+		if err != nil {
+			s.logError(r, err)
+		}
+		for _, h := range held {
+			if h.Kind != rss.HeldOther && !h.Opened() {
+				data.NewsletterWaiting = append(data.NewsletterWaiting, h)
+			}
 		}
 	}
 
@@ -60,15 +74,15 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 func (s *Server) settingsAccountHandler(w http.ResponseWriter, r *http.Request) {
 	nav := s.nav(r, "settings")
 	data := struct {
-		Nav           navData
-		User          rss.User
-		Flash         string
-		ConfirmNotice *confirmNotice
+		Nav    navData
+		User   rss.User
+		Flash  string
+		Notice *waitingNotice
 	}{
-		Nav:           nav,
-		User:          nav.User,
-		Flash:         s.sessionManager.PopString(r.Context(), "flash"),
-		ConfirmNotice: s.confirmNotice(r),
+		Nav:    nav,
+		User:   nav.User,
+		Flash:  s.sessionManager.PopString(r.Context(), "flash"),
+		Notice: s.waitingNotice(r, false),
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "settings_account.html", data); err != nil {

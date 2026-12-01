@@ -145,7 +145,10 @@ func (s *Server) router() http.Handler {
 				r.Post("/settings/newsletters/address", s.settingsNewsletterAddressHandler)
 				// Held mail and blocks (#833).
 				r.Get("/settings/newsletters/held/{id}", s.heldEmailHandler)
-				r.Post("/settings/newsletters/held/{id}/done", s.heldDoneHandler) // Confirm's ping, and Dismiss
+				r.Post("/settings/newsletters/held/{id}/done", s.heldDoneHandler) // Dismiss
+				r.Post("/settings/newsletters/held/{id}/confirm", s.heldConfirmHandler)
+				// Home's notice of waiting confirmations (#847).
+				r.Post("/settings/newsletters/notice/hide", s.hideConfirmationNoticeHandler)
 				r.Post("/settings/newsletters/held/{id}/follow", s.heldFollowHandler)
 				r.Post("/settings/newsletters/held/{id}/block", s.heldBlockHandler)
 				r.Get("/settings/newsletters/blocked", s.blockedSendersHandler)

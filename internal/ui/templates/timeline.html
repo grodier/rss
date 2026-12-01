@@ -32,7 +32,7 @@
       {{end}}
 
       {{/* One message at a time: the notice waits for the next load. */}}
-      {{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}{{end}}
+      {{if not .Flash}}{{with .Notice}}{{template "waiting-notice" .}}{{end}}{{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>

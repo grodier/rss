@@ -866,8 +866,8 @@ Newsletters (planned in #839):
   Settings › Newsletters lists at most 200 held emails, which the 30-day keeping time and the per-reader inbound cap keep short.
   *Signal:* the newsletter runner's job durations grow with readers' numbers of newsletter feeds, or `deleteExpiredHeld` shows up in `pg_stat_statements`.
   *Fix:* store each feed's and held email's confirm key in a column, indexed, and sweep expired held mail in the background.
-- [ ] **The confirmation notice adds a query to Home and My feeds** (#847).
-  For readers with newsletters, each view looks for their newest waiting confirmation in `held_emails` (indexed by reader).
+- [ ] **Waiting confirmations add a query to Home, My feeds and Settings** (#847).
+  For readers with newsletters, each Home view they load (not its polls or infinite scroll) and My feeds' All and Newsletters views read their waiting confirmations (`WaitingConfirmations`), and Settings their held mail, from `held_emails` (indexed by reader, received first), without the emails' bodies.
   *Signal:* the query shows up in `pg_stat_statements` by total time, or Home's p95 rises after #833.
   *Fix:* keep a "confirmation waiting" flag on the reader's address row, set and cleared by the runner and the page's actions.
 - [ ] **Held mail is kept per reader for 30 days** (#833).

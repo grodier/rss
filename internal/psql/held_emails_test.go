@@ -451,7 +451,7 @@ func TestHeldExpiry(t *testing.T) {
 
 	// Done (dismissed or confirmed) leaves the page; done twice is fine.
 	for range 2 {
-		if err := repo.HeldDone(t.Context(), userID, dismissed); err != nil {
+		if _, err := repo.HeldDone(t.Context(), userID, dismissed); err != nil {
 			t.Fatalf("HeldDone: %v", err)
 		}
 	}
@@ -480,7 +480,109 @@ func TestHeldExpiry(t *testing.T) {
 	if _, err := repo.HeldEmail(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
 		t.Errorf("HeldEmail of another reader's: %v, want rss.ErrNoRecord", err)
 	}
-	if err := repo.HeldDone(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
+	if _, err := repo.HeldDone(t.Context(), other, keptID); !errors.Is(err, rss.ErrNoRecord) {
 		t.Errorf("HeldDone of another reader's: %v, want rss.ErrNoRecord", err)
+	}
+}
+
+// TestHeldConfirmationStates covers how a waiting confirmation reaches the
+// reader (#847): WaitingConfirmations lists only confirmations; Confirm
+// records it as opened and leaves it waiting until its newsletter
+// arrives; ✕ hides the ones not yet opened from Home's notice, and one
+// that arrives later isn't hidden.
+func TestHeldConfirmationStates(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewNewsletterRepository(db)
+	userID := newTestUser(t, db)
+	otherUser := newTestUser(t, db)
+
+	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
+	save(t, db, userID, ago(2*time.Hour), held(rss.HeldConfirmation, "hello@fieldnotes.example", "hello@fieldnotes.example", "s1"))
+	save(t, db, userID, ago(time.Hour), held(rss.HeldConfirmation, "hello@ledger.example", "hello@ledger.example", "s2"))
+	save(t, db, userID, ago(time.Hour), held(rss.HeldOther, "friend@mail.example", "friend@mail.example", "s3"))
+	forwarding := held(rss.HeldForwarding, "forwarding-noreply@google.com", "forwarding-noreply@google.com", "s4")
+	forwarding.Hold.ActionURL = "https://mail-settings.google.com/mail/vf-x"
+	save(t, db, userID, ago(time.Hour), forwarding)
+
+	waiting := func() []rss.HeldEmail {
+		t.Helper()
+		w, err := repo.WaitingConfirmations(t.Context(), userID)
+		if err != nil {
+			t.Fatalf("WaitingConfirmations: %v", err)
+		}
+		return w
+	}
+	w := waiting()
+	if len(w) != 2 || w[0].FromAddress != "hello@ledger.example" || w[1].FromAddress != "hello@fieldnotes.example" {
+		t.Fatalf("waiting = %+v, want the two confirmations, newest first", w)
+	}
+	for _, h := range w {
+		if h.Opened() || !h.NoticeHiddenAt.IsZero() {
+			t.Errorf("%s: opened %v, hidden %v; want neither", h.FromAddress, h.OpenedAt, h.NoticeHiddenAt)
+		}
+	}
+	ledger, fieldNotes := w[0], w[1]
+
+	// Confirm records the press and leaves it waiting.
+	if err := repo.HeldOpened(t.Context(), userID, fieldNotes.ID); err != nil {
+		t.Fatalf("HeldOpened: %v", err)
+	}
+	if err := repo.HeldOpened(t.Context(), otherUser, ledger.ID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("HeldOpened of another reader's: %v, want rss.ErrNoRecord", err)
+	}
+	h, err := repo.HeldEmail(t.Context(), userID, fieldNotes.ID)
+	if err != nil || !h.Opened() {
+		t.Fatalf("after HeldOpened: %+v, %v; want it waiting, opened", h, err)
+	}
+
+	// One arrives after the notice showed Ledger's, before ✕.
+	save(t, db, userID, time.Now(), held(rss.HeldConfirmation, "hello@weekly.example", "hello@weekly.example", "s5"))
+	// ✕ hides what the notice showed (received by Ledger's): not the
+	// opened one, nor the one that arrived since.
+	if err := repo.HideConfirmationNotice(t.Context(), userID, ledger.ReceivedAt); err != nil {
+		t.Fatalf("HideConfirmationNotice: %v", err)
+	}
+	for _, h := range waiting() {
+		if hidden := !h.NoticeHiddenAt.IsZero(); hidden != (h.ID == ledger.ID) {
+			t.Errorf("%s: hidden = %v, want %v", h.FromAddress, hidden, h.ID == ledger.ID)
+		}
+	}
+
+	// Dismissed twice is fine, and says what it was.
+	weekly := waiting()[0]
+	for range 2 {
+		h, err := repo.HeldDone(t.Context(), userID, weekly.ID)
+		if err != nil || h.Kind != rss.HeldConfirmation || h.Name() != weekly.Name() || h.ActionURL != weekly.ActionURL {
+			t.Fatalf("HeldDone: %+v, %v; want the confirmation's kind, name and link", h, err)
+		}
+	}
+
+	// The lists leave out the emails' bodies.
+	if all := heldEmails(t, db, userID); len(all) == 0 || all[0].Content != "" {
+		t.Errorf("HeldEmails = %+v, want rows without bodies", all)
+	}
+	if one, _ := repo.HeldEmail(t.Context(), userID, ledger.ID); one.Content == "" {
+		t.Error("HeldEmail left out the body its page shows")
+	}
+
+	// Opened longer ago than rss.HeldOpenedFor, it stops waiting: its
+	// newsletter may come from an address that can't be matched to it.
+	if _, err := db.Exec(`UPDATE held_emails SET opened_at = now() - $2::interval WHERE id = $1`, ledger.ID, "25 hours"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.HeldEmail(t.Context(), userID, ledger.ID); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("an opened confirmation past rss.HeldOpenedFor: %v, want rss.ErrNoRecord", err)
+	}
+
+	// Its newsletter arriving marks the opened one done.
+	news := decision("list.fieldnotes.example", "s6")
+	news.Fields.SenderAddress = "news@fieldnotes.example"
+	news.Hold.ConfirmKey = rss.ConfirmKey("news@fieldnotes.example")
+	save(t, db, userID, time.Now(), news)
+	for _, h := range waiting() {
+		if h.ID == fieldNotes.ID {
+			t.Errorf("Field Notes' confirmation still waits after its newsletter arrived")
+		}
 	}
 }

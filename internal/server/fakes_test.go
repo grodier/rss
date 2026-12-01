@@ -947,7 +947,11 @@ type fakeNewsletterStore struct {
 
 	// held is the held mail by ID, every reader's; nil holds nothing.
 	held       map[string]rss.HeldEmail
-	done       []string // held IDs HeldDone was asked for
+	done       []string  // held IDs HeldDone was asked for
+	opened     []string  // held IDs HeldOpened was asked for
+	hid        []string  // readers HideConfirmationNotice was asked for
+	hidUpTo    time.Time // its upTo, the last time
+	waitingErr error     // WaitingConfirmations' error
 	followFn   func(ctx context.Context, userID, id string) (string, error)
 	blockFn    func(ctx context.Context, userID, id string) error
 	unblocked  []string
@@ -966,20 +970,52 @@ func (f *fakeNewsletterStore) HeldEmails(ctx context.Context, userID string) ([]
 	return out, nil
 }
 
+// HeldEmail finds a waiting held email: not one HeldDone marked done.
 func (f *fakeNewsletterStore) HeldEmail(ctx context.Context, userID, id string) (rss.HeldEmail, error) {
 	h, ok := f.held[id]
-	if !ok || h.UserID != userID {
+	if !ok || h.UserID != userID || slices.Contains(f.done, id) {
 		return rss.HeldEmail{}, rss.ErrNoRecord
 	}
 	return h, nil
 }
 
-func (f *fakeNewsletterStore) HeldDone(ctx context.Context, userID, id string) error {
+func (f *fakeNewsletterStore) WaitingConfirmations(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
+	if f.waitingErr != nil {
+		return nil, f.waitingErr
+	}
+	all, _ := f.HeldEmails(ctx, userID)
+	var out []rss.HeldEmail
+	for _, h := range all {
+		if h.Kind == rss.HeldConfirmation {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeNewsletterStore) HeldOpened(ctx context.Context, userID, id string) error {
 	if _, err := f.HeldEmail(ctx, userID, id); err != nil {
 		return err
 	}
-	f.done = append(f.done, id)
+	f.opened = append(f.opened, id)
 	return nil
+}
+
+func (f *fakeNewsletterStore) HideConfirmationNotice(ctx context.Context, userID string, upTo time.Time) error {
+	f.hid = append(f.hid, userID)
+	f.hidUpTo = upTo
+	return nil
+}
+
+// HeldDone marks the held email done; done twice is fine, as in the
+// repository.
+func (f *fakeNewsletterStore) HeldDone(ctx context.Context, userID, id string) (rss.HeldEmail, error) {
+	h, ok := f.held[id]
+	if !ok || h.UserID != userID {
+		return rss.HeldEmail{}, rss.ErrNoRecord
+	}
+	f.done = append(f.done, id)
+	return h, nil
 }
 
 func (f *fakeNewsletterStore) FollowHeld(ctx context.Context, userID, id string) (string, error) {

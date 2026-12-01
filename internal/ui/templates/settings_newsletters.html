@@ -110,6 +110,7 @@
     <span class="held-row-text">
       <span class="held-row-top"><span class="held-row-name">{{.Name}}</span> <span class="held-row-when">{{template "since-date" .ReceivedAt}}</span></span>
       {{if eq .Kind "forwarding"}}<span class="held-row-ask">Confirm forwarding to this address</span>
+      {{else if and (eq .Kind "confirmation") .Opened}}<span class="held-row-ask">Finish confirming on {{.ActionHost}}</span>
       {{else if eq .Kind "confirmation"}}<span class="held-row-ask">Confirm your subscription</span>
       {{else}}<span class="held-row-subject">{{or .Subject "(No subject)"}}</span>{{end}}
       {{if .Unverified}}<span class="held-unverified">Couldn't verify who sent this</span>{{end}}

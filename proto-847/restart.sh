@@ -1,0 +1,1 @@
+cd /home/user/rss && make assets >/dev/null 2>&1 || echo ASSETS FAILED; pkill -x www; set -a && . ./.env && set +a && go build -o /tmp/claude-0/www ./cmd/www && (RSS_LOOKUP_WORKERS=0 RSS_REFRESH_WORKERS=0 RSS_ICON_WORKERS=0 RSS_ENRICH_WORKERS=0 RSS_IMPORT_WORKERS=0 RSS_MAIL_WORKERS=0 nohup /tmp/claude-0/www > /tmp/claude-0/www.log 2>&1 &); sleep 2

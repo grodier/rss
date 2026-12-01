@@ -302,3 +302,94 @@
     }
   }
 }
+
+/* Round 2. */
+@layer components {
+  /* d: a waiting row in My feeds' row grammar, its actions on their own
+     line, as the site page's newsletter row has them. */
+  .waiting-row-d .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.625rem;
+  }
+
+  .waiting-host-d {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* The dot: something waits for you there. The accent, the color of
+     what a held email needs on Settings › Newsletters; or sunrise. */
+  .nav-dot {
+    background: var(--accent);
+  }
+
+  .nav-dot.dot-sunrise {
+    background: var(--brand);
+  }
+
+  .rail-account {
+    position: relative;
+  }
+
+  .rail-account .nav-dot {
+    position: absolute;
+    inset-block-start: 0.6rem;
+    inset-inline-start: 2.85rem;
+    margin: 0;
+    box-shadow: 0 0 0 2px var(--bg-page);
+  }
+
+  .section-tabs .nav-dot {
+    margin-inline-start: 0.375rem;
+  }
+
+  /* e: one notice layout, the sentence then its actions. */
+  .notice.notice-e {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    padding-block: 0.75rem;
+  }
+
+  .notice-e p {
+    min-inline-size: 0;
+  }
+
+  .notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .waiting-row-d {
+    align-items: start;
+  }
+
+  .waiting-row-d > .avatar {
+    margin-block-start: 0.125rem;
+  }
+}
+
+@layer components {
+  @media (max-width: 42.99rem) {
+    .rail-account .nav-dot {
+      inset-block-start: 0.35rem;
+      inset-inline: auto 0.35rem;
+    }
+  }
+}
+
+@layer components {
+  /* The rail's icon-only widths hide its labels; the dot isn't one. */
+  .rail-links span.nav-dot,
+  .rail-account > span.nav-dot {
+    position: absolute;
+    inline-size: 0.4375rem;
+    block-size: 0.4375rem;
+    overflow: visible;
+    clip-path: none;
+  }
+}

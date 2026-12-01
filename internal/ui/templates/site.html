@@ -157,7 +157,10 @@
 {{define "site-newsletter"}}
 <section class="site-newsletter" aria-labelledby="site-newsletter-name">
   <h2 class="site-newsletter-name" id="site-newsletter-name">{{.Name}} by email</h2>
-  {{if .SameAsFeed}}
+  {{if .Waiting}}
+  {{else if eq .ProtoState "waiting"}}
+  <p class="hint site-newsletter-now">Waiting for its email. If it asks you to confirm, Confirm shows up here.</p>
+  {{else if .SameAsFeed}}
   <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
   {{else if .Address}}
   <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
@@ -166,18 +169,14 @@
   {{end}}
   {{if .Waiting}}
   {{with .Waiting}}
-  <div class="site-newsletter-waiting">
-    <p><strong>Its confirmation is here.</strong> Confirm on {{.ActionHost}} and its issues arrive as a feed.</p>
-    <div class="site-newsletter-actions">
-      <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm ↗</button></form>
-      <a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">See the email</a>
-    </div>
+  <p class="hint site-newsletter-now">{{if eq $.ProtoState "confirmed"}}Confirmed. Its first issue will arrive in Home.{{else}}Its confirmation is here. Confirm on {{.ActionHost}} and it arrives as a feed.{{end}}</p>
+  {{if ne $.ProtoState "confirmed"}}
+  <div class="site-newsletter-actions">
+    <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm ↗</button></form>
+    <a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">See the email</a>
   </div>
   {{end}}
-  {{else if eq .ProtoState "waiting"}}
-  <div class="site-newsletter-waiting" aria-live="polite">
-    <p><span class="spinner spinner-inline" aria-hidden="true"></span> <strong>Waiting for its email.</strong> If {{.Name}} asks you to confirm, Confirm shows up here.</p>
-  </div>
+  {{end}}
   {{else}}
   <div class="site-newsletter-actions">
     {{if .Address}}

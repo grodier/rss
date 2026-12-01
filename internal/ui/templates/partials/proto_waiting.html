@@ -96,3 +96,60 @@
   </ul>
 </section>
 {{end}}
+
+{{/* ---- Round 2 ----------------------------------------------------- */}}
+
+{{/* waiting-rows-d (d, e on My feeds): what waits for the reader, as rows
+     in My feeds' own row grammar: the name, one sentence, then the actions
+     on a line of their own at every width (#836's rule). */}}
+{{define "waiting-rows-d"}}
+<section class="my-feeds-site waiting-feeds-d" aria-labelledby="waiting-title-d">
+  <div class="list-head"><h2 id="waiting-title-d">{{if eq .State "confirmed"}}On its way{{else}}Waiting for you{{end}}</h2></div>
+  <ul role="list">
+    {{range .Pending}}{{if ne .Kind "forwarding"}}
+    <li class="feed-row waiting-row-d">
+      {{template "avatar" (avatar .Sender .Name "")}}
+      <div>
+        <a class="feed-row-title" href="/settings/newsletters/held/{{.ID}}">{{.Name}} {{template "newsletter-mark"}}</a>
+        {{if eq $.State "confirmed"}}
+        <p>Confirmed. Its first issue will show up here and in Home.</p>
+        {{else}}
+        <p>Confirm your subscription on <span class="waiting-host-d">{{.ActionHost}}</span> and it arrives as a feed. Asked {{template "since-date" .ReceivedAt}}.</p>
+        <div class="row-actions">
+          <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm<span class="visually-hidden"> {{.Name}} on {{.ActionHost}}</span> ↗</button></form>
+          <form action="/settings/newsletters/held/{{.ID}}/done" method="post"><input type="hidden" name="return_to" value="/feeds?kind=newsletters" /><button class="btn-sm" type="submit">Dismiss</button></form>
+        </div>
+        {{end}}
+      </div>
+    </li>
+    {{end}}{{end}}
+  </ul>
+</section>
+{{end}}
+
+{{/* notice-e (e on Home): the house notice, one layout for every request:
+     the sentence, then its actions on their own line. */}}
+{{define "notice-e"}}
+{{if .Pending}}{{$h := .First}}
+<div class="notice notice-e">
+  <p><strong>{{$h.Name}}</strong> is waiting for you to confirm your subscription on {{$h.ActionHost}}.</p>
+  <div class="notice-actions">
+    <form action="/settings/newsletters/held/{{$h.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm ↗</button></form>
+    <form action="#" method="post"><button class="btn-sm" type="submit">Not now</button></form>
+  </div>
+</div>
+{{end}}
+{{end}}
+
+{{/* confirm-notice-e: the confirm-email notice in the same layout. */}}
+{{define "confirm-notice-e"}}
+<div class="notice notice-e">
+  <p>Confirm your email address: we sent a link to <strong>{{.Email}}</strong>.</p>
+  <div class="notice-actions">
+    <form action="/confirm-email/resend" method="post"><input type="hidden" name="return_to" value="{{.ReturnTo}}" /><button class="btn-sm" type="submit">Resend</button></form>
+    <a class="btn btn-sm" href="/settings/email">Change address</a>
+  </div>
+</div>
+{{end}}
+
+{{define "nav-dot"}}<span class="nav-dot{{if eq . "sunrise"}} dot-sunrise{{end}}" role="img" aria-label="Waiting for you"></span>{{end}}

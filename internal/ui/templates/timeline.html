@@ -32,8 +32,11 @@
       {{end}}
 
       {{/* One message at a time: the notice waits for the next load. */}}
+      {{if and .Nav.Proto (.Nav.Proto.Is "e")}}{{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice-e" .}}{{else}}{{template "notice-e" .Nav.Proto}}{{end}}{{end}}
+      {{else}}
       {{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}{{end}}
       {{if and (not .Flash) (not .ConfirmNotice)}}{{with .Nav.Proto}}{{template "waiting-notice" .}}{{end}}{{end}}
+      {{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>

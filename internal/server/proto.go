@@ -16,7 +16,31 @@ import (
 type protoData struct {
 	Variant string
 	State   string
+	Dot     string // "sunrise", or "" for the accent
 	Pending []rss.HeldEmail
+}
+
+// Confirmations is the waiting newsletter confirmations, whose place is My
+// feeds › Newsletters.
+func (p *protoData) Confirmations() []rss.HeldEmail {
+	var hs []rss.HeldEmail
+	for _, h := range p.Pending {
+		if h.Kind == rss.HeldConfirmation {
+			hs = append(hs, h)
+		}
+	}
+	return hs
+}
+
+// Forwarding is whether Gmail's forwarding confirmation waits, whose place
+// is Settings › Newsletters.
+func (p *protoData) Forwarding() bool {
+	for _, h := range p.Pending {
+		if h.Kind == rss.HeldForwarding {
+			return true
+		}
+	}
+	return false
 }
 
 // First is the newest waiting confirmation.
@@ -46,6 +70,9 @@ func (s *Server) protoNav(r *http.Request, user rss.User) *protoData {
 	p := &protoData{Variant: c.Value}
 	if st, err := r.Cookie("proto_state"); err == nil {
 		p.State = st.Value
+	}
+	if d, err := r.Cookie("proto_dot"); err == nil {
+		p.Dot = d.Value
 	}
 	held, err := s.services.NewsletterService.HeldEmails(r.Context(), user.ID)
 	if err != nil {

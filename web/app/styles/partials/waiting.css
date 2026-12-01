@@ -517,3 +517,73 @@
     display: block;
   }
 }
+
+/* Round 4. */
+@layer components {
+  .list-head.r4-head {
+    display: block;
+  }
+
+  .list-head.r4-head .hint {
+    margin-block-start: 0.125rem;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+  }
+
+  .feed-row.r4-row {
+    align-items: start;
+  }
+
+  .r4-row .r4-state {
+    color: var(--text-2);
+  }
+
+  .r4-again {
+    color: var(--text-2);
+  }
+
+  /* Home's notice: a labeled frame, with clear space before the first
+     article, so it reads as Paper Round speaking, not as a post or a card.
+     The border is the stronger one, so it holds in Graphite. */
+  .notice.r4-notice {
+    position: relative;
+    margin-block-end: 1rem;
+    border-color: var(--border-strong);
+  }
+
+  .r4-notice-head {
+    margin: 0;
+    padding: 0.625rem 1rem 0;
+    color: var(--text-3);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .r4-notice .r3-notice-part {
+    padding-block-start: 0.375rem;
+  }
+
+  .r4-notice .r3-notice-part + .r3-notice-part {
+    padding-block-start: 0.75rem;
+  }
+
+  .r4-close {
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-end: 0.25rem;
+  }
+
+  .r4-close .row-icon-btn {
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+  }
+
+  .flash a {
+    color: inherit;
+    font-weight: 600;
+  }
+}

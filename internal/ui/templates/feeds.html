@@ -54,6 +54,7 @@
       </div>
       {{end}}
 
+      {{with .Nav.Proto}}{{if and (.Is "pa" "pf") .Confirmations (or (eq $.Kind "") (eq $.Kind "newsletters"))}}{{template "r4-rows" .}}{{end}}{{end}}
       {{with .Nav.Proto}}{{if and (.Is "na" "nb" "nc") .Confirmations (or (eq $.Kind "") (eq $.Kind "newsletters"))}}{{template "r3-rows" .}}{{end}}{{end}}
       {{with .Nav.Proto}}{{if and (.Is "d" "e") .Confirmations (or (eq $.Kind "") (eq $.Kind "newsletters"))}}{{template "waiting-rows-d" .}}{{end}}{{end}}
       {{with .Nav.Proto}}{{if and (.Is "b" "bdot" "c") .Pending (or (eq $.Kind "") (eq $.Kind "newsletters"))}}{{template "waiting-feed-rows" .}}{{end}}{{end}}

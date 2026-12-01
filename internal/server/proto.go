@@ -33,6 +33,17 @@ func (p *protoData) Item(h rss.HeldEmail) r3Item {
 	return r3Item{H: h, Expected: p.Prov == "signed-up", Opened: p.State == "opened"}
 }
 
+// r4Item is r3Item with where Dismiss returns to.
+type r4Item struct {
+	r3Item
+	Return string
+}
+
+// ItemAt wraps h with the prototype's states and Dismiss's return_to.
+func (p *protoData) ItemAt(h rss.HeldEmail, ret string) r4Item {
+	return r4Item{r3Item: p.Item(h), Return: ret}
+}
+
 // Opened is whether Confirm was pressed (simulated).
 func (p *protoData) Opened() bool { return p.State == "opened" }
 

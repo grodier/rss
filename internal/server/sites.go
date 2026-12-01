@@ -198,7 +198,7 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 	default:
 		view.Address = a.Email(s.config.NewsletterDomain)
 	}
-	if p := s.protoNav(r, rss.User{ID: userID}); p.Is("b", "bdot", "d", "e", "na", "nb", "nc") {
+	if p := s.protoNav(r, rss.User{ID: userID}); p.Is("b", "bdot", "d", "e", "na", "nb", "nc", "pa", "pf") {
 		view.ProtoState = p.State
 		for _, h := range p.Pending {
 			if h.ActionHost() == view.SignupHost || h.Sender == view.SignupHost {

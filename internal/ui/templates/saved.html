@@ -19,6 +19,7 @@
         <h1>Saved</h1>
         {{if .Before}}<a class="btn btn-sm" href="{{.Newest}}">Back to newest</a>{{end}}
       </header>
+      {{with .Nav.Proto}}{{if and (.Is "pf") .Confirmations (eq .State "flash")}}{{template "r4-flash" .}}{{end}}{{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>

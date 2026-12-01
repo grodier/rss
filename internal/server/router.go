@@ -153,6 +153,8 @@ func (s *Server) router() http.Handler {
 				r.Post("/settings/newsletters/held/{id}/block", s.heldBlockHandler)
 				r.Get("/settings/newsletters/blocked", s.blockedSendersHandler)
 				r.Post("/settings/newsletters/blocked/unblock", s.unblockHandler)
+				// Sign up on a site's newsletter row (#902).
+				r.Post("/sites/{id}/newsletter/signup", s.newsletterSignupHandler)
 			})
 			r.Post("/confirm-email/resend", s.confirmResendHandler)
 

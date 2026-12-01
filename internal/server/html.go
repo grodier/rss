@@ -28,6 +28,7 @@ var templateFuncs = template.FuncMap{
 	"avatarTone":     avatarTone,
 	"feedAvatar":     feedAvatar,
 	"waitingRow":     func(h rss.HeldEmail, returnTo string) waitingRowView { return waitingRowView{h, returnTo} },
+	"confirmButton":  func(h rss.HeldEmail, primary bool) confirmButtonView { return confirmButtonView{h, primary} },
 	"debugPanel":     newDebugPanel,
 	"discoverRow":    newDiscoverRow,
 	"emptyState":     newEmptyState,

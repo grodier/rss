@@ -162,7 +162,8 @@
 
 {{/* waiting-row is a waiting confirmation in My feeds: its name (which
      opens the email), one sentence for its state, then Confirm (or Open it
-     again, once pressed) and Dismiss. Data: a waitingRowView. */}}
+     again, once pressed), primary when the reader expects it (#902), and
+     Dismiss. Data: a waitingRowView. */}}
 {{define "waiting-row"}}{{with .Held}}
 <li class="feed-row waiting-row">
   {{template "avatar" (avatar .Sender .Name "")}}
@@ -170,11 +171,13 @@
     <a class="feed-row-title" href="/settings/newsletters/held/{{.ID}}">{{.Name}} {{template "newsletter-mark"}}</a>
     {{if .Opened}}
     <p>Finish confirming on <strong class="waiting-host">{{.ActionHost}}</strong>, and its issues arrive in Home.</p>
+    {{else if .Expected}}
+    <p>You opened its sign-up page {{template "since-date" .SignedUpAt}}. Confirm on <strong class="waiting-host">{{.ActionHost}}</strong>.</p>
     {{else}}
     <p>Arrived {{template "since-date" .ReceivedAt}}. If you signed up, confirm on <strong class="waiting-host">{{.ActionHost}}</strong>.</p>
     {{end}}
     <div class="row-actions">
-      {{template "confirm-button" .}}
+      {{template "confirm-button" (confirmButton . .Expected)}}
       <form action="/settings/newsletters/held/{{.ID}}/done" method="post">
         <input type="hidden" name="return_to" value="{{$.ReturnTo}}" />
         <button class="btn-sm" type="submit"><span aria-hidden="true">Dismiss</span><span class="visually-hidden">Dismiss {{.Name}}'s confirmation</span></button>

@@ -870,6 +870,10 @@ Newsletters (planned in #839):
   For readers with newsletters, each Home view they load (not its polls or infinite scroll) and My feeds' All and Newsletters views read their waiting confirmations (`WaitingConfirmations`), and Settings their held mail, from `held_emails` (indexed by reader, received first), without the emails' bodies.
   *Signal:* the query shows up in `pg_stat_statements` by total time, or Home's p95 rises after #833.
   *Fix:* keep a "confirmation waiting" flag on the reader's address row, set and cleared by the runner and the page's actions.
+- [ ] **Expected confirmations and a site's newsletter row add queries** (#902).
+  When a confirmation waits, Home's view and My feeds' All and Newsletters views also read the reader's recent presses of Sign up (`RecentSignups`, by primary key), and a site page with a newsletter reads them, the reader's waiting confirmations and, after a press, their newsletter feeds made since and their held confirmations (`SignupFeed`), matched in Go as `rss.ConfirmKey` is.
+  *Signal:* `RecentSignups` or `SignupFeed`'s queries show up in `pg_stat_statements` by total time, or the site page's p95 rises after #902.
+  *Fix:* skip the reads for a reader with no `newsletter_signups` row (a flag on the session's features), and store each held confirmation's matching site when it's held.
 - [ ] **Held mail is kept per reader for 30 days** (#833).
   Other mail and confirmations sit in `held_emails` with their HTML; a leaked address can collect a lot of spam before the reader blocks it.
   *Signal:* `held_emails` passes a million rows, or one reader holds thousands.

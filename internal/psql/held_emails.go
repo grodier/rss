@@ -33,10 +33,13 @@ var heldKept = `h.received_at > now() - make_interval(secs => CASE h.kind WHEN '
 var heldLive = `h.user_id = $1 AND h.done_at IS NULL AND ` + heldKept
 
 // deleteExpiredHeld deletes userID's held mail that's done or past its
-// keeping time. There's no sweeper: SaveNewsletter calls it for the reader
-// of each email it processes, and the page leaves such rows out.
+// keeping time, except a confirmation done within
+// rss.NewsletterSignupFor, which SignupFeed still matches the newsletter
+// it brought with. There's no sweeper: SaveNewsletter calls it for the
+// reader of each email it processes, and the page leaves such rows out.
 func deleteExpiredHeld(ctx context.Context, q querier, userID string) error {
-	_, err := q.ExecContext(ctx, `DELETE FROM held_emails h WHERE h.user_id = $1 AND NOT (`+heldLive+`)`, userID)
+	_, err := q.ExecContext(ctx, `DELETE FROM held_emails h WHERE h.user_id = $1 AND NOT (`+heldLive+`)
+		AND NOT (h.kind = 'confirmation' AND h.done_at IS NOT NULL AND h.done_at > now() - make_interval(secs => `+signupFor+`))`, userID)
 	return err
 }
 

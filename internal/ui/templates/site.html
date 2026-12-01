@@ -145,36 +145,75 @@
 {{/* site-newsletter is a site's newsletter, found from its home page's
      sign-up form (#836), for readers with newsletters: a row under the
      site's header with the newsletter's name, one sentence, then its
-     actions on a line of their own, at every width, so every case has the
-     same parts in the same places. Only the sentence changes when the
-     newsletter sends the feed's posts, or before the reader has an
-     address. The actions come in the order the reader uses them: Copy
-     your address (copy-field.ts), then Sign up, which opens the sign-up
-     page. Copy is hidden until copy-field.ts shows it, and the address
-     shows in its place until then, so without JavaScript the reader can
-     still select it. Before the reader has an address, Get your address
-     stands in for both. */}}
+     actions on a line of their own, at every width, so every state has the
+     same parts in the same places. The sentence and actions say where the
+     reader's sign-up stands (#902, siteNewsletterView.State): before Sign
+     up; waiting for its email; Confirm, when a confirmation for it waits;
+     Finish confirming, once Confirm was pressed; and You get it by email,
+     once its newsletter arrived. Each is right on the next load; nothing
+     polls. Before the reader has an address, Get your address stands in
+     for the actions. */}}
 {{define "site-newsletter"}}
 <section class="site-newsletter" aria-labelledby="site-newsletter-name">
   <h2 class="site-newsletter-name" id="site-newsletter-name">{{.Name}} by email</h2>
-  {{if .SameAsFeed}}
-  <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
+  {{if eq .State "arrived"}}
+  <p class="hint">You get it by email. Its issues arrive in Home.</p>
+  <div class="site-newsletter-actions">
+    <a class="btn btn-sm" href="/feeds/{{.FeedID}}">Go to its feed</a>
+  </div>
+  {{else if eq .State "confirm"}}
+  {{with .Held}}
+  {{if .Expected}}
+  <p class="hint">You opened its sign-up page {{template "since-date" .SignedUpAt}}. Confirm on <strong>{{.ActionHost}}</strong>, and it arrives as a feed.</p>
+  {{else}}
+  <p class="hint">Arrived {{template "since-date" .ReceivedAt}}. If you signed up, confirm on <strong>{{.ActionHost}}</strong>.</p>
+  {{end}}
+  <div class="site-newsletter-actions">
+    {{template "confirm-button" (confirmButton . true)}}
+    <form action="/settings/newsletters/held/{{.ID}}/done" method="post">
+      <input type="hidden" name="return_to" value="/sites/{{$.SiteID}}" />
+      <button class="btn-sm" type="submit"><span aria-hidden="true">Dismiss</span><span class="visually-hidden">Dismiss {{.Name}}'s confirmation</span></button>
+    </form>
+  </div>
+  {{end}}
+  {{else}}
+  {{if eq .State "finish"}}
+  <p class="hint">Finish confirming on <strong>{{.Held.ActionHost}}</strong>, and its issues arrive in Home.</p>
+  {{else if .SameAsFeed}}
+  <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.{{if eq .State "waiting"}} Waiting for its email: Confirm shows up here when it arrives.{{end}}</p>
   {{else if .Address}}
-  <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
+  <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.{{if eq .State "waiting"}} Waiting for its email: Confirm shows up here when it arrives.{{end}}</p>
   {{else}}
   <p class="hint">Sign up on {{.Where}} with your Paper Round address, and it arrives as a feed.</p>
   {{end}}
-  <div class="site-newsletter-actions">
-    {{if .Address}}
-    <span class="copy-field">
-      <label class="visually-hidden" for="newsletter-address">Your address</label>
-      <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />
-      <button class="btn btn-sm copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" hidden>{{template "icon-copy"}}{{template "icon-check"}}Copy your address<span class="copied-label" aria-hidden="true"></span></button>
-    </span>
-    <a class="btn btn-sm" href="{{.SignupURL}}" target="_blank" rel="noopener noreferrer" title="Opens {{.SignupHost}}">Sign up<span class="visually-hidden"> to {{.Name}} on {{.Where}}</span> ↗</a>
-    {{else}}
-    <a class="btn btn-sm" href="/settings/newsletters">Get your address</a>
-    {{end}}
-  </div>
+  {{template "site-newsletter-signup" .}}
+  {{end}}
 </section>
+{{end}}
+
+{{/* site-newsletter-signup is a newsletter row's actions before its
+     confirmation waits, in the order the reader uses them: Copy your
+     address (copy-field.ts), then Sign up, a form posted to a new tab that
+     records the press and goes on to the sign-up page
+     (newsletterSignupHandler). They stay while the reader waits for its
+     email and once Confirm was pressed, so a sign-up that failed can be
+     retried. Copy is hidden until copy-field.ts shows it, and the address
+     shows in its place until then, so without JavaScript the reader can
+     still select it. Before the reader has an address, Get your address
+     stands in for both. Data: a *siteNewsletterView. */}}
+{{define "site-newsletter-signup"}}
+<div class="site-newsletter-actions">
+  {{if .Address}}
+  <span class="copy-field">
+    <label class="visually-hidden" for="newsletter-address">Your address</label>
+    <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />
+    <button class="btn btn-sm copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" hidden>{{template "icon-copy"}}{{template "icon-check"}}Copy your address<span class="copied-label" aria-hidden="true"></span></button>
+  </span>
+  <form action="/sites/{{.SiteID}}/newsletter/signup" method="post" target="_blank" rel="noopener noreferrer">
+    <button class="btn-sm" type="submit" title="Opens {{.SignupHost}}">Sign up<span class="visually-hidden"> to {{.Name}} on {{.Where}}, in a new tab</span> <span aria-hidden="true">↗</span></button>
+  </form>
+  {{else}}
+  <a class="btn btn-sm" href="/settings/newsletters">Get your address</a>
+  {{end}}
+</div>
 {{end}}

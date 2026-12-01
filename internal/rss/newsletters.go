@@ -244,7 +244,16 @@ type HeldEmail struct {
 	// FromReader is mail from the reader's own account address, which
 	// never makes a feed and isn't blocked.
 	FromReader bool
+	// SignedUpAt is when the reader pressed Sign up on the newsletter row
+	// of a site whose newsletter this confirmation matches
+	// (ConfirmationMatchesSignup), within NewsletterSignupFor; zero when
+	// they didn't. The server sets it, for Expected.
+	SignedUpAt time.Time
 }
+
+// Expected reports whether the reader opened the sign-up page this
+// confirmation follows (#902), so it says so and Confirm is primary.
+func (h HeldEmail) Expected() bool { return !h.SignedUpAt.IsZero() }
 
 // Name is who the email is from: From's display name, else its address.
 func (h HeldEmail) Name() string {
@@ -281,6 +290,70 @@ func (h HeldEmail) CanFollow() bool {
 // reader.
 func (h HeldEmail) CanBlock() bool {
 	return !h.Unverified && h.FeedID == "" && !h.FromReader
+}
+
+// NewsletterSignupFor is how long a press of Sign up on a site's newsletter
+// row counts (#902): a confirmation that matches it is expected, and the
+// row says where the sign-up stands, for this long. The newsletter runner
+// deletes older rows when it processes the reader's next email.
+const NewsletterSignupFor = 24 * time.Hour
+
+// NewsletterSignup is a reader's recent press of Sign up on a site's
+// newsletter row (a newsletter_signups row, within NewsletterSignupFor),
+// with the site's sign-up page.
+type NewsletterSignup struct {
+	SiteID     string
+	SignupURL  string
+	SignedUpAt time.Time
+}
+
+// Host is the sign-up page's host, lowercased and without "www.", ""
+// when its URL has none.
+func (s NewsletterSignup) Host() string { return SignupHost(s.SignupURL) }
+
+// SignupHost is the host of a sign-up page's URL, lowercased and without
+// "www.", "" when it has none.
+func SignupHost(signupURL string) string {
+	u, err := url.Parse(signupURL)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+}
+
+// ConfirmationMatchesSignup reports whether the confirmation h is for the
+// newsletter whose sign-up page is on signupHost (#902): its link's host
+// (ActionHost) is signupHost, or its link or its sender is on signupHost's
+// organizational domain, unless that domain is a shared sending domain,
+// where a domain says nothing about which newsletter it's for (as for
+// ConfirmKey): there, only the host matches.
+func ConfirmationMatchesSignup(h HeldEmail, signupHost string) bool {
+	signupHost = strings.TrimPrefix(strings.ToLower(signupHost), "www.")
+	host := strings.ToLower(h.ActionHost())
+	if signupHost == "" || host == "" {
+		return false
+	}
+	if host == signupHost {
+		return true
+	}
+	return onSignupDomain(host, signupHost) || onSignupDomain(h.FromAddress, signupHost)
+}
+
+// SenderMatchesSignup reports whether a newsletter from addr is on the
+// organizational domain of the sign-up page on signupHost, which isn't a
+// shared sending domain: one that came without a confirmation to match.
+func SenderMatchesSignup(addr, signupHost string) bool {
+	return onSignupDomain(addr, strings.TrimPrefix(strings.ToLower(signupHost), "www."))
+}
+
+// onSignupDomain reports whether addrOrDomain is on signupHost's
+// organizational domain, which isn't a shared sending domain.
+func onSignupDomain(addrOrDomain, signupHost string) bool {
+	o := OrgDomain(signupHost)
+	if o == "" || sharedSendingDomains[o] {
+		return false
+	}
+	return OrgDomain(addrOrDomain) == o
 }
 
 // BlockedSender is a sender a reader blocked (a newsletter_blocks row).

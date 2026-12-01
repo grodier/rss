@@ -957,6 +957,29 @@ type fakeNewsletterStore struct {
 	unblocked  []string
 	blocked    []rss.BlockedSender
 	unfollowed []rss.Feed
+
+	// signups are the reader's recent presses of Sign up, newest first,
+	// every reader's alike; recorded the site IDs RecordSignup was asked
+	// for; signupFeeds the feed SignupFeed finds by site ID.
+	signups     []rss.NewsletterSignup
+	recorded    []string
+	signupFeeds map[string]string
+}
+
+func (f *fakeNewsletterStore) RecordSignup(ctx context.Context, userID, siteID string) error {
+	f.recorded = append(f.recorded, siteID)
+	return nil
+}
+
+func (f *fakeNewsletterStore) RecentSignups(ctx context.Context, userID string) ([]rss.NewsletterSignup, error) {
+	return f.signups, nil
+}
+
+func (f *fakeNewsletterStore) SignupFeed(ctx context.Context, userID string, s rss.NewsletterSignup) (string, error) {
+	if id, ok := f.signupFeeds[s.SiteID]; ok {
+		return id, nil
+	}
+	return "", rss.ErrNoRecord
 }
 
 func (f *fakeNewsletterStore) HeldEmails(ctx context.Context, userID string) ([]rss.HeldEmail, error) {

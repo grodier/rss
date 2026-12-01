@@ -30,8 +30,12 @@
       <button class="row-icon-btn" type="submit" title="Hide from Home">{{template "icon-close"}}<span class="visually-hidden">Hide newsletter confirmations from Home</span></button>
     </form>
     {{if eq (len .) 1}}{{with index . 0}}
+    {{if .Expected}}
+    <p>You opened <a href="/settings/newsletters/held/{{.ID}}">{{.Name}}</a>'s sign-up page {{template "since-date" .SignedUpAt}}. Confirm on <strong>{{.ActionHost}}</strong>.</p>
+    {{else}}
     <p><a href="/settings/newsletters/held/{{.ID}}">{{.Name}}</a> sent a confirmation {{template "since-date" .ReceivedAt}}. If you signed up, confirm on <strong>{{.ActionHost}}</strong>.</p>
-    <div class="notice-actions">{{template "confirm-button" .}}</div>
+    {{end}}
+    <div class="notice-actions">{{template "confirm-button" (confirmButton . .Expected)}}</div>
     {{end}}{{else}}
     <p><strong>{{(index . 0).Name}}</strong>{{if $.Others}}, {{else}} and {{end}}<strong>{{(index . 1).Name}}</strong>{{if $.Others}} and others{{end}} are waiting for you to confirm.</p>
     <div class="notice-actions"><a class="btn btn-sm" href="/feeds?kind=newsletters">Confirm in My feeds</a></div>
@@ -43,11 +47,13 @@
 
 {{/* confirm-button is a confirmation's Confirm: a form posted to a new tab,
      which records the press and goes on to the publisher's link
-     (heldConfirmHandler); Open it again once pressed. Its name says which
-     newsletter and where, so several in a list are told apart; the arrow
-     isn't read. Data: an rss.HeldEmail. */}}
-{{define "confirm-button"}}
+     (heldConfirmHandler); Open it again once pressed. It's the primary
+     button when asked, until pressed: for a confirmation the reader
+     expects (#902), and on its site's page. Its name says which newsletter
+     and where, so several in a list are told apart; the arrow isn't read.
+     Data: a confirmButtonView. */}}
+{{define "confirm-button"}}{{$primary := and .Primary (not .Held.Opened)}}{{with .Held}}
 <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank" rel="noopener noreferrer">
-  <button class="btn-sm" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} {{.Name}} on {{.ActionHost}}, in a new tab</span></button>
+  <button class="btn-sm{{if $primary}} btn-primary{{end}}" type="submit"><span aria-hidden="true">{{if .Opened}}Open it again{{else}}Confirm{{end}} ↗</span><span class="visually-hidden">{{if .Opened}}Open it again: confirm{{else}}Confirm{{end}} {{.Name}} on {{.ActionHost}}, in a new tab</span></button>
 </form>
-{{end}}
+{{end}}{{end}}

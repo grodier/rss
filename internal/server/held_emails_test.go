@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,8 @@ func TestHeldRoutesNeedTheFeature(t *testing.T) {
 	}{
 		{s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldOtherID, nil), "held email"},
 		{s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldOtherID, nil), "done"},
+		{s.heldConfirmHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/confirm", heldConfirmID, nil), "confirm"},
+		{s.hideConfirmationNoticeHandler, postFormRequest("/settings/newsletters/notice/hide", url.Values{}), "hide notice"},
 		{s.heldFollowHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/follow", heldOtherID, nil), "follow"},
 		{s.heldBlockHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/block", heldOtherID, nil), "block"},
 		{s.blockedSendersHandler, httptest.NewRequest(http.MethodGet, "/settings/newsletters/blocked", nil), "blocked"},
@@ -74,8 +77,8 @@ func TestHeldRoutesNeedTheFeature(t *testing.T) {
 			t.Errorf("%s without the feature: %d, want 404", rt.name, rr.Code)
 		}
 	}
-	if len(store.done) != 0 || len(store.unblocked) != 0 {
-		t.Errorf("a reader without the feature changed held mail: done %v, unblocked %v", store.done, store.unblocked)
+	if len(store.done) != 0 || len(store.unblocked) != 0 || len(store.opened) != 0 || len(store.hid) != 0 {
+		t.Errorf("a reader without the feature changed held mail: done %v, unblocked %v, opened %v, hid %v", store.done, store.unblocked, store.opened, store.hid)
 	}
 }
 
@@ -87,14 +90,15 @@ func TestHeldEmailAnotherReaders(t *testing.T) {
 		done, _ := serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", id, url.Values{}), newsletterSession)
 		follow, _ := serveNewsletters(t, s, s.heldFollowHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/follow", id, url.Values{}), newsletterSession)
 		block, _ := serveNewsletters(t, s, s.heldBlockHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/block", id, url.Values{}), newsletterSession)
-		for name, rr := range map[string]*httptest.ResponseRecorder{"GET": get, "done": done, "follow": follow, "block": block} {
+		confirm, _ := serveNewsletters(t, s, s.heldConfirmHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/confirm", id, url.Values{}), newsletterSession)
+		for name, rr := range map[string]*httptest.ResponseRecorder{"GET": get, "done": done, "follow": follow, "block": block, "confirm": confirm} {
 			if rr.Code != http.StatusNotFound {
 				t.Errorf("%s of %s: %d, want 404", name, id, rr.Code)
 			}
 		}
 	}
-	if len(store.done) != 0 {
-		t.Errorf("done %v", store.done)
+	if len(store.done) != 0 || len(store.opened) != 0 {
+		t.Errorf("done %v, opened %v", store.done, store.opened)
 	}
 }
 
@@ -166,15 +170,16 @@ func TestHeldEmailConfirmation(t *testing.T) {
 		t.Fatalf("status = %d", rr.Code)
 	}
 	body := rr.Body.String()
-	// The Confirm link names its host, opens in a new tab and pings done;
-	// Dismiss posts to the same route, and Block is offered.
+	// Confirm names its host and posts to our route in a new tab, which
+	// records it and goes on to the link; Dismiss and Block are offered.
 	assertBodyContains(t, body,
-		`href="https://www.ledger.substack.com/confirm?t=1"`,
-		`ping="/settings/newsletters/held/`+heldConfirmID+`/done"`,
-		`target="_blank"`,
-		"Confirm on ledger.substack.com",
+		`<form action="/settings/newsletters/held/`+heldConfirmID+`/confirm" method="post" target="_blank">`,
+		"Confirm on ledger.substack.com ↗",
 		`action="/settings/newsletters/held/`+heldConfirmID+`/done"`,
 		`action="/settings/newsletters/held/`+heldConfirmID+`/block"`)
+	if strings.Contains(body, "ping=") || strings.Contains(body, `href="https://www.ledger.substack.com`) {
+		t.Error("the page links to the confirmation's link itself")
+	}
 	// Confirming is how a confirmation's newsletter is followed.
 	if strings.Contains(body, "/follow\"") {
 		t.Error("a confirmation offers Follow sender")
@@ -206,37 +211,75 @@ func TestHeldEmailUnverified(t *testing.T) {
 	}
 }
 
-func TestHeldDonePingAndDismiss(t *testing.T) {
+func TestHeldDismiss(t *testing.T) {
 	store := heldStore()
 	s := newsletterServer(t, store)
-
-	// The ping (a beacon or <a ping>, text/ping): 204, the body ignored.
-	ping := heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, nil)
-	ping.Body = http.NoBody
-	ping.Header.Set("Content-Type", "text/ping")
-	if rr, _ := serveNewsletters(t, s, s.heldDoneHandler, ping, newsletterSession); rr.Code != http.StatusNoContent {
-		t.Errorf("ping: %d, want 204", rr.Code)
-	}
-	beacon := heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, nil)
-	beacon.Body = http.NoBody
-	beacon.Header.Del("Content-Type")
-	if rr, _ := serveNewsletters(t, s, s.heldDoneHandler, beacon, newsletterSession); rr.Code != http.StatusNoContent {
-		t.Errorf("beacon: %d, want 204", rr.Code)
+	dismiss := func(id, returnTo string) (*httptest.ResponseRecorder, string) {
+		return serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", id, url.Values{"return_to": {returnTo}}), newsletterSession)
 	}
 
-	// Dismiss, a form: back to return_to.
-	rr, flash := serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, url.Values{"return_to": {"/settings/newsletters"}}), newsletterSession)
+	// Other mail: back to return_to, saying so.
+	rr, flash := dismiss(heldOtherID, "/settings/newsletters")
 	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/settings/newsletters" || flash != "Dismissed." {
 		t.Errorf("dismiss: %d to %q, flash %q; want 303 to /settings/newsletters saying so", rr.Code, rr.Header().Get("Location"), flash)
 	}
-	if len(store.done) != 3 {
-		t.Errorf("done = %v, want the confirmation three times", store.done)
+	// A confirmation: its flash says how to undo it, and My feeds' Dismiss
+	// comes back to My feeds.
+	rr, flash = dismiss(heldConfirmID, "/feeds?kind=newsletters")
+	if want := "Dismissed The Morning Ledger. Sign up again if you change your mind."; flash != want || rr.Header().Get("Location") != "/feeds?kind=newsletters" {
+		t.Errorf("dismiss a confirmation: to %q, flash %q; want /feeds?kind=newsletters, %q", rr.Header().Get("Location"), flash, want)
+	}
+	if want := []string{heldOtherID, heldConfirmID}; !slices.Equal(store.done, want) {
+		t.Errorf("done = %v, want %v", store.done, want)
 	}
 	// An unsafe return_to goes to the page.
-	rr, _ = serveNewsletters(t, s, s.heldDoneHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/done", heldConfirmID, url.Values{"return_to": {"https://evil.example/"}}), newsletterSession)
+	rr, _ = dismiss(heldOtherID, "https://evil.example/")
 	if rr.Header().Get("Location") != "/settings/newsletters" {
 		t.Errorf("unsafe return_to: to %q", rr.Header().Get("Location"))
 	}
+}
+
+func TestHeldConfirm(t *testing.T) {
+	store := heldStore()
+	forwardingID := "c0000000-0000-4000-8000-000000000005"
+	store.held[forwardingID] = rss.HeldEmail{ID: forwardingID, UserID: newsletterSession.User.ID, Kind: rss.HeldForwarding,
+		Sender: "forwarding-noreply@google.com", FromAddress: "forwarding-noreply@google.com", ActionURL: "https://mail-settings.google.com/mail/vf-1"}
+	s := newsletterServer(t, store)
+	confirm := func(id string) *httptest.ResponseRecorder {
+		rr, _ := serveNewsletters(t, s, s.heldConfirmHandler, heldRequest(http.MethodPost, "/settings/newsletters/held/x/confirm", id, url.Values{}), newsletterSession)
+		return rr
+	}
+
+	// A newsletter's confirmation: recorded as opened, not done, and on to
+	// its stored link.
+	rr := confirm(heldConfirmID)
+	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "https://www.ledger.substack.com/confirm?t=1" {
+		t.Errorf("confirm: %d to %q, want 303 to the confirmation's link", rr.Code, rr.Header().Get("Location"))
+	}
+	if !slices.Equal(store.opened, []string{heldConfirmID}) || len(store.done) != 0 {
+		t.Errorf("opened %v, done %v; want it opened only", store.opened, store.done)
+	}
+	// Gmail's forwarding confirmation: done, as nothing arrives to show it
+	// worked.
+	if rr := confirm(forwardingID); rr.Header().Get("Location") != "https://mail-settings.google.com/mail/vf-1" || !slices.Equal(store.done, []string{forwardingID}) {
+		t.Errorf("confirm forwarding: to %q, done %v", rr.Header().Get("Location"), store.done)
+	}
+	// Other mail has nothing to confirm.
+	if rr := confirm(heldOtherID); rr.Code != http.StatusNotFound {
+		t.Errorf("confirm other mail: %d, want 404", rr.Code)
+	}
+}
+
+// TestHeldEmailOpened checks that a confirmation already opened says so,
+// and offers to open it again.
+func TestHeldEmailOpened(t *testing.T) {
+	store := heldStore()
+	h := store.held[heldConfirmID]
+	h.OpenedAt = time.Now()
+	store.held[heldConfirmID] = h
+	s := newsletterServer(t, store)
+	rr, _ := serveNewsletters(t, s, s.heldEmailHandler, heldRequest(http.MethodGet, "/settings/newsletters/held/x", heldConfirmID, nil), newsletterSession)
+	assertBodyContains(t, rr.Body.String(), "You opened its link", "Open it again on ledger.substack.com ↗")
 }
 
 func TestHeldFollow(t *testing.T) {

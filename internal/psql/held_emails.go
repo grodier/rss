@@ -117,7 +117,7 @@ func confirmationsDone(ctx context.Context, q querier, userID, key string) error
 // reader's feed for its sender (f) and whether it's from the reader (u).
 const heldColumns = `h.id, h.user_id, h.kind, h.sender, h.from_name, h.from_address, h.subject, h.excerpt,
 	h.image_url, h.content, h.external_id, h.url, h.canonical_url, h.action_url, h.reason, h.unverified, h.received_at,
-	coalesce(f.id::text, ''), lower(h.from_address) = lower(u.email)`
+	h.opened_at, h.notice_hidden_at, coalesce(f.id::text, ''), lower(h.from_address) = lower(u.email)`
 
 // heldFrom joins what heldColumns reads.
 const heldFrom = `held_emails h
@@ -140,8 +140,11 @@ func scanHeldRows(rows *sql.Rows) ([]rss.HeldEmail, error) {
 
 func scanHeld(row interface{ Scan(...any) error }) (rss.HeldEmail, error) {
 	var h rss.HeldEmail
+	var opened, hidden sql.NullTime
 	err := row.Scan(&h.ID, &h.UserID, &h.Kind, &h.Sender, &h.FromName, &h.FromAddress, &h.Subject, &h.Excerpt,
-		&h.ImageURL, &h.Content, &h.ExternalID, &h.URL, &h.CanonicalURL, &h.ActionURL, &h.Reason, &h.Unverified, &h.ReceivedAt, &h.FeedID, &h.FromReader)
+		&h.ImageURL, &h.Content, &h.ExternalID, &h.URL, &h.CanonicalURL, &h.ActionURL, &h.Reason, &h.Unverified, &h.ReceivedAt,
+		&opened, &hidden, &h.FeedID, &h.FromReader)
+	h.OpenedAt, h.NoticeHiddenAt = opened.Time, hidden.Time
 	return h, err
 }
 
@@ -159,6 +162,38 @@ func (r *NewsletterRepository) HeldEmails(ctx context.Context, userID string) ([
 	return scanHeldRows(rows)
 }
 
+// WaitingConfirmations returns userID's waiting newsletter confirmations
+// (not Gmail's forwarding confirmation, which belongs to the address's
+// setup), newest first, at most heldMaxListed: for My feeds' "Waiting for
+// you" and Home's notice (#847).
+func (r *NewsletterRepository) WaitingConfirmations(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT `+heldColumns+` FROM `+heldFrom+`
+		WHERE h.kind = 'confirmation' AND `+heldLive+`
+		ORDER BY h.received_at DESC, h.id DESC
+		LIMIT `+strconv.Itoa(heldMaxListed), userID)
+	if err != nil {
+		return nil, err
+	}
+	return scanHeldRows(rows)
+}
+
+// HeldOpened records that userID pressed Confirm on the held email id
+// (opened_at), which leaves it waiting: only its newsletter arriving shows
+// they finished. rss.ErrNoRecord when it's done, expired, another
+// reader's, or there's none.
+func (r *NewsletterRepository) HeldOpened(ctx context.Context, userID, id string) error {
+	return execOne(ctx, r.DB, `UPDATE held_emails h SET opened_at = now()
+		WHERE h.id = $2 AND `+heldLive, userID, id)
+}
+
+// HideConfirmationNotice hides userID's waiting confirmations, those not
+// yet opened, from Home's notice; one that arrives later shows it again.
+func (r *NewsletterRepository) HideConfirmationNotice(ctx context.Context, userID string) error {
+	_, err := r.DB.ExecContext(ctx, `UPDATE held_emails h SET notice_hidden_at = now()
+		WHERE h.kind = 'confirmation' AND h.opened_at IS NULL AND h.notice_hidden_at IS NULL AND `+heldLive, userID)
+	return err
+}
+
 // HeldEmail returns userID's waiting held email id; rss.ErrNoRecord when
 // it's done, expired, another reader's, or there's none.
 func (r *NewsletterRepository) HeldEmail(ctx context.Context, userID, id string) (rss.HeldEmail, error) {
@@ -170,8 +205,8 @@ func (r *NewsletterRepository) HeldEmail(ctx context.Context, userID, id string)
 	return h, err
 }
 
-// HeldDone marks userID's held email id done: confirmed (its link pinged)
-// or dismissed. Done twice is fine; rss.ErrNoRecord when it's expired,
+// HeldDone marks userID's held email id done: dismissed, or Gmail's
+// forwarding confirmation opened. Done twice is fine; rss.ErrNoRecord when it's expired,
 // another reader's, or there's none.
 func (r *NewsletterRepository) HeldDone(ctx context.Context, userID, id string) error {
 	return execOne(ctx, r.DB, `UPDATE held_emails h SET done_at = coalesce(h.done_at, now())

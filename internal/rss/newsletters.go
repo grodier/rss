@@ -223,6 +223,13 @@ type HeldEmail struct {
 	Reason       string // for debug mode
 	Unverified   bool
 	ReceivedAt   time.Time
+	// OpenedAt is when the reader last pressed Confirm (zero before): we
+	// only know they opened the link, not that they finished, so it waits
+	// until its newsletter arrives (#847).
+	OpenedAt time.Time
+	// NoticeHiddenAt is when the reader hid it from Home's notice (zero
+	// before); it still waits in My feeds and Settings › Newsletters.
+	NoticeHiddenAt time.Time
 	// FeedID is the reader's newsletter feed for Sender, "" when they have
 	// none: then the email offers Go to its feed instead of Follow sender
 	// and Block.
@@ -249,6 +256,9 @@ func (h HeldEmail) ActionHost() string {
 	}
 	return strings.TrimPrefix(u.Hostname(), "www.")
 }
+
+// Opened reports whether the reader pressed Confirm.
+func (h HeldEmail) Opened() bool { return !h.OpenedAt.IsZero() }
 
 // CanFollow reports whether Follow sender is offered: other mail whose
 // sender passed authentication, has no feed yet and isn't the reader. A

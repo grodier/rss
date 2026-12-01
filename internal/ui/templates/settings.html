@@ -18,7 +18,7 @@
         <h1>Settings</h1>
       </header>
 
-      {{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}
+      {{with .Notice}}{{template "waiting-notice" .}}{{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>
@@ -59,9 +59,8 @@
           <a class="settings-row" href="/settings/newsletters">
             <span class="settings-stack">
               <span class="settings-label">Newsletters</span>
-              {{if and .Nav.Proto (.Nav.Proto.Is "pa" "pf")}}<span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>{{$cs := .Nav.Proto.Confirmations}}{{if .Nav.Proto.Forwarding}}<span class="hint settings-waiting">Gmail is waiting for you to allow forwarding</span>{{else if $cs}}<span class="hint settings-waiting">{{with index $cs 0}}{{.Name}}{{end}}{{if gt (len $cs) 1}} and others are{{else}} is{{end}} waiting for you to confirm</span>{{end}}
-              {{else if and .Nav.Proto (.Nav.Proto.Is "na" "nb" "nc")}}<span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>{{if .Nav.Proto.Forwarding}}<span class="hint settings-waiting">Gmail is waiting for you to allow forwarding</span>{{end}}{{range .Nav.Proto.Confirmations}}<span class="hint settings-waiting">{{.Name}} is waiting for you to confirm</span>{{end}}
-              {{else if and .Nav.Proto (.Nav.Proto.Is "d" "e") .Nav.Proto.Forwarding}}<span class="hint settings-waiting">Gmail is waiting for you to allow forwarding</span>{{else if and .Nav.Proto (.Nav.Proto.Is "b" "bdot" "c" "d" "e") .Nav.Proto.Pending}}<span class="hint settings-waiting">{{.Nav.Proto.First.Name}} is waiting for you to confirm</span>{{else}}<span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>{{end}}
+              <span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>
+              {{with .NewsletterWaiting}}{{$h := index . 0}}<span class="hint settings-waiting">{{if eq $h.Kind "forwarding"}}Gmail{{else}}{{$h.Name}}{{end}}{{if gt (len .) 1}} and others are{{else}} is{{end}} waiting for you to {{if and (eq $h.Kind "forwarding") (eq (len .) 1)}}allow forwarding{{else}}confirm{{end}}</span>{{end}}
             </span>
             {{template "icon-chevron"}}
           </a>

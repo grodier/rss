@@ -517,29 +517,70 @@
     background: var(--info-bg);
   }
 
-  /* A quiet request, like confirming your email address, with a small
-     form beside it. */
+  /* What waits for the reader (#847): a labeled frame, outlined with no
+     fill so it weighs the same in both themes, and clear of what follows
+     so it doesn't read as part of the first article, or as a card. Each
+     request is a part: its sentence, then its actions on a line of their
+     own; a rule between two. */
   .notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    margin: 0.75rem 1rem 0;
-    padding: 0.625rem 1rem;
+    position: relative;
+    margin: 0.75rem 1rem 1.25rem;
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
-    background: var(--info-bg);
     color: var(--text-2);
     font-size: 0.875rem;
   }
 
-  .notice p {
-    flex: 1;
-    min-inline-size: 12rem;
+  .notice-label {
+    padding: 0.625rem 1rem 0;
+    color: var(--text-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .notice-part {
+    padding: 0.375rem 1rem 0.75rem;
+  }
+
+  .notice-part + .notice-part {
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--border);
+  }
+
+  .notice-part p {
     overflow-wrap: anywhere;
   }
 
-  .notice strong {
+  .notice strong,
+  .notice-part p a {
     color: var(--text);
+    font-weight: 600;
+  }
+
+  .notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.5rem;
+  }
+
+  /* ✕ sits in its part's corner, which leaves room for it beside the
+     sentence; alone, the part sits under the label, which leaves room. */
+  .notice-closable {
+    position: relative;
+    padding-inline-end: 2.75rem;
+  }
+
+  .notice-close {
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-end: 0.25rem;
+  }
+
+  .notice-label + .notice-closable .notice-close {
+    inset-block-start: -1.75rem;
   }
 
   .fetch-error {

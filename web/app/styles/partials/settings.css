@@ -132,6 +132,12 @@
     color: var(--text-2);
   }
 
+  /* What waits for the reader, under the Newsletters row's address
+     (#847), in the color Settings › Newsletters gives what an email needs. */
+  .settings-waiting {
+    color: var(--accent);
+  }
+
   /* Inter's contextual alternates draw an x between digits as a
      multiplication sign, which would misspell addresses like
      sam.k7x2m9@…; addresses are read letter by letter, so they go without. */

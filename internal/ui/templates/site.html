@@ -157,28 +157,15 @@
 {{define "site-newsletter"}}
 <section class="site-newsletter" aria-labelledby="site-newsletter-name">
   <h2 class="site-newsletter-name" id="site-newsletter-name">{{.Name}} by email</h2>
-  {{/* PROTOTYPE (#847, round 4): one sentence per state in the row's own
-       hint, and an action line in every state. */}}
-  {{if eq .ProtoState "subscribed"}}
-  <p class="hint">You get it by email. Its issues arrive in Home.</p>
-  {{else if and .Waiting (eq .ProtoState "opened")}}{{with .Waiting}}
-  <p class="hint">Finish confirming on <strong class="r3-host">{{.ActionHost}}</strong>, and its issues arrive in Home. <a class="r4-again" href="/settings/newsletters/held/{{.ID}}">Didn't finish? Open it again</a></p>
-  {{end}}{{else if .Waiting}}{{with .Waiting}}
-  <p class="hint">Its confirmation arrived {{template "since-date" .ReceivedAt}}. Confirm on <strong class="r3-host">{{.ActionHost}}</strong>, and it arrives as a feed.</p>
-  {{end}}{{else if .SameAsFeed}}
-  <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.{{if eq .ProtoState "waiting"}} Waiting for its email: Confirm shows up here when it arrives.{{end}}</p>
+  {{if .SameAsFeed}}
+  <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
   {{else if .Address}}
-  <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.{{if eq .ProtoState "waiting"}} Waiting for its email: Confirm shows up here when it arrives.{{end}}</p>
+  <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
   {{else}}
   <p class="hint">Sign up on {{.Where}} with your Paper Round address, and it arrives as a feed.</p>
   {{end}}
   <div class="site-newsletter-actions">
-    {{if eq .ProtoState "subscribed"}}
-    <a class="btn btn-sm" href="/feeds?kind=newsletters">Go to its feed</a>
-    {{else if and .Waiting (ne .ProtoState "opened")}}{{with .Waiting}}
-    <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit"><span aria-hidden="true">Confirm ↗</span><span class="visually-hidden">Confirm on {{.ActionHost}}, opens in a new tab</span></button></form>
-    <form action="/settings/newsletters/held/{{.ID}}/done" method="post"><button class="btn-sm" type="submit">Dismiss</button></form>
-    {{end}}{{else if .Address}}
+    {{if .Address}}
     <span class="copy-field">
       <label class="visually-hidden" for="newsletter-address">Your address</label>
       <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />

@@ -32,39 +32,14 @@
       {{end}}
 
       {{/* One message at a time: the notice waits for the next load. */}}
-      {{if and .Nav.Proto (.Nav.Proto.Is "pa" "pf")}}
-      {{if .Flash}}<div class="flash">{{.Flash}}</div>
-      {{else if and (.Nav.Proto.Is "pf") .Nav.Proto.Confirmations (eq .Nav.Proto.State "flash")}}{{template "r4-flash" .Nav.Proto}}
-      {{else}}{{$news := and (.Nav.Proto.Is "pa") .Nav.Proto.Confirmations (not .Nav.Proto.Opened) (ne .Nav.Proto.State "hidden")}}
-      {{if or .ConfirmNotice $news}}
-      <section class="notice r3-notice r4-notice" aria-labelledby="r4-notice-title">
-        <h2 class="r4-notice-head" id="r4-notice-title">Waiting for you</h2>
-        {{if $news}}{{template "r4-close"}}{{end}}
-        {{with .ConfirmNotice}}{{template "r3-email-notice" .}}{{end}}
-        {{if $news}}{{template "r4-newsletter-part" .Nav.Proto}}{{end}}
-      </section>
-      {{end}}{{end}}
-      {{else if and .Nav.Proto (.Nav.Proto.Is "na" "nc")}}
-      {{with .Flash}}{{else}}{{$news := and .Nav.Proto.Confirmations (not .Nav.Proto.Opened) (or (.Nav.Proto.Is "na") (eq .Nav.Proto.State "first-visit"))}}
-      {{if or .ConfirmNotice $news}}
-      <section class="notice r3-notice" aria-label="Waiting for you">
-        {{with .ConfirmNotice}}{{template "r3-email-notice" .}}{{end}}
-        {{if $news}}{{template "r3-newsletter-notice" .Nav.Proto}}{{end}}
-      </section>
-      {{end}}{{end}}
-      {{else if and .Nav.Proto (.Nav.Proto.Is "e")}}{{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice-e" .}}{{else}}{{template "notice-e" .Nav.Proto}}{{end}}{{end}}
-      {{else}}
-      {{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}{{end}}
-      {{if and (not .Flash) (not .ConfirmNotice)}}{{with .Nav.Proto}}{{template "waiting-notice" .}}{{end}}{{end}}
-      {{end}}
+      {{if not .Flash}}{{with .Notice}}{{template "waiting-notice" .}}{{end}}{{end}}
 
-      {{if not (and .Nav.Proto (.Nav.Proto.Is "pa" "pf"))}}{{with .Flash}}
+      {{with .Flash}}
       <div class="flash">{{.}}</div>
-      {{end}}{{end}}
+      {{end}}
 
       {{if .Rows}}
       <div class="article-list"{{if not .SeenUpTo.IsZero}} data-seen-up-to="{{.SeenUpTo.UTC.Format "2006-01-02T15:04:05.999999999Z07:00"}}" data-timeline="{{.TabID}}"{{end}}>
-        {{if not .Before}}{{with .Nav.Proto}}{{if .Is "c"}}{{template "waiting-entry" .}}{{end}}{{end}}{{end}}
         {{range .Rows}}
         {{if .Divider}}<div class="timeline-divider" role="separator" aria-label="You were here"><span>You were here</span></div>{{end}}
         {{template "article-row" .}}

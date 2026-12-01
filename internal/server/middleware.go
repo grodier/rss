@@ -54,6 +54,9 @@ func (s *Server) redirectToCanonicalHost(next http.Handler) http.Handler {
 
 func (s *Server) commonHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No form-action: Confirm on a held email posts to our route, which
+		// redirects to the publisher's link (heldConfirmHandler), and
+		// form-action 'self' would make Chrome block that redirect.
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com")
 		w.Header().Set("Referrer-Policy", "origin-when-cross-origin")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

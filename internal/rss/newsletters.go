@@ -333,10 +333,28 @@ func ConfirmationMatchesSignup(h HeldEmail, signupHost string) bool {
 	if signupHost == "" || host == "" {
 		return false
 	}
+	if genericSignupHost(signupHost) {
+		return false
+	}
 	if host == signupHost {
 		return true
 	}
 	return onSignupDomain(host, signupHost) || onSignupDomain(h.FromAddress, signupHost)
+}
+
+// genericSignupHosts are hosts on shared sending domains whose sign-up
+// pages serve many publications (a Kit or beehiiv embedded form), so a
+// confirmation linking there says nothing about which one it's for.
+var genericSignupHosts = map[string]bool{
+	"app.kit.com": true, "app.convertkit.com": true, "app.beehiiv.com": true, "embeds.beehiiv.com": true,
+	"app.mailerlite.com": true, "assets.mailerlite.com": true, "eepurl.com": true,
+}
+
+// genericSignupHost reports whether a sign-up page on host can't tell
+// publications apart: a shared sending domain itself (substack.com, for
+// a site on substack.com/@alice) or one of genericSignupHosts.
+func genericSignupHost(host string) bool {
+	return genericSignupHosts[host] || (sharedSendingDomains[host] && OrgDomain(host) == host)
 }
 
 // SenderMatchesSignup reports whether a newsletter from addr is on the

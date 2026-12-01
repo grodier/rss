@@ -150,6 +150,15 @@ func TestSiteNewsletterStates(t *testing.T) {
 		refute(t, body, "You opened its sign-up page", signupForm)
 	})
 
+	// Expected wherever it's shown: a press of Sign up on another site
+	// whose sign-up page it matches makes it expected here too, as on Home.
+	t.Run("3: expected by another site's sign-up", func(t *testing.T) {
+		other := []rss.NewsletterSignup{{SiteID: "5a000000-0000-4000-8000-0000000000ff", SignupURL: "https://news.ledger.example/join", SignedUpAt: time.Now().Add(-time.Hour)}}
+		body := page(t, other, []rss.HeldEmail{ledgerConfirmation(false)}, nil)
+		assertBodyContains(t, body, "You opened its sign-up page")
+		refute(t, body, "If you signed up")
+	})
+
 	t.Run("4: Confirm pressed", func(t *testing.T) {
 		body := page(t, signedUp, []rss.HeldEmail{ledgerConfirmation(true)}, nil)
 		assertBodyContains(t, body, "Finish confirming on <strong>ledger.example</strong>, and its issues arrive in Home.</p>",

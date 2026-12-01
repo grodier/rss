@@ -258,7 +258,7 @@ func (s *Server) signupState(r *http.Request, userID string, view *siteNewslette
 		if !rss.ConfirmationMatchesSignup(h, view.SignupHost) {
 			continue
 		}
-		h.SignedUpAt = view.SignedUpAt
+		h.SignedUpAt = signedUpFor(h, signups)
 		view.Held = h
 		view.State = signupConfirm
 		if h.Opened() {

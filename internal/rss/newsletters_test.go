@@ -41,6 +41,8 @@ func TestConfirmationMatchesSignup(t *testing.T) {
 		{"another publication on a shared domain", confirmation("other@substack.com", "https://other.substack.com/confirm"), "morningledger.substack.com", false},
 		{"a shared sender for a shared sign-up page", confirmation("hello@kit.com", "https://app.kit.com/confirm"), "fieldnotes.kit.com", false},
 		{"another domain", confirmation("hello@elsewhere.example", "https://elsewhere.example/confirm"), "fieldnotes.example", false},
+		{"a bare shared sending domain", confirmation("alice@substack.com", "https://substack.com/redirect/abc"), "substack.com", false},
+		{"a platform's generic form host", confirmation("hello@fieldnotes.example", "https://app.kit.com/confirm"), "app.kit.com", false},
 		{"no link", confirmation("hello@fieldnotes.example", ""), "fieldnotes.example", false},
 		{"an empty sign-up host", confirmation("hello@fieldnotes.example", "https://fieldnotes.example/confirm"), "", false},
 	}

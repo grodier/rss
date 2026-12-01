@@ -107,14 +107,21 @@ func (s *Server) markExpected(r *http.Request, held []rss.HeldEmail) {
 		return
 	}
 	for i := range held {
-		// signups is newest first.
-		for _, su := range signups {
-			if rss.ConfirmationMatchesSignup(held[i], su.Host()) {
-				held[i].SignedUpAt = su.SignedUpAt
-				break
-			}
+		held[i].SignedUpAt = signedUpFor(held[i], signups)
+	}
+}
+
+// signedUpFor is when the reader last pressed a Sign up that h matches
+// (rss.ConfirmationMatchesSignup), of signups, newest first; zero for
+// none. Home, My feeds and the site page all use it, so a confirmation is
+// expected in all of them or none.
+func signedUpFor(h rss.HeldEmail, signups []rss.NewsletterSignup) time.Time {
+	for _, su := range signups {
+		if rss.ConfirmationMatchesSignup(h, su.Host()) {
+			return su.SignedUpAt
 		}
 	}
+	return time.Time{}
 }
 
 // waitingRowView is a waiting confirmation as My feeds lists it, with

@@ -878,14 +878,19 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 	t.Run("a separate newsletter", func(t *testing.T) {
 		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), newsletterSession)
 		assertBodyContains(t, body,
-			`<section class="address-row site-newsletter" aria-labelledby="site-newsletter-name">`,
-			`<h2 class="address-row-label" id="site-newsletter-name">Example by email</h2>`,
+			`<section class="site-newsletter" aria-labelledby="site-newsletter-name">`,
+			`<h2 class="site-newsletter-name" id="site-newsletter-name">Example by email</h2>`,
 			signup,
 			"Sign up on Mailchimp with your address, and it arrives as a feed.",
 			`<label class="visually-hidden" for="newsletter-address">Your address</label>`,
 			`value="sam.k7x2m9@in.localhost"`,
-			`data-copy="newsletter-address"`,
+			`data-copy="newsletter-address" data-copy-what="your address" hidden>`,
+			`Copy your address<span class="copied-label" aria-hidden="true"></span></button>`,
 		)
+		// Copy your address, then Sign up: the order the reader uses them.
+		if strings.Index(body, "Copy your address") > strings.Index(body, signup) {
+			t.Error("Sign up comes before Copy your address")
+		}
 		if strings.Contains(body, "Sends the same posts") || strings.Contains(body, "Get your address") {
 			t.Error("a separate newsletter reads as the same posts, or offers Get your address")
 		}

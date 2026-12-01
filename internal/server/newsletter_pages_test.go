@@ -245,7 +245,7 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 	t.Run("the Newsletters kind lists only newsletters, after the address", func(t *testing.T) {
 		_, body := getNewsletterFeeds(t, newsletterSession, subs, "sam.k7x2m9", "/feeds?kind=newsletters")
 		assertBodyContains(t, body, "Field Notes", "Dispatch",
-			`<div class="address-row">`,
+			`<div class="settings-action feeds-address">`,
 			`value="sam.k7x2m9@in.localhost" size="23" readonly spellcheck="false" aria-describedby="newsletter-address-hint"`,
 			`data-copy="newsletter-address" data-copy-what="your address"`,
 			`<span class="hint" id="newsletter-address-hint">Sign up to newsletters with it, or forward them to it.</span>`,

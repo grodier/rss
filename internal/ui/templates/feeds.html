@@ -36,14 +36,13 @@
       <div class="flash">{{.}}</div>
       {{end}}
 
-      {{- /* The Newsletters kind starts with the reader's address as an
-           address row (feeds.css): its label, the address and Copy
-           (copy-field.ts), as on Settings › Newsletters (#827), a hint, and
-           Manage. */}}
+      {{- /* The Newsletters kind starts with the reader's address as a
+           Settings row: its label, the address and Copy (copy-field.ts), as
+           on Settings › Newsletters (#827), a hint, and Manage. */}}
       {{with .Address}}
-      <div class="address-row">
-        <span class="address-row-text">
-          <label class="address-row-label" for="newsletter-address">Your address</label>
+      <div class="settings-action feeds-address">
+        <span class="settings-stack">
+          <label class="settings-label" for="newsletter-address">Your address</label>
           <span class="copy-field">
             <input class="address-text" type="text" id="newsletter-address" value="{{.}}" size="{{len .}}" readonly spellcheck="false" aria-describedby="newsletter-address-hint" />
             <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>

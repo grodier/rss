@@ -143,37 +143,42 @@
 {{end}}
 
 {{/* site-newsletter is a site's newsletter, found from its home page's
-     sign-up form (#836), for readers with newsletters: an address row
-     (feeds.css), as on My feeds, right under the site's header. Every case
-     has the same parts in the same places: the newsletter's name, one
-     sentence on what happens, the reader's address with Copy (#827), and
-     Sign up, which opens the sign-up page. Only the sentence changes when
-     the newsletter sends the feed's posts, and before the reader has an
-     address, the address is left out and Get your address takes Sign up's
-     place. */}}
+     sign-up form (#836), for readers with newsletters: a row right under
+     the site's header, laid out like a Settings row on a phone at every
+     width (its name, one sentence, then its actions on a line of their
+     own), so every case has the same parts in the same places. Only the
+     sentence changes when the newsletter sends the feed's posts, or
+     before the reader has an address. */}}
 {{define "site-newsletter"}}
-<section class="address-row site-newsletter" aria-labelledby="site-newsletter-name">
-  <div class="address-row-text">
-    <h2 class="address-row-label" id="site-newsletter-name">{{.Name}} by email</h2>
-    {{if .SameAsFeed}}
-    <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
-    {{else if .Address}}
-    <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
-    {{else}}
-    <p class="hint">Sign up on {{.Where}} with your Paper Round address, and it arrives as a feed.</p>
-    {{end}}
-    {{with .Address}}
-    <span class="copy-field">
-      <label class="visually-hidden" for="newsletter-address">Your address</label>
-      <input class="address-text" type="text" id="newsletter-address" value="{{.}}" size="{{len .}}" readonly spellcheck="false" />
-      <button class="row-icon-btn copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" title="Copy" hidden>{{template "icon-copy"}}{{template "icon-check"}}<span class="visually-hidden">Copy your address</span><span class="copied-label" aria-hidden="true"></span></button>
-    </span>
-    {{end}}
-  </div>
+<section class="site-newsletter" aria-labelledby="site-newsletter-name">
+  <h2 class="site-newsletter-name" id="site-newsletter-name">{{.Name}} by email</h2>
+  {{if .SameAsFeed}}
+  <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
+  {{else if .Address}}
+  <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
+  {{else}}
+  <p class="hint">Sign up on {{.Where}} with your Paper Round address, and it arrives as a feed.</p>
+  {{end}}
+  {{template "newsletter-actions" .}}
+</section>
+{{end}}
+{{/* newsletter-actions are a site newsletter's actions, in the order the
+     reader uses them: Copy your address (copy-field.ts), then Sign up,
+     which opens the sign-up page. Copy is hidden until copy-field.ts shows
+     it, and the address shows in its place until then, so without
+     JavaScript the reader can still select it. Before the reader has an
+     address, Get your address stands in for both. */}}
+{{define "newsletter-actions"}}
+<div class="newsletter-actions">
   {{if .Address}}
+  <span class="copy-field copy-address">
+    <label class="visually-hidden" for="newsletter-address">Your address</label>
+    <input class="address-text" type="text" id="newsletter-address" value="{{.Address}}" size="{{len .Address}}" readonly spellcheck="false" />
+    <button class="btn btn-sm copy-button" type="button" data-copy="newsletter-address" data-copy-what="your address" hidden>{{template "icon-copy"}}{{template "icon-check"}}Copy your address<span class="copied-label" aria-hidden="true"></span></button>
+  </span>
   <a class="btn btn-sm" href="{{.SignupURL}}" target="_blank" rel="noopener noreferrer" title="Opens {{.SignupHost}}">Sign up<span class="visually-hidden"> to {{.Name}} on {{.Where}}</span> ↗</a>
   {{else}}
   <a class="btn btn-sm" href="/settings/newsletters">Get your address</a>
   {{end}}
-</section>
+</div>
 {{end}}

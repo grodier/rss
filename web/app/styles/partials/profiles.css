@@ -88,6 +88,52 @@
     font-variant-ligatures: no-contextual;
   }
 
+  /* A site's newsletter (#836): a row under the site's header with the
+     newsletter's name, one sentence, and its actions on a line of their
+     own, at every width, so a button never sits beside text that wraps.
+     The address stays in the copy field for copy-field.ts, out of sight
+     once Copy your address shows, and comes back if a failed copy focuses
+     it. */
+  .site-newsletter {
+    padding: 1rem;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .site-newsletter-name {
+    margin: 0;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .site-newsletter .hint {
+    margin-block-start: 0.125rem;
+  }
+
+  .site-newsletter .newsletter-actions {
+    margin-block-start: 0.875rem;
+  }
+
+  .newsletter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .copy-address {
+    gap: 0.5rem;
+  }
+
+  .copy-address:has(> .copy-button:not([hidden])) > .address-text:not(:focus) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .profile .fetch-error {
     margin-block-start: 0.875rem;
     padding: 0.625rem 0.875rem;

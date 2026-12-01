@@ -549,8 +549,11 @@
     border-block-start: 1px solid var(--border);
   }
 
+  /* Plain wrapping: "pretty" breaks early before a long host, leaving the
+     sentence half the frame's width on desktop. */
   .notice-part p {
     overflow-wrap: anywhere;
+    text-wrap: wrap;
   }
 
   .notice strong,

@@ -151,7 +151,12 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 				continue
 			}
 			switch a {
-			case atom.Link, atom.Meta, atom.Base, atom.Form, atom.A, atom.Iframe, atom.Script:
+			case atom.A:
+				// Pages have many links, and a newsletter's needs only
+				// their href.
+				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: readAttr(z, "href")})
+				continue
+			case atom.Link, atom.Meta, atom.Base, atom.Form, atom.Iframe, atom.Script:
 			default:
 				continue
 			}
@@ -160,8 +165,6 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 			case atom.Form:
 				_, ghost := attrs["data-members-form"]
 				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["action"], ghostForm: ghost})
-			case atom.A:
-				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["href"]})
 			case atom.Iframe, atom.Script:
 				if a == atom.Script && isSubstackAsset(attrs["src"]) {
 					substackSite = true
@@ -229,6 +232,20 @@ func readAttrs(z *html.Tokenizer) map[string]string {
 		}
 		if !more {
 			return attrs
+		}
+	}
+}
+
+// readAttr returns the current tag's first attribute named name, or "";
+// like readAttrs without building a map.
+func readAttr(z *html.Tokenizer, name string) string {
+	for {
+		key, val, more := z.TagAttr()
+		if string(key) == name {
+			return string(val)
+		}
+		if !more {
+			return ""
 		}
 	}
 }

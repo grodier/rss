@@ -148,11 +148,11 @@ type siteNewsletterView struct {
 	// ("Mailchimp"), so a long host like a Mailchimp list's isn't shown.
 	Where string
 	// SameAsFeed says the newsletter sends the posts the site's feed
-	// carries (discovery.SendsFeedPosts, on a site with a live feed), so
-	// there's nothing more to sign up for.
+	// carries (discovery.SendsFeedPosts, on a site with a live feed), which
+	// the row's sentence says instead of offering it as something new.
 	SameAsFeed bool
 	// Address is the reader's newsletter address; "" before they have
-	// one, when the page offers Get your address instead.
+	// one, when the row offers Get your address instead.
 	Address string
 }
 
@@ -174,7 +174,6 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 	view := &siteNewsletterView{
 		Name:       cmp.Or(site.Title, site.Host),
 		SignupURL:  n.SignupURL,
-		SignupHost: n.SignupURL,
 		Where:      cmp.Or(discovery.NewsletterPlatformName(n.Platform), "its site"),
 		SameAsFeed: live && discovery.SendsFeedPosts(n.Platform),
 	}

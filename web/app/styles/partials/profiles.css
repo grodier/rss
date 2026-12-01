@@ -88,12 +88,10 @@
     font-variant-ligatures: no-contextual;
   }
 
-  /* A site's newsletter (#836): a row under the site's header with the
-     newsletter's name, one sentence, and its actions on a line of their
-     own, at every width, so a button never sits beside text that wraps.
-     The address stays in the copy field for copy-field.ts, out of sight
-     once Copy your address shows, and comes back if a failed copy focuses
-     it. */
+  /* A site's newsletter (#836): a row under the site's header, with the
+     feed rows' padding and rule. The name and its sentence sit together,
+     and the actions get a line of their own below them at every width, so
+     a button never sits beside text that wraps. */
   .site-newsletter {
     padding: 1rem;
     border-block-end: 1px solid var(--border);
@@ -110,22 +108,25 @@
     margin-block-start: 0.125rem;
   }
 
-  .site-newsletter .newsletter-actions {
-    margin-block-start: 0.875rem;
-  }
-
-  .newsletter-actions {
+  .site-newsletter-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    margin-block-start: 0.875rem;
   }
 
-  .copy-address {
-    gap: 0.5rem;
+  /* Copy your address starts its line, so its copied label centers over
+     it, as copied.css does, rather than lining up with its end. */
+  .site-newsletter-actions .copy-button .copied-label {
+    inset-inline: 50% auto;
+    transform: translateX(-50%);
   }
 
-  .copy-address:has(> .copy-button:not([hidden])) > .address-text:not(:focus) {
+  /* The address stays in its copy field for copy-field.ts, out of sight
+     once Copy your address shows, and back in view if a failed copy
+     focuses it to select it. */
+  .site-newsletter-actions .copy-field:has(> .copy-button:not([hidden])) > .address-text:not(:focus) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

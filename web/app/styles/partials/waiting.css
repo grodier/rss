@@ -320,8 +320,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* The dot: something waits for you there. The accent, the color of
-     what a held email needs on Settings › Newsletters; or sunrise. */
+  /* The dot, in the accent or (proto_dot=sunrise) sunrise. */
   .nav-dot {
     background: var(--accent);
   }

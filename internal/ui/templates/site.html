@@ -157,10 +157,9 @@
 {{define "site-newsletter"}}
 <section class="site-newsletter" aria-labelledby="site-newsletter-name">
   <h2 class="site-newsletter-name" id="site-newsletter-name">{{.Name}} by email</h2>
-  {{if .Waiting}}
-  {{else if eq .ProtoState "waiting"}}
-  <p class="hint site-newsletter-now">Waiting for its email. If it asks you to confirm, Confirm shows up here.</p>
-  {{else if .SameAsFeed}}
+  {{/* What the newsletter is, in every state; then, while a sign-up is
+       under way, one more line on where it stands (PROTOTYPE, #847). */}}
+  {{if .SameAsFeed}}
   <p class="hint">Sends the same posts as the feed, though paid posts may arrive in full only by email.</p>
   {{else if .Address}}
   <p class="hint">Sign up on {{.Where}} with your address, and it arrives as a feed.</p>
@@ -169,14 +168,14 @@
   {{end}}
   {{if .Waiting}}
   {{with .Waiting}}
-  <p class="hint site-newsletter-now">{{if eq $.ProtoState "confirmed"}}Confirmed. Its first issue will arrive in Home.{{else}}Its confirmation is here. Confirm on {{.ActionHost}} and it arrives as a feed.{{end}}</p>
-  {{if ne $.ProtoState "confirmed"}}
+  <p class="site-newsletter-now">{{if eq $.ProtoState "opened"}}Opened <strong class="r3-host">{{.ActionHost}}</strong>. Its first issue arrives in Home once you've confirmed there.{{else}}Its confirmation arrived. Confirm on <strong class="r3-host">{{.ActionHost}}</strong> and it arrives as a feed.{{end}}</p>
   <div class="site-newsletter-actions">
-    <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm ↗</button></form>
+    <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm{{if ne $.ProtoState "opened"}} btn-primary{{end}}" type="submit">{{if eq $.ProtoState "opened"}}Open again{{else}}Confirm{{end}}<span class="visually-hidden"> on {{.ActionHost}}, opens in a new tab</span> <span aria-hidden="true">↗</span></button></form>
     <a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">See the email</a>
   </div>
   {{end}}
-  {{end}}
+  {{else if eq .ProtoState "waiting"}}
+  <p class="site-newsletter-now">Waiting for its email. If it asks you to confirm, Confirm shows up here.</p>
   {{else}}
   <div class="site-newsletter-actions">
     {{if .Address}}

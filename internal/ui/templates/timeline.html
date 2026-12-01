@@ -32,7 +32,15 @@
       {{end}}
 
       {{/* One message at a time: the notice waits for the next load. */}}
-      {{if and .Nav.Proto (.Nav.Proto.Is "e")}}{{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice-e" .}}{{else}}{{template "notice-e" .Nav.Proto}}{{end}}{{end}}
+      {{if and .Nav.Proto (.Nav.Proto.Is "na" "nc")}}
+      {{with .Flash}}{{else}}{{$news := and .Nav.Proto.Confirmations (not .Nav.Proto.Opened) (or (.Nav.Proto.Is "na") (eq .Nav.Proto.State "first-visit"))}}
+      {{if or .ConfirmNotice $news}}
+      <section class="notice r3-notice" aria-label="Waiting for you">
+        {{with .ConfirmNotice}}{{template "r3-email-notice" .}}{{end}}
+        {{if $news}}{{template "r3-newsletter-notice" .Nav.Proto}}{{end}}
+      </section>
+      {{end}}{{end}}
+      {{else if and .Nav.Proto (.Nav.Proto.Is "e")}}{{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice-e" .}}{{else}}{{template "notice-e" .Nav.Proto}}{{end}}{{end}}
       {{else}}
       {{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}{{end}}
       {{if and (not .Flash) (not .ConfirmNotice)}}{{with .Nav.Proto}}{{template "waiting-notice" .}}{{end}}{{end}}

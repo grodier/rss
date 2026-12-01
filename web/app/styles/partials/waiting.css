@@ -12,7 +12,7 @@
     min-inline-size: 0;
   }
 
-  .notice a:not(.btn) {
+  .notice-dismissible a:not(.btn) {
     color: var(--text);
     font-weight: 600;
   }
@@ -390,5 +390,130 @@
     block-size: 0.4375rem;
     overflow: visible;
     clip-path: none;
+  }
+}
+
+/* Round 3. */
+@layer components {
+  /* The row: the avatar beside the name, whatever the row's height. */
+  .feed-row.r3-row {
+    align-items: start;
+  }
+
+  .r3-row .r3-sentence {
+    color: var(--text-2);
+  }
+
+  .r3-host {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .r3-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.625rem;
+  }
+
+  /* Home's notice: outlined with no fill, as Discover's call to action
+     for switchers is, so it reads the same in Light and Dark; each
+     request is a sentence and then its actions, a rule between two. */
+  .notice.r3-notice {
+    display: block;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text-2);
+  }
+
+  .r3-notice-part {
+    padding: 0.75rem 1rem;
+  }
+
+  .r3-notice-part + .r3-notice-part {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .r3-notice-part p {
+    min-inline-size: 0;
+  }
+
+  .r3-notice-part p a {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .r3-notice-part .r3-actions {
+    margin-block-start: 0.5rem;
+  }
+
+  /* The dot: placed beside the label, outside the tab's underline. */
+  .r3-dot {
+    display: inline-block;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .r3-dot.r3-dot-sunrise {
+    background: var(--brand-strong);
+  }
+
+  .section-tabs a:has(.r3-dot) {
+    position: relative;
+  }
+
+  /* Room for the dot inside the tab (its row scrolls, so it clips what's
+     outside), with the underline kept to the label. */
+  .section-tabs a:has(.r3-dot) {
+    padding-inline-end: 0.75rem;
+  }
+
+  .section-tabs a:has(.r3-dot) .tab-indicator {
+    inset-inline-end: 0.75rem;
+  }
+
+  .section-tabs .r3-dot {
+    position: absolute;
+    inset-block-start: calc(50% - 0.75rem);
+    inset-inline-end: 0;
+  }
+
+  .rail-links a:has(.r3-dot),
+  .rail-account:has(.r3-dot) {
+    position: relative;
+  }
+
+  .rail-links span.r3-dot,
+  .rail-account > span.r3-dot {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-start: 2.05rem;
+    overflow: visible;
+    clip-path: none;
+    box-shadow: 0 0 0 2px var(--bg-page);
+  }
+
+  .rail-account > span.r3-dot {
+    inset-inline-start: 2.85rem;
+  }
+
+  @media (max-width: 42.99rem) {
+    .rail-links span.r3-dot {
+      inset-block-start: 0.3rem;
+      inset-inline-start: calc(50% + 0.45rem);
+    }
+
+    .rail-account > span.r3-dot {
+      inset-block-start: 0.3rem;
+      inset-inline: auto 0.3rem;
+    }
+  }
+
+  .settings-stack .settings-waiting {
+    display: block;
   }
 }

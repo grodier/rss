@@ -17,8 +17,28 @@ type protoData struct {
 	Variant string
 	State   string
 	Dot     string // "sunrise", or "" for the accent
+	Prov    string // "signed-up" when the reader pressed Sign up in Paper Round
 	Pending []rss.HeldEmail
 }
+
+// r3Item is one confirmation with the states round 3 shows.
+type r3Item struct {
+	H        rss.HeldEmail
+	Expected bool // the reader pressed Sign up in Paper Round (proto_prov=signed-up)
+	Opened   bool // Confirm was pressed (proto_state=opened)
+}
+
+// Item wraps h with the prototype's states.
+func (p *protoData) Item(h rss.HeldEmail) r3Item {
+	return r3Item{H: h, Expected: p.Prov == "signed-up", Opened: p.State == "opened"}
+}
+
+// Opened is whether Confirm was pressed (simulated).
+func (p *protoData) Opened() bool { return p.State == "opened" }
+
+// Dotted is whether a newsletter confirmation still waits on the reader:
+// waiting and not yet opened.
+func (p *protoData) Dotted() bool { return len(p.Confirmations()) > 0 && !p.Opened() }
 
 // Confirmations is the waiting newsletter confirmations, whose place is My
 // feeds › Newsletters.
@@ -70,6 +90,9 @@ func (s *Server) protoNav(r *http.Request, user rss.User) *protoData {
 	p := &protoData{Variant: c.Value}
 	if st, err := r.Cookie("proto_state"); err == nil {
 		p.State = st.Value
+	}
+	if c, err := r.Cookie("proto_prov"); err == nil {
+		p.Prov = c.Value
 	}
 	if d, err := r.Cookie("proto_dot"); err == nil {
 		p.Dot = d.Value

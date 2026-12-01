@@ -16,12 +16,12 @@
     <ul class="rail-links" role="list">
       <li><a href="/"{{if eq .Section "home"}} aria-current="page"{{end}}>{{template "icon-home"}}<span>Home</span></a></li>
       <li><a href="/saved"{{if eq .Section "saved"}} aria-current="page"{{end}}>{{template "icon-bookmark"}}<span>Saved</span></a></li>
-      <li><a href="/feeds"{{if eq .Section "feeds"}} aria-current="page"{{end}}>{{template "icon-feeds"}}<span>My feeds</span>{{if and .Proto (.Proto.Is "bdot") .Proto.Pending}}<span class="nav-dot" role="img" aria-label="A newsletter is waiting for you to confirm"></span>{{end}}{{if and .Proto (.Proto.Is "d") .Proto.Confirmations}}{{template "nav-dot" .Proto.Dot}}{{end}}</a></li>
+      <li><a href="/feeds"{{if eq .Section "feeds"}} aria-current="page"{{end}}>{{template "icon-feeds"}}<span>My feeds</span>{{if and .Proto (.Proto.Is "bdot") .Proto.Pending}}<span class="nav-dot" role="img" aria-label="A newsletter is waiting for you to confirm"></span>{{end}}{{if and .Proto (.Proto.Is "d") .Proto.Confirmations}}{{template "nav-dot" .Proto.Dot}}{{end}}{{if and .Proto (.Proto.Is "nb" "nc") .Proto.Dotted}}{{template "r3-dot" .Proto.Dot}}{{end}}</a></li>
       <li><a href="/discover"{{if eq .Section "discover"}} aria-current="page"{{end}}>{{template "icon-search"}}<span>Discover</span></a></li>
     </ul>
   </nav>
   <a class="rail-account" href="/settings"{{if eq .Section "settings"}} aria-current="page"{{end}}>
-    <span class="avatar avatar-person tone-{{avatarTone .User.ID}}" aria-hidden="true">{{monogram .User.Name}}</span><span>Settings</span>{{if and .Proto (.Proto.Is "d" "e") .Proto.Forwarding}}{{template "nav-dot" .Proto.Dot}}{{end}}
+    <span class="avatar avatar-person tone-{{avatarTone .User.ID}}" aria-hidden="true">{{monogram .User.Name}}</span><span>Settings</span>{{if and .Proto (.Proto.Is "d" "e") .Proto.Forwarding}}{{template "nav-dot" .Proto.Dot}}{{end}}{{if and .Proto (.Proto.Is "nb" "nc") .Proto.Forwarding}}{{template "r3-dot" .Proto.Dot}}{{end}}
   </a>
 </header>
 {{end}}

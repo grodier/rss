@@ -7,7 +7,9 @@ pages = [(r'__sites_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}
 for d, _, fs in os.walk(root):
     for f in fs:
         if not f.endswith('.png'): continue
-        n = re.sub(r'^[a-z0-9]+(-[a-z]+)?(?=_)', '', f)  # drop proto[-state] prefix
+        m = re.match(r'^(na|nb|nc|x|a1|a2|a3|b|c|d|e|bdot)(-[a-z-]+)?(?=_)', f)
+        if not m: continue  # already renamed
+        n = f[m.end():]  # drop proto[-state] prefix
         for pat, rep in pages:
             if re.match(pat, n):
                 n = re.sub('^' + pat, rep, n); break

@@ -27,3 +27,7 @@ for o in "option-a:na:" "option-b-sunrise-dot:nb:sunrise"; do IFS=: read on p d 
 q "DELETE FROM held_emails WHERE external_id='held-3'"
 HID=$(q "select id from held_emails where external_id='held-1'"); PROTO=x node $S/shot.js $R/held-email-page /settings/newsletters/held/$HID
 python3 $S/rename.py $R
+q "INSERT INTO held_emails (user_id, kind, sender, from_name, from_address, subject, content, external_id, action_url, received_at) SELECT u.id,'confirmation',x.s,x.n,'hello@'||x.s,'Please confirm','<p>Confirm</p>','five-'||x.s,'https://'||x.s||'/confirm?x=1', now()-x.i*interval '7 minutes' FROM users u, (VALUES ('longreads.beehiiv.com','Weekend Longreads',1),('morningfield.substack.com','Morning Field',2),('tinybinder.ck.page','The Tiny Binder',3),('citybeat.news','City Beat Daily',4)) x(s,n,i) WHERE u.email='alex@example.com'"
+for o in "option-a:na::" "option-b-sunrise-dot:nb:sunrise:" "option-c-first-home-visit:nc:sunrise:first-visit"; do IFS=: read on p d st <<< "$o"; PROTO=$p DOT=$d STATE=$st node $S/shot.js $R/$on/five-waiting-first-start / "/feeds?kind=newsletters"; done
+q "DELETE FROM held_emails WHERE external_id LIKE 'five-%'"
+python3 $S/rename.py $R

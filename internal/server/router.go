@@ -147,6 +147,7 @@ func (s *Server) router() http.Handler {
 				r.Get("/settings/newsletters/held/{id}", s.heldEmailHandler)
 				r.Post("/settings/newsletters/held/{id}/done", s.heldDoneHandler) // Confirm's ping, and Dismiss
 				r.Post("/settings/newsletters/held/{id}/follow", s.heldFollowHandler)
+				r.Post("/settings/newsletters/held/{id}/confirm", s.heldConfirmHandler) // PROTOTYPE (#847)
 				r.Post("/settings/newsletters/held/{id}/block", s.heldBlockHandler)
 				r.Get("/settings/newsletters/blocked", s.blockedSendersHandler)
 				r.Post("/settings/newsletters/blocked/unblock", s.unblockHandler)

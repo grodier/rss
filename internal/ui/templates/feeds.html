@@ -27,13 +27,14 @@
       {{with .Kinds}}
       <nav class="timeline-tabs section-tabs" aria-label="Kind of feed">
         <ul role="list">
-          {{range .}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}} data-kind-link>{{.Label}}{{if .Current}}<span class="tab-indicator" aria-hidden="true"></span>{{end}}</a></li>{{end}}
+          {{range .}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}} data-kind-link>{{.Label}}{{if and (eq .Label "Newsletters") (ne $.Kind "") (ne $.Kind "newsletters") $.Nav.Proto ($.Nav.Proto.Is "b" "bdot" "c") $.Nav.Proto.Pending}}<span class="tab-dot" title="A newsletter is waiting for you to confirm"><span class="visually-hidden">, one waiting for you</span></span>{{end}}{{if .Current}}<span class="tab-indicator" aria-hidden="true"></span>{{end}}</a></li>{{end}}
         </ul>
       </nav>
       {{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>
+      {{else}}{{with .Nav.Proto}}{{if .Is "a1" "a2" "a3"}}{{template "waiting-notice" .}}{{end}}{{end}}
       {{end}}
 
       {{- /* The Newsletters kind starts with the reader's address as a
@@ -52,6 +53,8 @@
         <a class="btn btn-sm" href="/settings/newsletters">Manage<span class="visually-hidden"> newsletters</span></a>
       </div>
       {{end}}
+
+      {{with .Nav.Proto}}{{if and (.Is "b" "bdot" "c") .Pending (or (eq $.Kind "") (eq $.Kind "newsletters"))}}{{template "waiting-feed-rows" .}}{{end}}{{end}}
 
       {{if .Total}}
       {{if .Count}}

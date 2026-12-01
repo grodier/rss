@@ -33,6 +33,7 @@
 
       {{/* One message at a time: the notice waits for the next load. */}}
       {{if not .Flash}}{{with .ConfirmNotice}}{{template "confirm-notice" .}}{{end}}{{end}}
+      {{if and (not .Flash) (not .ConfirmNotice)}}{{with .Nav.Proto}}{{template "waiting-notice" .}}{{end}}{{end}}
 
       {{with .Flash}}
       <div class="flash">{{.}}</div>
@@ -40,6 +41,7 @@
 
       {{if .Rows}}
       <div class="article-list"{{if not .SeenUpTo.IsZero}} data-seen-up-to="{{.SeenUpTo.UTC.Format "2006-01-02T15:04:05.999999999Z07:00"}}" data-timeline="{{.TabID}}"{{end}}>
+        {{if not .Before}}{{with .Nav.Proto}}{{if .Is "c"}}{{template "waiting-entry" .}}{{end}}{{end}}{{end}}
         {{range .Rows}}
         {{if .Divider}}<div class="timeline-divider" role="separator" aria-label="You were here"><span>You were here</span></div>{{end}}
         {{template "article-row" .}}

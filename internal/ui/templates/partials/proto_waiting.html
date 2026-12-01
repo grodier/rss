@@ -1,0 +1,98 @@
+{{/* PROTOTYPE for #847's design checkpoint: the options for how a waiting
+     newsletter confirmation reaches the reader. Data: a *protoData. */}}
+
+{{/* waiting-notice is the notice-spot options from the issue (a1, a2, a3)
+     and the waiting strip (b, bdot). */}}
+{{define "waiting-notice"}}
+{{if .Pending}}{{$h := .First}}
+{{if .Is "a1"}}
+<div class="notice notice-dismissible">
+  <p>Confirm your subscription to <a href="/settings/newsletters/held/{{$h.ID}}">{{$h.Name}}</a>.</p>
+  <form action="#" method="post"><button class="row-icon-btn notice-close" type="submit" title="Hide" aria-label="Hide this notice">{{template "icon-close"}}</button></form>
+</div>
+{{else if .Is "a2"}}
+<div class="notice notice-dismissible">
+  <p class="notice-name">{{template "icon-mail"}} <a href="/settings/newsletters/held/{{$h.ID}}">{{$h.Name}}</a></p>
+  <form action="#" method="post"><button class="row-icon-btn notice-close" type="submit" title="Hide" aria-label="Hide this notice">{{template "icon-close"}}</button></form>
+</div>
+{{else if .Is "a3"}}
+<div class="notice">
+  <p>Confirm your subscription to <strong>{{$h.Name}}</strong>.</p>
+  <a class="btn btn-sm" href="/settings/newsletters/held/{{$h.ID}}">Open</a>
+  <form action="#" method="post"><button class="row-icon-btn notice-close" type="submit" title="Hide" aria-label="Hide this notice">{{template "icon-close"}}</button></form>
+</div>
+{{else if .Is "b" "bdot"}}
+{{template "waiting-strip" .}}
+{{end}}
+{{end}}
+{{end}}
+
+{{/* waiting-strip: each waiting confirmation as a row with one-tap Confirm
+     (a form posted to a new tab, which marks it done in every browser) and
+     a ✕ that hides it here only. The name opens the email. */}}
+{{define "waiting-strip"}}
+<section class="waiting" aria-labelledby="waiting-title">
+  <h2 class="waiting-kicker" id="waiting-title">Finish subscribing</h2>
+  <ul role="list">
+    {{range .Pending}}
+    <li class="waiting-row">
+      {{if eq $.State "confirmed"}}
+      <span class="waiting-done" aria-hidden="true">{{template "icon-check"}}</span>
+      <p class="waiting-text"><span class="waiting-what">Confirm in the tab that opened. <strong>{{.Name}}</strong>'s issues will arrive here.</span></p>
+      {{else}}
+      {{template "avatar" (avatar .Sender .Name "")}}
+      <p class="waiting-text">
+        <a class="waiting-name" href="/settings/newsletters/held/{{.ID}}">{{.Name}}</a>
+        <span class="waiting-what waiting-host-line"><span class="waiting-long">{{if eq .Kind "forwarding"}}Allow forwarding{{else}}Confirm your subscription{{end}} on </span>{{.ActionHost}}</span>
+      </p>
+      <form class="waiting-confirm" action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank">
+        <button class="btn btn-sm btn-primary" type="submit" title="Opens {{.ActionHost}}">Confirm<span class="visually-hidden"> {{.Name}} on {{.ActionHost}}</span> ↗</button>
+      </form>
+      {{end}}
+      <form action="#" method="post"><button class="row-icon-btn" type="submit" title="Hide" aria-label="Hide from Home and My feeds">{{template "icon-close"}}</button></form>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
+{{/* waiting-entry (c): the confirmation as an entry in the timeline, at
+     the time it arrived. */}}
+{{define "waiting-entry"}}
+{{range .Pending}}
+<article class="waiting-entry">
+  <p class="waiting-entry-kicker">{{template "avatar" (avatar .Sender .Name "")}}<span><strong>{{.Name}}</strong> {{template "newsletter-mark"}} · {{template "since-date" .ReceivedAt}}</span></p>
+  <h2>Confirm your subscription to {{.Name}}</h2>
+  <p class="waiting-entry-body">It sent a confirmation to your address. Its issues can't arrive until you confirm.</p>
+  <div class="waiting-entry-foot">
+    <form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit">Confirm on {{.ActionHost}} ↗</button></form>
+    <a class="btn btn-sm" href="/settings/newsletters/held/{{.ID}}">See the email</a>
+  </div>
+</article>
+{{end}}
+{{end}}
+
+{{/* waiting-feed-rows (b, bdot, c on My feeds): each waiting confirmation
+     as a newsletter-to-be in the list of newsletters, at the top. */}}
+{{define "waiting-feed-rows"}}
+<section class="my-feeds-site waiting-feeds" aria-labelledby="waiting-feeds-title">
+  <div class="list-head"><h2 id="waiting-feeds-title">{{if eq .State "confirmed"}}Subscribing{{else}}Waiting for you to confirm{{end}}</h2></div>
+  <ul role="list">
+    {{range .Pending}}
+    <li class="feed-row waiting-feed">
+      <span class="waiting-avatar">{{template "avatar" (avatar .Sender .Name "")}}</span>
+      <div>
+        <a class="feed-row-title" href="/settings/newsletters/held/{{.ID}}">{{.Name}} {{template "newsletter-mark"}}</a>
+        {{if eq $.State "confirmed"}}
+        <p class="waiting-good">{{template "icon-check"}} Confirmed · its first issue is on its way</p>
+        {{else}}
+        <p class="feed-sender" title="{{.ActionHost}}">Confirm on <span class="sender-address">{{.ActionHost}}</span></p>
+        <p>Asked {{template "since-date" .ReceivedAt}}</p>
+        {{end}}
+      </div>
+      {{if ne $.State "confirmed"}}<form action="/settings/newsletters/held/{{.ID}}/confirm" method="post" target="_blank"><button class="btn btn-sm btn-primary" type="submit" title="Opens {{.ActionHost}}">Confirm ↗</button></form>{{end}}
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}

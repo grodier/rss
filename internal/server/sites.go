@@ -141,7 +141,9 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 
 // siteNewsletterView is a site's newsletter as its page shows it.
 type siteNewsletterView struct {
-	Name       string // the site's title, else its host
+	Waiting    *rss.HeldEmail // PROTOTYPE (#847): its waiting confirmation
+	ProtoState string         // PROTOTYPE (#847)
+	Name       string         // the site's title, else its host
 	SignupURL  string
 	SignupHost string // the sign-up page's host, without www.
 	// Where names where the reader signs up: "its site" when the sign-up
@@ -195,6 +197,15 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 		return nil, err
 	default:
 		view.Address = a.Email(s.config.NewsletterDomain)
+	}
+	if p := s.protoNav(r, rss.User{ID: userID}); p.Is("b", "bdot") {
+		view.ProtoState = p.State
+		for _, h := range p.Pending {
+			if h.ActionHost() == view.SignupHost || h.Sender == view.SignupHost {
+				view.Waiting = &h
+				break
+			}
+		}
 	}
 	return view, nil
 }

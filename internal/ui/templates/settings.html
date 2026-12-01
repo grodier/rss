@@ -59,7 +59,7 @@
           <a class="settings-row" href="/settings/newsletters">
             <span class="settings-stack">
               <span class="settings-label">Newsletters</span>
-              <span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>
+              {{if and .Nav.Proto (.Nav.Proto.Is "b" "bdot" "c") .Nav.Proto.Pending}}<span class="hint settings-waiting">{{.Nav.Proto.First.Name}} is waiting for you to confirm</span>{{else}}<span class="hint settings-email">{{or .NewsletterAddress "Get your address"}}</span>{{end}}
             </span>
             {{template "icon-chevron"}}
           </a>

@@ -1,5 +1,6 @@
 /* Mail held for the reader (#833): Settings › Newsletters' Waiting for you
-   and Other mail, and a held email's page. */
+   and Other mail, a held email's page, and the confirmations waiting in My
+   feeds (#847). */
 @layer components {
   .held-list {
     margin: 0;
@@ -184,5 +185,36 @@
   .held-block {
     padding-block-start: 1rem;
     scroll-margin-block-start: 1rem;
+  }
+
+  /* A newsletter confirmation waiting in My feeds (#847): a My feeds row
+     whose actions sit on a line of their own, so its avatar stays by the
+     name however tall the row grows. */
+  .feed-row.waiting-row {
+    align-items: start;
+  }
+
+  .waiting-row .waiting-host {
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .waiting-row .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block-start: 0.625rem;
+  }
+
+  /* Past the first few, the rest behind "Show N more", as a site page's
+     feeds are. */
+  .waiting-more > summary {
+    padding: 0.625rem 1rem;
+    border-block-end: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 }

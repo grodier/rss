@@ -141,30 +141,8 @@
     text-decoration: underline;
   }
 
-  /* A newsletter confirmation waiting in My feeds (#847): a My feeds row
-     whose actions sit on a line of their own, so its avatar stays by the
-     name however tall the row grows. */
-  .feed-row.waiting-row {
-    align-items: start;
-  }
-
-  .waiting-row .waiting-host {
-    color: var(--text);
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .waiting-row .row-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-block-start: 0.625rem;
-  }
-
-  /* "Show N more feeds", past the first few; and My feeds' waiting
-     confirmations past the first few (#847). */
-  .site-more-feeds > summary,
-  .waiting-more > summary {
+  /* "Show N more feeds", past the first few. */
+  .site-more-feeds > summary {
     padding: 0.625rem 1rem;
     border-block-end: 1px solid var(--border);
     color: var(--accent);

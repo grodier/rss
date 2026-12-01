@@ -872,28 +872,28 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 	feeds := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed"}}
 	mailchimp := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterMailchimp, SignupURL: "https://example.us21.list-manage.com/subscribe?u=a&id=b"}
 	substack := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://www.example.com/subscribe"}
-	signup := `<a class="btn btn-sm site-newsletter-action" href="https://example.us21.list-manage.com/subscribe?u=a&amp;id=b" target="_blank" rel="noopener noreferrer" title="Opens example.us21.list-manage.com">Sign up<span class="visually-hidden"> to Example on Mailchimp</span> ↗</a>`
-	getAddress := `<a class="btn btn-sm site-newsletter-action" href="/settings/newsletters">Get your address</a>`
+	signup := `<a class="btn btn-sm" href="https://example.us21.list-manage.com/subscribe?u=a&amp;id=b" target="_blank" rel="noopener noreferrer" title="Opens example.us21.list-manage.com">Sign up<span class="visually-hidden"> to Example on Mailchimp</span> ↗</a>`
+	getAddress := `<a class="btn btn-sm" href="/settings/newsletters">Get your address</a>`
 
 	t.Run("a separate newsletter", func(t *testing.T) {
 		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), newsletterSession)
 		assertBodyContains(t, body,
-			`<div class="site-newsletter">`,
-			`<p class="site-newsletter-name">Example by email</p>`,
+			`<section class="address-row site-newsletter" aria-labelledby="site-newsletter-name">`,
+			`<h2 class="address-row-label" id="site-newsletter-name">Example by email</h2>`,
 			signup,
 			"Sign up on Mailchimp with your address, and it arrives as a feed.",
-			`<label for="newsletter-address">Your address</label>`,
+			`<label class="visually-hidden" for="newsletter-address">Your address</label>`,
 			`value="sam.k7x2m9@in.localhost"`,
 			`data-copy="newsletter-address"`,
 		)
-		if strings.Contains(body, "Get it by email instead") || strings.Contains(body, "Get your address") {
-			t.Error("a separate newsletter offers Get it by email instead or Get your address")
+		if strings.Contains(body, "Sends the same posts") || strings.Contains(body, "Get your address") {
+			t.Error("a separate newsletter reads as the same posts, or offers Get your address")
 		}
 	})
 
 	t.Run("no address yet", func(t *testing.T) {
 		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, ""), newsletterSession)
-		assertBodyContains(t, body, getAddress, "Get your address, then sign up on Mailchimp with it, and it arrives as a feed.")
+		assertBodyContains(t, body, getAddress, "Sign up on Mailchimp with your Paper Round address, and it arrives as a feed.")
 		if strings.Contains(body, `id="newsletter-address"`) || strings.Contains(body, "list-manage.com") {
 			t.Error("shows an address the reader doesn't have, or Sign up before they have one")
 		}
@@ -902,9 +902,7 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 	t.Run("the same posts as the feed", func(t *testing.T) {
 		body := siteBodyFor(t, siteNewsletterServer(t, feeds, substack, "sam.k7x2m9"), newsletterSession)
 		assertBodyContains(t, body,
-			`<div class="site-newsletter site-newsletter-same">`,
-			"Sends the same posts as the feed, so there's nothing more to sign up for. Paid posts may arrive in full only by email.",
-			"<summary>Get it by email instead</summary>",
+			"Sends the same posts as the feed, though paid posts may arrive in full only by email.",
 			// The sign-up page is on the site's own host.
 			`title="Opens example.com">Sign up<span class="visually-hidden"> to Example on its site</span> ↗</a>`,
 			`value="sam.k7x2m9@in.localhost"`,
@@ -918,8 +916,8 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 		gone := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed", GoneAt: time.Now()}}
 		body := siteBodyFor(t, siteNewsletterServer(t, gone, substack, "sam.k7x2m9"), newsletterSession)
 		assertBodyContains(t, body, "Sign up on its site with your address, and it arrives as a feed.")
-		if strings.Contains(body, "Get it by email instead") {
-			t.Error("offers the feed's posts by email instead of a feed that's gone")
+		if strings.Contains(body, "Sends the same posts") {
+			t.Error("says the newsletter sends a gone feed's posts")
 		}
 	})
 

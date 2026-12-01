@@ -152,9 +152,11 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 			}
 			switch a {
 			case atom.A:
-				// Pages have many links, and a newsletter's needs only
-				// their href.
-				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: readAttr(z, "href")})
+				// Pages have many links: only a link that could be a
+				// sign-up link is kept, and only its href is read.
+				if href := readAttr(z, "href"); mayBeSignupLink(href) {
+					newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: href})
+				}
 				continue
 			case atom.Link, atom.Meta, atom.Base, atom.Form, atom.Iframe, atom.Script:
 			default:
@@ -163,8 +165,8 @@ func ParsePage(pageURL *url.URL, body []byte) PageInfo {
 			attrs := readAttrs(z)
 			switch a {
 			case atom.Form:
-				_, ghost := attrs["data-members-form"]
-				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["action"], ghostForm: ghost})
+				members, ok := attrs["data-members-form"]
+				newsletterRefs = append(newsletterRefs, newsletterRef{tag: a, href: attrs["action"], ghostForm: isGhostSignup(members, ok)})
 			case atom.Iframe, atom.Script:
 				if a == atom.Script && isSubstackAsset(attrs["src"]) {
 					substackSite = true

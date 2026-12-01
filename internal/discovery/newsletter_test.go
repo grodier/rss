@@ -153,6 +153,50 @@ func TestParsePageNewsletter(t *testing.T) {
 			wantSignup:   "https://www.example.org/subscribe",
 		},
 		{
+			name:         "substack form posting to substack.com",
+			page:         "https://www.alice.example/",
+			html:         `<form action="https://substack.com/api/v1/free" method="post"><input type="email" name="email"></form>`,
+			wantPlatform: NewsletterSubstack,
+			wantSignup:   "https://www.alice.example/subscribe",
+		},
+		{
+			name: "a preconnect to substack's cdn doesn't make a substack site",
+			html: `<link rel="preconnect" href="https://substackcdn.com"><script src="https://substackcdn.com/embed.js"></script>
+				<a href="/subscribe">Subscribe to the paper</a>`,
+			wantPlatform: "",
+		},
+		{
+			name:         "ghost sign-in form isn't a sign-up",
+			html:         `<form data-members-form="signin"><input data-members-email type="email"></form>`,
+			wantPlatform: "",
+		},
+		{
+			name:         "ghost subscribe form",
+			html:         `<form data-members-form="subscribe"><input data-members-email type="email"></form>`,
+			wantPlatform: NewsletterGhost,
+			wantSignup:   "https://example.com/#/portal/signup",
+		},
+		{
+			name:         "ghost portal link on the other spelling of the host",
+			page:         "https://www.example.com/",
+			html:         `<a href="https://example.com/#/portal/signup">Subscribe</a>`,
+			wantPlatform: NewsletterGhost,
+			wantSignup:   "https://example.com/#/portal/signup",
+		},
+		{
+			name:         "a portal link is the page's, whatever base says",
+			html:         `<base href="https://cdn.example.net/"><a href="#/portal/signup">Subscribe</a>`,
+			wantPlatform: NewsletterGhost,
+			wantSignup:   "https://example.com/#/portal/signup",
+		},
+		{
+			name: "the site's own form wins over a link to someone else's",
+			html: `<article><a href="https://landing.mailerlite.com/webforms/landing/bob">Bob's newsletter</a></article>
+				<footer><form action="https://buttondown.com/api/emails/embed-subscribe/alice" method="post"></form></footer>`,
+			wantPlatform: NewsletterButtondown,
+			wantSignup:   "https://buttondown.com/alice",
+		},
+		{
 			name: "contact form",
 			html: `<form action="/contact" method="post"><input type="email" name="email"><textarea name="message"></textarea><button>Send</button></form>
 				<form action="https://formspree.io/f/abcd" method="post"><input type="email" name="email"></form>`,
@@ -205,6 +249,19 @@ func TestParsePageNewsletterSignupCut(t *testing.T) {
 	}
 	if len(got.SignupURL) != signupURLMax || !strings.HasPrefix(got.SignupURL, "https://landing.mailerlite.com/") {
 		t.Errorf("SignupURL is %d bytes (%.40q…), want %d", len(got.SignupURL), got.SignupURL, signupURLMax)
+	}
+}
+
+func TestMayBeSignupLink(t *testing.T) {
+	for _, href := range []string{"/subscribe", "https://Example.com/SUBSCRIBE?x", "#/portal/signup", "https://landing.mailerlite.com/webforms/landing/x"} {
+		if !mayBeSignupLink(href) {
+			t.Errorf("mayBeSignupLink(%q) = false", href)
+		}
+	}
+	for _, href := range []string{"/about", "https://example.com/2024/05/post", "#top", ""} {
+		if mayBeSignupLink(href) {
+			t.Errorf("mayBeSignupLink(%q) = true", href)
+		}
 	}
 }
 

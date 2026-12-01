@@ -943,13 +943,33 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 		}
 	})
 
-	t.Run("store error", func(t *testing.T) {
+	// The newsletter is secondary to the page: an error reading it, or the
+	// reader's address, shows the page without it.
+	t.Run("store errors", func(t *testing.T) {
 		s := siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
 		s.services.SiteService.(*fakeSiteStore).newsletterFn = func(context.Context, string) (rss.SiteNewsletter, error) {
 			return rss.SiteNewsletter{}, errors.New("boom")
 		}
-		if rr := serveSiteSession(t, s, newsletterSession); rr.Code != http.StatusInternalServerError {
-			t.Errorf("status = %d, want 500", rr.Code)
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") || !strings.Contains(body, "<h1>Example</h1>") {
+			t.Error("a newsletter read error shows the row, or not the page")
 		}
+
+		s = siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.NewsletterService.(*fakeNewsletterStore).currentFn = func(context.Context, string) (rss.NewsletterAddress, error) {
+			return rss.NewsletterAddress{}, errors.New("boom")
+		}
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") {
+			t.Error("an address read error shows the row")
+		}
+	})
+
+	// On a shared host, the platform's host isn't the site's own.
+	t.Run("a site on a shared host", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://substack.com/subscribe"}, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).getByIDFn = func(context.Context, string) (rss.Site, error) {
+			return rss.Site{ID: testSiteID, Host: "substack.com/@alice", URL: "https://substack.com/@alice", Title: "Alice"}, nil
+		}
+		body := siteBodyFor(t, s, newsletterSession)
+		assertBodyContains(t, body, "Sends the same posts as the feed", `<span class="visually-hidden"> to Alice on Substack</span>`)
 	})
 }

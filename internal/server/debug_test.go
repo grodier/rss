@@ -1453,6 +1453,16 @@ func TestSiteDiscoverHandler(t *testing.T) {
 		)
 	})
 
+	t.Run("newsletter form", func(t *testing.T) {
+		d := &fakeDiscoverer{}
+		body := serve(t, siteDiscoverServer(t, stored, htmlResponse(t, "https://example.com/", home), d))
+		assertBodyContains(t, body, "<p>Newsletter form: none</p>")
+
+		withForm := home + `<form action="https://buttondown.com/api/emails/embed-subscribe/alice" method="post"></form>`
+		body = serve(t, siteDiscoverServer(t, stored, htmlResponse(t, "https://example.com/", withForm), d))
+		assertBodyContains(t, body, "<p>Newsletter form: buttondown, https://buttondown.com/alice</p>")
+	})
+
 	t.Run("direct feed", func(t *testing.T) {
 		d := &fakeDiscoverer{res: discovery.Result{Direct: true, Feeds: []discovery.FeedInfo{{URL: "https://example.com/feed.xml", Title: "Posts"}}}}
 		body := serve(t, siteDiscoverServer(t, stored, htmlResponse(t, "https://example.com/", home), d))

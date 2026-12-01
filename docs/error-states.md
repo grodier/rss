@@ -188,6 +188,7 @@ Every error page is the same `.solo` panel with a heading, a sentence and "Go to
 | L9 Site page with no feeds | `/sites/{empty.example}` | Site page, 200 | "No feeds found for this site yet.", with no Recent posts (and "Missing a feed? Check {host} for new feeds" at the foot when allowed) | Yes | ok (#635) |
 | L9a Site page, no posts yet | A site whose live feeds have no articles | Site page, 200 | "No posts yet." under Recent posts; the feeds and Follow still show | Yes | new in #635, not reviewed |
 | L9b Site page, every feed gone | A site whose feeds all answered 410 | Site page, 200 | "No posts to show: this site's feeds no longer exist."; each feed says "This feed no longer exists." with no Follow (a followed one keeps "Following" to unfollow) | Yes, Check {host} for new feeds | new in #635, not reviewed |
+| L9c Site's newsletter, no address yet | A reader with newsletters but no address opens a site page whose home page had a sign-up form | Site page, 200, the row under the header | "{Site} by email", "Sign up on {platform} with your Paper Round address, and it arrives as a feed." and Get your address in place of Copy your address and Sign up | Yes: Get your address goes to Settings › Newsletters | new in #836, not reviewed |
 | L10 Rate limited | H7 | | | | see H7 |
 
 ## OPML import

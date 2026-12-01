@@ -53,7 +53,16 @@ type fakeSiteStore struct {
 	getByIDFn    func(ctx context.Context, id string) (rss.Site, error)
 	getIconFn    func(ctx context.Context, siteID string) (rss.SiteIcon, error)
 	iconHashesFn func(ctx context.Context, siteIDs []string) (map[string]string, error)
+	newsletterFn func(ctx context.Context, siteID string) (rss.SiteNewsletter, error)
 	matchFn      func(ctx context.Context, candidates []string) ([]rss.SignupMatch, error)
+}
+
+// GetNewsletter reports no newsletter when newsletterFn is nil.
+func (f *fakeSiteStore) GetNewsletter(ctx context.Context, siteID string) (rss.SiteNewsletter, error) {
+	if f.newsletterFn == nil {
+		return rss.SiteNewsletter{}, rss.ErrNoRecord
+	}
+	return f.newsletterFn(ctx, siteID)
 }
 
 func (f *fakeSiteStore) GetByID(ctx context.Context, id string) (rss.Site, error) {

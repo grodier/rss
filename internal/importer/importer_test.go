@@ -140,7 +140,7 @@ type fakeSaver struct {
 	err          error
 }
 
-func (s *fakeSaver) Save(ctx context.Context, site rss.Site, siteFromHome bool, feeds []rss.FeedWithArticles) (string, error) {
+func (s *fakeSaver) Save(ctx context.Context, site rss.Site, siteFromHome bool, _ *rss.SiteNewsletter, feeds []rss.FeedWithArticles) (string, error) {
 	s.calls++
 	s.siteFromHome = append(s.siteFromHome, siteFromHome)
 	if s.err != nil {

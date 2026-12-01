@@ -364,6 +364,36 @@
     min-inline-size: 0;
   }
 
+  /* A reader's newsletter address (Settings › Newsletters, My feeds, site
+     pages) as text that selects whole on focus (copy-field.ts), not a
+     field to type in. It's as wide as the address (size, and field-sizing
+     where it's supported), so Copy follows it. */
+  .copy-field > .address-text {
+    flex: 0 1 auto;
+    inline-size: auto;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    /* After font, which resets it; see .settings-email. */
+    font-variant-ligatures: no-contextual;
+    text-overflow: ellipsis;
+    field-sizing: content;
+  }
+
+  .address-text:focus {
+    box-shadow: none;
+  }
+
+  .address-text:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   .copy-button {
     position: relative;
     flex: none;

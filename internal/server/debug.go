@@ -963,7 +963,10 @@ type siteDiscoverView struct {
 	Response  *inspectResponse // the home page; nil if the fetch failed
 	HomeError string           // why there are no tags to show; "" if there are
 	Home      []inspectMetaRow // what ParsePage gives, next to what is stored
-	Tags      []discovery.PageTag
+	// Newsletter is the home page's sign-up form, as
+	// discovery.NewsletterLine describes it.
+	Newsletter string
+	Tags       []discovery.PageTag
 
 	DiscoveryError string // "" if discovery succeeded
 	Direct         bool
@@ -1034,6 +1037,7 @@ func (s *Server) siteDiscoverHandler(w http.ResponseWriter, r *http.Request) {
 			{Name: "title", Fetched: insp.Info.Title, Stored: site.Title},
 			{Name: "description", Fetched: insp.Info.Description, Stored: site.Description},
 		}
+		view.Newsletter = discovery.NewsletterLine(insp.Info.Newsletter)
 		view.Tags = insp.Tags
 	}
 

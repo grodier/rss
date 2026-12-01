@@ -813,3 +813,163 @@ func TestShortFeedName(t *testing.T) {
 		}
 	}
 }
+
+// siteNewsletterServer serves a site with feeds and newsletter, for readers
+// whose address is address ("" for none yet).
+func siteNewsletterServer(t *testing.T, feeds []rss.Feed, newsletter rss.SiteNewsletter, address string) *Server {
+	t.Helper()
+	site := rss.Site{ID: testSiteID, Host: "example.com", URL: "https://example.com/", Title: "Example"}
+	return newTestServerConfig(t, Config{Port: 4000, Env: "development", NewsletterDomain: "in.localhost"}, Services{
+		SubscriptionService: &fakeSubscriptionStore{},
+		SiteService: &fakeSiteStore{
+			getByIDFn: func(context.Context, string) (rss.Site, error) { return site, nil },
+			newsletterFn: func(_ context.Context, siteID string) (rss.SiteNewsletter, error) {
+				if siteID != testSiteID {
+					t.Errorf("GetNewsletter(%q), want %q", siteID, testSiteID)
+				}
+				return newsletter, nil
+			},
+		},
+		FeedService:    &fakeFeedStore{listBySiteFn: func(context.Context, string) ([]rss.Feed, error) { return feeds, nil }},
+		ArticleService: &fakeArticleStore{},
+		ReadService:    &fakeReadStore{},
+		SaveService:    &fakeSaveStore{},
+		LookupService: &fakeLookupStore{getBySiteKeyFn: func(context.Context, string) (rss.Lookup, error) {
+			return rss.Lookup{}, rss.ErrNoRecord
+		}},
+		NewsletterService: &fakeNewsletterStore{currentFn: func(context.Context, string) (rss.NewsletterAddress, error) {
+			if address == "" {
+				return rss.NewsletterAddress{}, rss.ErrNoRecord
+			}
+			return rss.NewsletterAddress{ID: "address-1", LocalPart: address}, nil
+		}},
+	})
+}
+
+// serveSiteSession serves the test site's page to sess.
+func serveSiteSession(t *testing.T, s *Server, sess rss.Session) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/sites/"+testSiteID, nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", testSiteID)
+	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	rr := httptest.NewRecorder()
+	s.sessionManager.LoadAndSave(http.HandlerFunc(s.siteHandler)).ServeHTTP(rr, withSession(req, sess))
+	return rr
+}
+
+// siteBodyFor is the test site's page as sess sees it.
+func siteBodyFor(t *testing.T, s *Server, sess rss.Session) string {
+	t.Helper()
+	rr := serveSiteSession(t, s, sess)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+	return rr.Body.String()
+}
+
+func TestSiteHandlerNewsletter(t *testing.T) {
+	feeds := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed"}}
+	mailchimp := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterMailchimp, SignupURL: "https://example.us21.list-manage.com/subscribe?u=a&id=b"}
+	substack := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://www.example.com/subscribe"}
+	signup := `<a class="btn btn-sm" href="https://example.us21.list-manage.com/subscribe?u=a&amp;id=b" target="_blank" rel="noopener noreferrer" title="Opens example.us21.list-manage.com">Sign up<span class="visually-hidden"> to Example on Mailchimp</span> ↗</a>`
+	getAddress := `<a class="btn btn-sm" href="/settings/newsletters">Get your address</a>`
+
+	t.Run("a separate newsletter", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body,
+			`<section class="site-newsletter" aria-labelledby="site-newsletter-name">`,
+			`<h2 class="site-newsletter-name" id="site-newsletter-name">Example by email</h2>`,
+			signup,
+			"Sign up on Mailchimp with your address, and it arrives as a feed.",
+			`<label class="visually-hidden" for="newsletter-address">Your address</label>`,
+			`value="sam.k7x2m9@in.localhost"`,
+			`data-copy="newsletter-address" data-copy-what="your address" hidden>`,
+			`Copy your address<span class="copied-label" aria-hidden="true"></span></button>`,
+		)
+		// Copy your address, then Sign up: the order the reader uses them.
+		if strings.Index(body, "Copy your address") > strings.Index(body, signup) {
+			t.Error("Sign up comes before Copy your address")
+		}
+		if strings.Contains(body, "Sends the same posts") || strings.Contains(body, "Get your address") {
+			t.Error("a separate newsletter reads as the same posts, or offers Get your address")
+		}
+	})
+
+	t.Run("no address yet", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, ""), newsletterSession)
+		assertBodyContains(t, body, getAddress, "Sign up on Mailchimp with your Paper Round address, and it arrives as a feed.")
+		if strings.Contains(body, `id="newsletter-address"`) || strings.Contains(body, "list-manage.com") {
+			t.Error("shows an address the reader doesn't have, or Sign up before they have one")
+		}
+	})
+
+	t.Run("the same posts as the feed", func(t *testing.T) {
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, substack, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body,
+			"Sends the same posts as the feed, though paid posts may arrive in full only by email.",
+			// The sign-up page is on the site's own host.
+			`title="Opens example.com">Sign up<span class="visually-hidden"> to Example on its site</span> ↗</a>`,
+			`value="sam.k7x2m9@in.localhost"`,
+		)
+		if strings.Contains(body, "and it arrives as a feed") {
+			t.Error("the same posts read as a separate newsletter")
+		}
+	})
+
+	t.Run("the same posts, but every feed is gone", func(t *testing.T) {
+		gone := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed", GoneAt: time.Now()}}
+		body := siteBodyFor(t, siteNewsletterServer(t, gone, substack, "sam.k7x2m9"), newsletterSession)
+		assertBodyContains(t, body, "Sign up on its site with your address, and it arrives as a feed.")
+		if strings.Contains(body, "Sends the same posts") {
+			t.Error("says the newsletter sends a gone feed's posts")
+		}
+	})
+
+	t.Run("a reader without newsletters", func(t *testing.T) {
+		without := newsletterSession
+		without.User.Features = 0
+		body := siteBodyFor(t, siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9"), without)
+		if strings.Contains(body, "site-newsletter") || strings.Contains(body, "list-manage.com") {
+			t.Error("shows the newsletter to a reader without newsletters")
+		}
+	})
+
+	t.Run("a site without a newsletter", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).newsletterFn = nil
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") {
+			t.Error("shows a newsletter for a site without one")
+		}
+	})
+
+	// The newsletter is secondary to the page: an error reading it, or the
+	// reader's address, shows the page without it.
+	t.Run("store errors", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).newsletterFn = func(context.Context, string) (rss.SiteNewsletter, error) {
+			return rss.SiteNewsletter{}, errors.New("boom")
+		}
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") || !strings.Contains(body, "<h1>Example</h1>") {
+			t.Error("a newsletter read error shows the row, or not the page")
+		}
+
+		s = siteNewsletterServer(t, feeds, mailchimp, "sam.k7x2m9")
+		s.services.NewsletterService.(*fakeNewsletterStore).currentFn = func(context.Context, string) (rss.NewsletterAddress, error) {
+			return rss.NewsletterAddress{}, errors.New("boom")
+		}
+		if body := siteBodyFor(t, s, newsletterSession); strings.Contains(body, "site-newsletter") {
+			t.Error("an address read error shows the row")
+		}
+	})
+
+	// On a shared host, the platform's host isn't the site's own.
+	t.Run("a site on a shared host", func(t *testing.T) {
+		s := siteNewsletterServer(t, feeds, rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://substack.com/subscribe"}, "sam.k7x2m9")
+		s.services.SiteService.(*fakeSiteStore).getByIDFn = func(context.Context, string) (rss.Site, error) {
+			return rss.Site{ID: testSiteID, Host: "substack.com/@alice", URL: "https://substack.com/@alice", Title: "Alice"}, nil
+		}
+		body := siteBodyFor(t, s, newsletterSession)
+		assertBodyContains(t, body, "Sends the same posts as the feed", `<span class="visually-hidden"> to Alice on Substack</span>`)
+	})
+}

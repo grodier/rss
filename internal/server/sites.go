@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/grodier/rss/internal/discovery"
 	"github.com/grodier/rss/internal/rss"
 )
 
@@ -72,6 +73,14 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	live := slices.ContainsFunc(rows, func(f siteFeedRow) bool { return !f.Gone() })
+	// The newsletter is secondary to the page, as its icons are: an error
+	// reading it is logged and the page shows without it.
+	newsletter, err := s.siteNewsletter(r, site, live)
+	if err != nil {
+		s.logError(r, err)
+	}
+
 	var debug *siteDebugView
 	if s.debugEnabled(r) {
 		debug, err = s.siteDebug(r.Context(), site, feeds, lookup)
@@ -98,6 +107,7 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 		// they're only some of the site's live feeds; empty otherwise.
 		PostsFrom   []string
 		Live        bool // some feed isn't gone
+		Newsletter  *siteNewsletterView
 		LastChecked time.Time
 		Checking    bool
 		CanRecheck  bool
@@ -114,7 +124,8 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 		OnlyFeed:    onlyFeed(site, rows),
 		Posts:       posts,
 		PostsFrom:   postsFrom(rows, postFeeds),
-		Live:        slices.ContainsFunc(rows, func(f siteFeedRow) bool { return !f.Gone() }),
+		Live:        live,
+		Newsletter:  newsletter,
 		LastChecked: lookup.FinishedAt,
 		Checking:    lookupInProgress(lookup),
 		CanRecheck:  canRecheck(lookup, time.Now()),
@@ -126,6 +137,66 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 	if err := s.renderHTML(w, http.StatusOK, "site.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)
 	}
+}
+
+// siteNewsletterView is a site's newsletter as its page shows it.
+type siteNewsletterView struct {
+	Name       string // the site's title, else its host
+	SignupURL  string
+	SignupHost string // the sign-up page's host, without www.
+	// Where names where the reader signs up: "its site" when the sign-up
+	// page is on the site's own host (for a site of its own, not one on a
+	// shared host like medium.com/@alice, whose host is the platform's),
+	// else the platform's name ("Mailchimp"), so a long host like a
+	// Mailchimp list's isn't shown.
+	Where string
+	// SameAsFeed says the newsletter sends the posts the site's feed
+	// carries (discovery.SendsFeedPosts, on a site with a live feed), which
+	// the row's sentence says instead of offering it as something new.
+	SameAsFeed bool
+	// Address is the reader's newsletter address; "" before they have
+	// one, when the row offers Get your address instead.
+	Address string
+}
+
+// siteNewsletter returns site's newsletter for its page, or nil when the
+// reader can't use newsletters (hasFeature), since only they have an
+// address to sign up with, or the site has none. live says some feed of
+// the site isn't gone.
+func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*siteNewsletterView, error) {
+	if !s.hasFeature(r, rss.FeatureNewsletters) {
+		return nil, nil
+	}
+	n, err := s.services.SiteService.GetNewsletter(r.Context(), site.ID)
+	if errors.Is(err, rss.ErrNoRecord) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	view := &siteNewsletterView{
+		Name:       cmp.Or(site.Title, site.Host),
+		SignupURL:  n.SignupURL,
+		Where:      cmp.Or(discovery.NewsletterPlatformName(n.Platform), "its site"),
+		SameAsFeed: live && discovery.SendsFeedPosts(n.Platform),
+	}
+	if u, err := url.Parse(n.SignupURL); err == nil && u.Host != "" {
+		view.SignupHost = strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+		siteHost := strings.TrimPrefix(site.Host, "www.")
+		if !strings.Contains(siteHost, "/") && (view.SignupHost == siteHost || strings.HasSuffix(view.SignupHost, "."+siteHost)) {
+			view.Where = "its site"
+		}
+	}
+	userID, _ := s.authenticatedUserID(r)
+	a, err := s.services.NewsletterService.CurrentAddress(r.Context(), userID)
+	switch {
+	case errors.Is(err, rss.ErrNoRecord):
+	case err != nil:
+		return nil, err
+	default:
+		view.Address = a.Email(s.config.NewsletterDomain)
+	}
+	return view, nil
 }
 
 const (

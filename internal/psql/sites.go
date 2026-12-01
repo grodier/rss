@@ -96,6 +96,24 @@ func (r *SiteRepository) GetIcon(ctx context.Context, siteID string) (rss.SiteIc
 	return icon, nil
 }
 
+// GetNewsletter returns the site's newsletter (see
+// DiscoveryRepository.Save), or rss.ErrNoRecord.
+func (r *SiteRepository) GetNewsletter(ctx context.Context, siteID string) (rss.SiteNewsletter, error) {
+	stmt := `SELECT site_id, platform, signup_url, found_at
+		FROM site_newsletters
+		WHERE site_id = $1`
+
+	var n rss.SiteNewsletter
+	err := r.DB.QueryRowContext(ctx, stmt, siteID).Scan(&n.SiteID, &n.Platform, &n.SignupURL, &n.FoundAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return rss.SiteNewsletter{}, rss.ErrNoRecord
+		}
+		return rss.SiteNewsletter{}, err
+	}
+	return n, nil
+}
+
 // IconHashes returns the icon hash of each of siteIDs that has an icon.
 func (r *SiteRepository) IconHashes(ctx context.Context, siteIDs []string) (map[string]string, error) {
 	hashes := map[string]string{}

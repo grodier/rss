@@ -332,9 +332,11 @@ func TestDiscoverRedirect(t *testing.T) {
 }
 
 // HomePage says whether the site's details came from its home page, which
-// alone may replace an existing site's (psql.upsertSite).
+// alone may replace an existing site's (psql.upsertSite), and only then is
+// the page's newsletter form the site's.
 func TestDiscoverHomePage(t *testing.T) {
-	page := `<html><head><title>T</title><link rel="alternate" type="application/rss+xml" href="/rss.xml"></head></html>`
+	page := `<html><head><title>T</title><link rel="alternate" type="application/rss+xml" href="/rss.xml"></head>
+		<body><form data-members-form="signup"></form></body></html>`
 	redirected := htmlResp(page)
 	redirected.URL = mustURL(t, "https://www.example.com/")
 	f := &fakeFetcher{responses: map[string]*fetch.Response{
@@ -362,6 +364,9 @@ func TestDiscoverHomePage(t *testing.T) {
 		}
 		if res.HomePage != tt.want {
 			t.Errorf("%s: HomePage = %v, want %v", tt.url, res.HomePage, tt.want)
+		}
+		if got := res.Newsletter != nil; got != tt.want {
+			t.Errorf("%s: has a newsletter = %v, want %v", tt.url, got, tt.want)
 		}
 	}
 }

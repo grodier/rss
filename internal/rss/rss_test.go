@@ -209,3 +209,27 @@ func TestArticleURLHost(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedKinds(t *testing.T) {
+	tests := []struct {
+		name              string
+		feed              Feed
+		owned, newsletter bool
+	}{
+		{"web feed", Feed{Kind: FeedKindWeb}, false, false},
+		{"newsletter feed", Feed{Kind: FeedKindNewsletter, OwnerID: "u1"}, true, true},
+		// A newsletter feed the previous version inserted during a deploy,
+		// before it set a kind.
+		{"owned web feed", Feed{Kind: FeedKindWeb, OwnerID: "u1"}, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.feed.IsOwned(); got != tt.owned {
+				t.Errorf("IsOwned() = %v, want %v", got, tt.owned)
+			}
+			if got := tt.feed.IsNewsletter(); got != tt.newsletter {
+				t.Errorf("IsNewsletter() = %v, want %v", got, tt.newsletter)
+			}
+		})
+	}
+}

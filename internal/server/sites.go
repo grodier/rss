@@ -30,8 +30,8 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	// The newsletters' internal site has no page: its feeds are private.
-	if site.Host == rss.NewsletterSiteHost {
+	// An internal site has no page: its feeds are owned, so private.
+	if rss.IsInternalSite(site.Host) {
 		s.notFoundResponse(w, r)
 		return
 	}

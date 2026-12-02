@@ -138,7 +138,7 @@ const maxArticleCopies = 20
 
 // ArticleDebug returns the article's enrich job, its copies in other feeds
 // (same non-empty canonical_url, oldest first, at most 20, leaving out
-// other readers' newsletter feeds) and userID's read and save times.
+// other readers' owned feeds) and userID's read and save times.
 // Missing rows are zero values, not errors.
 func (r *DebugRepository) ArticleDebug(ctx context.Context, userID, articleID string) (rss.ArticleDebug, error) {
 	var d rss.ArticleDebug

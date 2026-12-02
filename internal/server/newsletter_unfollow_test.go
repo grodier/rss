@@ -21,6 +21,7 @@ import (
 var unfollowNewsletter = rss.Feed{
 	Title:               "Field Notes",
 	Url:                 "newsletter:notes@fieldnotes.example",
+	Kind:                rss.FeedKindNewsletter,
 	OwnerID:             "user-1",
 	SenderAddress:       "notes@fieldnotes.example",
 	UnsubscribeURL:      "https://fieldnotes.example/unsub?t=abc",

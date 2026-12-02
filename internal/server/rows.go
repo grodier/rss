@@ -77,8 +77,8 @@ func markFirstImageEager(rows []articleRow) {
 func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	var siteIDs []string
 	for _, row := range rows {
-		// A newsletter's internal site has no icon.
-		if row.Feed.ID != "" && !row.Feed.IsNewsletter() {
+		// An owned feed's internal site has no icon.
+		if row.Feed.ID != "" && !row.Feed.IsOwned() {
 			siteIDs = append(siteIDs, row.Feed.SiteID)
 		}
 	}
@@ -87,7 +87,7 @@ func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	}
 	icons := s.pageIcons(r, siteIDs)
 	for i := range rows {
-		if !rows[i].Feed.IsNewsletter() {
+		if !rows[i].Feed.IsOwned() {
 			rows[i].Icon = icons[rows[i].Feed.SiteID]
 		}
 	}

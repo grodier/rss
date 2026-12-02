@@ -630,11 +630,11 @@ func TestFeedAndSiteActions(t *testing.T) {
 	}
 }
 
-// TestNewsletterFeedAndSite checks that a reader's newsletter feed, and the
+// TestOwnedFeedAndInternalSite checks that a reader's newsletter feed, and the
 // newsletters' internal site, which the store returns as rss.ErrNoRecord
 // (psql's AdminFeedRepository.Feed and Site), are a 404 for the page and
 // every action, which runs nothing and records nothing.
-func TestNewsletterFeedAndSite(t *testing.T) {
+func TestOwnedFeedAndInternalSite(t *testing.T) {
 	feeds := &fakeFeeds{feed: testFeed(), site: testSite()}
 	refresher, audit := &fakeRefresher{}, &fakeAudit{}
 	b := feedsServer(t, feeds, refresher, audit)

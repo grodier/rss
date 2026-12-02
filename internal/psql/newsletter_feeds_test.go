@@ -36,8 +36,8 @@ func newOwnedFeed(t *testing.T, db *sql.DB, ownerID string, articles ...rss.Arti
 	t.Helper()
 	var id string
 	err := db.QueryRow(`WITH n AS (SELECT gen_random_uuid() AS id)
-		INSERT INTO feeds (id, site_id, url, title, owner_id, sender)
-		SELECT n.id, s.id, 'newsletter:' || n.id, 'A newsletter', $1, 'sender-' || n.id
+		INSERT INTO feeds (id, site_id, url, title, kind, owner_id, sender)
+		SELECT n.id, s.id, 'newsletter:' || n.id, 'A newsletter', 'newsletter', $1, 'sender-' || n.id
 		FROM n, sites s WHERE s.host = $2
 		RETURNING id`, ownerID, rss.NewsletterSiteHost).Scan(&id)
 	if err != nil {
@@ -105,7 +105,7 @@ func refreshQueue(t *testing.T, db *sql.DB) int {
 	return 0
 }
 
-func TestNewsletterFeedNeverFetched(t *testing.T) {
+func TestOwnedFeedNeverFetched(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewFeedRepository(db)
 	owner := newTestUser(t, db)
@@ -161,7 +161,7 @@ func TestNewsletterFeedNeverFetched(t *testing.T) {
 	})
 }
 
-func TestNewsletterFeedGetVisible(t *testing.T) {
+func TestOwnedFeedGetVisible(t *testing.T) {
 	db := psqltest.NewDB(t)
 	feeds, articles := NewFeedRepository(db), NewArticleRepository(db)
 	a, b := newTestUser(t, db), newTestUser(t, db)
@@ -267,7 +267,7 @@ func TestNewsletterFeedNotEnriched(t *testing.T) {
 	})
 }
 
-func TestNewsletterSite(t *testing.T) {
+func TestInternalSite(t *testing.T) {
 	db := psqltest.NewDB(t)
 	siteID := newsletterSiteID(t, db)
 
@@ -307,7 +307,7 @@ func TestNewsletterSite(t *testing.T) {
 	})
 }
 
-func TestNewsletterFeedArticleDebug(t *testing.T) {
+func TestOwnedFeedArticleDebug(t *testing.T) {
 	db := psqltest.NewDB(t)
 	a, b := newTestUser(t, db), newTestUser(t, db)
 	canonical := fmt.Sprintf("https://example.com/newsletter-copy-%d", psqltest.Unique())
@@ -338,7 +338,7 @@ func TestNewsletterFeedArticleDebug(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedAdmin(t *testing.T) {
+func TestOwnedFeedAdmin(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewAdminFeedRepository(db)
 	owned := newOwnedFeed(t, db, newTestUser(t, db))
@@ -366,7 +366,7 @@ func TestNewsletterFeedAdmin(t *testing.T) {
 	}
 }
 
-func TestNewsletterSiteNotListed(t *testing.T) {
+func TestInternalSiteNotListed(t *testing.T) {
 	db := psqltest.NewDB(t)
 	newOwnedFeed(t, db, newTestUser(t, db))
 
@@ -405,7 +405,7 @@ func TestNewsletterSiteNotListed(t *testing.T) {
 	})
 }
 
-func TestNewsletterFeedNotInCatalog(t *testing.T) {
+func TestOwnedFeedNotInCatalog(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewAdminFeedRepository(db)
 	owned := newOwnedFeed(t, db, newTestUser(t, db))
@@ -438,7 +438,7 @@ func TestNewsletterFeedNotInCatalog(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedOwnerDeleted(t *testing.T) {
+func TestOwnedFeedOwnerDeleted(t *testing.T) {
 	db := psqltest.NewDB(t)
 	owner := newTestUser(t, db)
 	owned := newOwnedFeed(t, db, owner, newsletterIssue("1"))

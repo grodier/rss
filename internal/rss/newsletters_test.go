@@ -1,6 +1,9 @@
 package rss
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestConfirmKey(t *testing.T) {
 	tests := []struct{ addr, want string }{
@@ -70,5 +73,16 @@ func TestSenderMatchesSignup(t *testing.T) {
 		if got := SenderMatchesSignup(tt.addr, tt.signupHost); got != tt.want {
 			t.Errorf("SenderMatchesSignup(%q, %q) = %v, want %v", tt.addr, tt.signupHost, got, tt.want)
 		}
+	}
+}
+
+func TestIsInternalSite(t *testing.T) {
+	for host, want := range map[string]bool{"newsletters": true, "example.com": false, "": false} {
+		if got := IsInternalSite(host); got != want {
+			t.Errorf("IsInternalSite(%q) = %v, want %v", host, got, want)
+		}
+	}
+	if want := "'" + strings.Join(internalSiteHosts, "', '") + "'"; InternalSiteHostsSQL != want {
+		t.Errorf("InternalSiteHostsSQL = %s, want %s", InternalSiteHostsSQL, want)
 	}
 }

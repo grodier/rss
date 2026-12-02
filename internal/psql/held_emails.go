@@ -394,7 +394,7 @@ func (r *NewsletterRepository) BlockedSenders(ctx context.Context, userID string
 // follow, whose mail is muted, by title.
 func (r *NewsletterRepository) UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT `+feedColumns+` FROM feeds
-		WHERE owner_id = $1
+		WHERE owner_id = $1 AND kind = 'newsletter'
 		AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = $1 AND s.feed_id = feeds.id)
 		ORDER BY lower(title), id`, userID)
 	if err != nil {

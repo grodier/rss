@@ -893,12 +893,12 @@ func TestExportOPML(t *testing.T) {
 		}
 	})
 
-	t.Run("newsletter feeds are left out", func(t *testing.T) {
+	t.Run("owned feeds are left out", func(t *testing.T) {
 		tag := rss.Tag{ID: "tag-reading", Name: "reading"}
 		subs := []rss.Subscription{
 			{Feed: rss.Feed{ID: "feed-1", Url: "https://a.example/feed", Title: "A"}, Tags: []rss.Tag{tag}},
-			{Feed: rss.Feed{ID: "feed-2", Url: "newsletter:feed-2", Title: "A newsletter", OwnerID: settingsSession.User.ID}, Tags: []rss.Tag{tag}},
-			{Feed: rss.Feed{ID: "feed-3", Url: "newsletter:feed-3", Title: "Another newsletter", OwnerID: settingsSession.User.ID}},
+			{Feed: rss.Feed{ID: "feed-2", Url: "newsletter:feed-2", Title: "A newsletter", Kind: rss.FeedKindNewsletter, OwnerID: settingsSession.User.ID}, Tags: []rss.Tag{tag}},
+			{Feed: rss.Feed{ID: "feed-3", Url: "newsletter:feed-3", Title: "Another newsletter", Kind: rss.FeedKindNewsletter, OwnerID: settingsSession.User.ID}},
 		}
 		list := func(context.Context, string) ([]rss.Subscription, error) { return subs, nil }
 		for _, query := range []string{"tags=folders", "tags=ignore"} {

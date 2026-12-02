@@ -29,10 +29,11 @@
           </div>
           {{end}}
         </div>
-        {{if .Feed.IsNewsletter}}
-        {{- /* A newsletter (#832): who sends it, and nothing about fetching,
-             since it arrives by email. Its internal site has no page. */}}
-        <h1>{{or .Name .Feed.Title .Feed.Url}} {{template "newsletter-mark"}}</h1>
+        {{if .Feed.IsOwned}}
+        {{- /* An owned feed: nothing about fetching, since it isn't
+             fetched, and no site, since its internal site has no page; a
+             newsletter (#832) says who sends it. */}}
+        <h1>{{or .Name .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</h1>
         {{if .Name}}<p class="profile-sub">Feed title “{{or .Feed.Title .Feed.Url}}”</p>{{end}}
         <p class="facts">
           {{with .Feed.SenderAddress}}<span>{{template "icon-at"}}<span>From <span class="sender-address">{{.}}</span></span></span>{{end}}
@@ -54,7 +55,7 @@
           {{end}}
         </p>
         {{end}}
-        {{if .Feed.IsNewsletter}}
+        {{if .Feed.IsOwned}}
         {{else if not .Feed.GoneAt.IsZero}}
         <p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it.</p>
         {{else}}
@@ -78,8 +79,8 @@
 
       {{with .Debug}}
       {{template "debug-panel" (debugPanel "feed" .)}}
-      {{- /* A newsletter is never fetched (debugFeedInspectHandler). */}}
-      {{if not $.Feed.IsNewsletter}}
+      {{- /* An owned feed is never fetched (debugFeedInspectHandler). */}}
+      {{if not $.Feed.IsOwned}}
       <form class="debug-inspect" action="/debug/feeds/{{$.Feed.ID}}/inspect" method="post">
         <label><input type="checkbox" name="conditional" value="1"> Send the stored ETag and Last-Modified</label>
         <button class="btn-sm" type="submit">Fetch and inspect</button>

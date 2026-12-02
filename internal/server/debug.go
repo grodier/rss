@@ -365,8 +365,8 @@ func (s *Server) feedInspectHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A newsletter is never fetched, its owner's included.
-	if feed.IsNewsletter() {
+	// An owned feed is never fetched, its owner's included.
+	if feed.IsOwned() {
 		s.notFoundResponse(w, r)
 		return
 	}
@@ -992,8 +992,8 @@ func (s *Server) siteDiscoverHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	// The newsletters' internal site has no home page to discover.
-	if site.Host == rss.NewsletterSiteHost {
+	// An internal site has no home page to discover.
+	if rss.IsInternalSite(site.Host) {
 		s.notFoundResponse(w, r)
 		return
 	}

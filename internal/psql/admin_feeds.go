@@ -97,7 +97,7 @@ func (s scanTail) Scan(dest ...any) error {
 }
 
 // adminFeedListed is the condition that feed f is in the admin's feed
-// list: every feed but newsletter feeds, which the admin never sees.
+// list: every feed but owned feeds, which the admin never sees.
 const adminFeedListed = `f.owner_id IS NULL`
 
 // adminFeedSearch is the condition that feeds f of sites s match q (any
@@ -187,7 +187,7 @@ func (r *AdminFeedRepository) ListFeeds(ctx context.Context, q rss.AdminFeedQuer
 }
 
 // Feed returns feed id's page, or rss.ErrNoRecord, also for a reader's
-// newsletter feed: the admin never sees one, so its page and every feed
+// owned feed: the admin never sees one, so its page and every feed
 // action are a 404.
 func (r *AdminFeedRepository) Feed(ctx context.Context, id string) (rss.AdminFeed, error) {
 	stmt := `SELECT ` + adminFeedRowColumns + `,
@@ -306,7 +306,7 @@ func (r *AdminFeedRepository) DiscoverSections(ctx context.Context) ([]rss.Secti
 // recorded as feed.discover_unskip. rss.ErrUnknownSection for a section
 // that doesn't exist, rss.ErrFeedGone to add a gone feed (taking one out
 // is fine), rss.ErrNoRecord if the feed doesn't exist or is a reader's
-// newsletter feed.
+// owned feed.
 func (r *AdminFeedRepository) SetDiscoverSection(ctx context.Context, id, sectionID string, by rss.AuditActor) error {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -320,7 +320,7 @@ func (r *AdminFeedRepository) SetDiscoverSection(ctx context.Context, id, sectio
 }
 
 // setDiscoverSection is SetDiscoverSection in tx, which the picking page's
-// Save (SavePicks) runs once per feed. A reader's newsletter feed is
+// Save (SavePicks) runs once per feed. A reader's owned feed is
 // rss.ErrNoRecord: it's never in Discover's catalog.
 func setDiscoverSection(ctx context.Context, tx *sql.Tx, id, sectionID string, by rss.AuditActor) error {
 	// Locking the feed orders this after another change to its section.

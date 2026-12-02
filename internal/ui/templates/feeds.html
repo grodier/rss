@@ -111,10 +111,11 @@
             {{template "avatar" (feedAvatar .Feed $name (index $.Icons .Feed.SiteID))}}
             <div>
               <a class="feed-row-title" href="/feeds/{{.Feed.ID}}">{{$name}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
-              {{if .Feed.IsNewsletter}}
-              {{- /* From its sender, since its site is the internal one,
-                   which has no page to link to: on one line, cut short
-                   with the whole address in its title (feeds.css). */}}
+              {{if .Feed.IsOwned}}
+              {{- /* A newsletter from its sender, since an owned feed's
+                   site is an internal one, which has no page to link to:
+                   on one line, cut short with the whole address in its
+                   title (feeds.css). */}}
               {{with .Feed.SenderAddress}}<p class="feed-site feed-sender" title="{{.}}">From <span class="sender-address">{{.}}</span></p>{{end}}
               {{else if and (not $grouped) (ne $site $name)}}
               <p class="feed-site">From <a href="/sites/{{$siteID}}">{{$siteName}}</a></p>

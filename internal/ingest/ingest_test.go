@@ -287,7 +287,7 @@ func TestRefresh(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses a newsletter without fetching", func(t *testing.T) {
+	t.Run("refuses an owned feed without fetching", func(t *testing.T) {
 		var requests atomic.Int32
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requests.Add(1)
@@ -299,8 +299,8 @@ func TestRefresh(t *testing.T) {
 		r := &Refresher{Fetcher: fetcher, Store: store}
 
 		_, err := r.Refresh(context.Background(), rss.Feed{ID: "feed-1", Url: srv.URL, OwnerID: "reader-a"})
-		if !errors.Is(err, ErrNewsletter) {
-			t.Fatalf("Refresh error = %v, want ErrNewsletter", err)
+		if !errors.Is(err, ErrOwned) {
+			t.Fatalf("Refresh error = %v, want ErrOwned", err)
 		}
 		if n := requests.Load(); n != 0 {
 			t.Errorf("fetched %d times, want 0", n)

@@ -86,7 +86,7 @@ func (r *ArticleRepository) GetByID(ctx context.Context, id string) (rss.Article
 }
 
 // GetVisible returns article id as reader userID sees it: rss.ErrNoRecord
-// if there's no such article or it's in another reader's newsletter feed
+// if there's no such article or it's in another reader's owned feed
 // (see FeedRepository.GetVisible). Every reader route that takes an article
 // ID uses it, never GetByID.
 func (r *ArticleRepository) GetVisible(ctx context.Context, userID, id string) (rss.Article, error) {
@@ -393,7 +393,7 @@ func listFeedColumns(shared bool) string {
 
 // sharedWhere returns the condition a shared timeline adds on the articles
 // alias a: only articles with a link. "" unless shared. A shared timeline
-// also leaves out newsletter feeds, which are private to their owner even on
+// also leaves out owned feeds, which are private to their owner even on
 // their own shared timeline: sharedSubscriptions for timelineStmt, the feed
 // alias in starredStmt, and sharedCopy for earlierCopy.
 func sharedWhere(shared bool, a string) string {
@@ -406,14 +406,14 @@ func sharedWhere(shared bool, a string) string {
 
 // sharedSubscriptions is the condition a shared timeline adds on the
 // subscriptions alias sub, outside timelineStmt's per-subscription LATERAL:
-// no newsletter feed. Filtering there keeps each feed's walk of
+// no owned feed. Filtering there keeps each feed's walk of
 // articles_feed_timeline_idx under its LIMIT; a condition on the articles
 // inside it doesn't (#846).
 const sharedSubscriptions = `
 		  AND NOT EXISTS (SELECT 1 FROM feeds o WHERE o.id = sub.feed_id AND o.owner_id IS NOT NULL)`
 
 // sharedCopy returns the condition earlierCopy adds on the copy alias b for
-// a shared timeline: never a newsletter's copy, so one never collapses a
+// a shared timeline: never an owned feed's copy, so one never collapses a
 // public article away. "" unless shared. It's checked only for articles
 // flagged has_copies.
 func sharedCopy(shared bool, b string) string {

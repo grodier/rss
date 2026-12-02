@@ -20,9 +20,8 @@ func NewSiteRepository(db *sql.DB) *SiteRepository {
 	return &SiteRepository{DB: db}
 }
 
-// errReservedSite is upsertSite's refusal of the newsletters' internal
-// site.
-var errReservedSite = errors.New("psql: the newsletters' site is reserved")
+// errReservedSite is upsertSite's refusal of an internal site.
+var errReservedSite = errors.New("psql: internal sites are reserved")
 
 // upsertSite inserts the site or updates it by host and returns its ID. An
 // empty title or description doesn't overwrite a known one. Only details
@@ -30,12 +29,11 @@ var errReservedSite = errors.New("psql: the newsletters' site is reserved")
 // replace an existing site's address, title and description: details read
 // from a feed or another page (an article, a Medium author's page) describe
 // a new site, but an existing one keeps its own, gaining only a title or
-// description it lacks. The newsletters' internal site
-// (rss.NewsletterSiteHost) is refused with errReservedSite: discovery never
-// produces its host, and nothing from the web may change it or add feeds to
-// it.
+// description it lacks. An internal site (rss.IsInternalSite) is refused
+// with errReservedSite: discovery never produces its host, and nothing from
+// the web may change it or add feeds to it.
 func upsertSite(ctx context.Context, q querier, s rss.Site, fromHome bool) (string, error) {
-	if s.Host == rss.NewsletterSiteHost {
+	if rss.IsInternalSite(s.Host) {
 		return "", errReservedSite
 	}
 	stmt := `INSERT INTO sites (host, url, title, description)
@@ -181,12 +179,12 @@ func (r *SiteRepository) MatchForSignup(ctx context.Context, candidates []string
 		)
 		SELECT c.n, s.id, s.host, s.url, s.title, s.description, s.created_at, s.updated_at
 		FROM c JOIN sites s ON s.host = c.key
-		WHERE s.host <> '` + rss.NewsletterSiteHost + `'
+		WHERE s.host NOT IN (` + rss.InternalSiteHostsSQL + `)
 		UNION ALL
 		SELECT n, id, host, url, title, description, created_at, updated_at FROM (
 			SELECT c.n, s.*, count(*) OVER (PARTITION BY c.n) AS same
 			FROM c JOIN sites s ON lower(btrim(s.title)) = lower(c.name)
-			WHERE c.name <> '' AND s.host <> '` + rss.NewsletterSiteHost + `'
+			WHERE c.name <> '' AND s.host NOT IN (` + rss.InternalSiteHostsSQL + `)
 		) t WHERE same = 1`
 
 	rows, err := r.DB.QueryContext(ctx, stmt, pq.Array(keys), pq.Array(names))
@@ -264,10 +262,10 @@ func (r *SiteRepository) MatchForSignup(ctx context.Context, candidates []string
 }
 
 // siteIconDue is true for a site ClaimIconCheck may claim: its check is
-// due, it isn't the newsletters' internal site, and it's never been checked
+// due, it isn't an internal site, and it's never been checked
 // or has a subscribed feed. The admin's Overview counts the icon queue with
 // it (AdminOverviewRepository.Queues).
-const siteIconDue = `icon_next_check_at <= now() AND host <> '` + rss.NewsletterSiteHost + `'
+const siteIconDue = `icon_next_check_at <= now() AND host NOT IN (` + rss.InternalSiteHostsSQL + `)
 	AND (icon_checked_at IS NULL
 	     OR EXISTS (SELECT 1 FROM feeds f JOIN subscriptions s ON s.feed_id = f.id
 	                WHERE f.site_id = sites.id))`

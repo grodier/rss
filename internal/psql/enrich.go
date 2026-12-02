@@ -36,7 +36,7 @@ func NewEnrichRepository(db *sql.DB) *EnrichRepository {
 // count as an open or a click), and someone follows it or it's in
 // Discover's catalog.
 func enrichWanted(feed string) string {
-	return `(NOT EXISTS (SELECT 1 FROM feeds wf WHERE wf.id = ` + feed + ` AND wf.owner_id IS NOT NULL)
+	return `(NOT EXISTS (SELECT 1 FROM feeds wf WHERE wf.id = ` + feed + ` AND wf.kind = 'newsletter')
 		AND (EXISTS (SELECT 1 FROM subscriptions ws WHERE ws.feed_id = ` + feed + `)
 		     OR EXISTS (SELECT 1 FROM discover_feeds wd WHERE wd.feed_id = ` + feed + `)))`
 }
@@ -70,7 +70,7 @@ func queueEnrichBacklog(ctx context.Context, q querier, feedID string) error {
 	_, err := q.ExecContext(ctx, `INSERT INTO enrich_jobs (article_id, priority)
 		SELECT id, $2 FROM articles
 		WHERE feed_id = $1
-		  AND NOT EXISTS (SELECT 1 FROM feeds WHERE id = $1 AND owner_id IS NOT NULL)
+		  AND NOT EXISTS (SELECT 1 FROM feeds WHERE id = $1 AND kind = 'newsletter')
 		  AND url <> '' AND (image_url = '' OR title = '' OR excerpt = '' OR image_failed_at IS NOT NULL)
 		  AND page_image_url = '' AND page_title = '' AND page_description = ''
 		ORDER BY timeline_at DESC, id DESC

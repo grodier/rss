@@ -225,7 +225,7 @@ func TestArticleHandlerNewsletter(t *testing.T) {
 	content := `<div style="display:none">Preview text</div><p>Body <a href="/settings/delete">text</a>.</p>`
 	newsletter := articleServer(t, rss.Article{Title: "Issue 1", Content: content}, nil, nil, nil)
 	newsletter.services.FeedService = &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
-		return rss.Feed{ID: id, Title: "Letters", OwnerID: "u1", SiteID: testSiteID}, nil
+		return rss.Feed{ID: id, Title: "Letters", Kind: rss.FeedKindNewsletter, OwnerID: "u1", SiteID: testSiteID}, nil
 	}}
 	body := serveArticle(t, newsletter, testArticleID).Body.String()
 	if strings.Contains(body, "Preview text") || strings.Contains(body, "/settings/delete") {

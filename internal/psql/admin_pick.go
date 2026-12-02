@@ -182,7 +182,7 @@ func (r *AdminFeedRepository) PickSites(ctx context.Context, q rss.AdminPickQuer
 // each of picks in the catalog as SetDiscoverSection does, recorded as
 // feed.discover, then skips each of skips that isn't in the catalog,
 // recorded as feed.discover_skip (a feed already skipped is left as it
-// is, and a reader's newsletter feed is never skipped). A pick that fails saves nothing and returns *rss.PickError naming
+// is, and a reader's owned feed is never skipped). A pick that fails saves nothing and returns *rss.PickError naming
 // the feed, wrapping rss.ErrUnknownSection, rss.ErrFeedGone or
 // rss.ErrNoRecord.
 func (r *AdminFeedRepository) SavePicks(ctx context.Context, picks []rss.DiscoverPick, skips []string, by rss.AuditActor) error {

@@ -189,8 +189,8 @@ func createOwnedFeed(ctx context.Context, q querier, userID, sender, title strin
 	// The ID is made first, so the URL, newsletter:<id>, is set in the
 	// insert.
 	_, err := q.ExecContext(ctx, `WITH n AS (SELECT gen_random_uuid() AS id)
-		INSERT INTO feeds (id, site_id, url, title, owner_id, sender)
-		SELECT n.id, s.id, 'newsletter:' || n.id, $1, $2, $3 FROM n, sites s WHERE s.host = $4
+		INSERT INTO feeds (id, site_id, url, title, kind, owner_id, sender)
+		SELECT n.id, s.id, 'newsletter:' || n.id, $1, 'newsletter', $2, $3 FROM n, sites s WHERE s.host = $4
 		ON CONFLICT (owner_id, sender) WHERE owner_id IS NOT NULL DO NOTHING`,
 		title, userID, sender, rss.NewsletterSiteHost)
 	if err != nil {

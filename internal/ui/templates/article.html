@@ -49,9 +49,9 @@
             <summary>Raw content ({{.ContentSize}})</summary>
             <pre class="debug-pre">{{.RawContent}}</pre>
           </details>
-          {{- /* A newsletter is never fetched, nor its pages (the debug
-               inspectors answer 404). */}}
-          {{if not $.Feed.IsNewsletter}}
+          {{- /* An owned feed is never fetched, nor a newsletter's pages
+               (the debug inspectors answer 404). */}}
+          {{if not $.Feed.IsOwned}}
           <form class="debug-inspect" action="/debug/feeds/{{$.Feed.ID}}/inspect" method="post">
             <input type="hidden" name="item" value="{{$.Article.ExternalID}}">
             <button class="btn-sm" type="submit">Source item</button>

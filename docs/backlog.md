@@ -299,10 +299,11 @@ Each with when it pays off:
   Needs navigations sent `private, no-cache` instead of `no-store`, with `Clear-Site-Data` on logout so a shared device keeps no logged-in pages; "Back to a timeline is restored from the back/forward cache" under "Reading" in decisions.md has this waiting on how often Chrome restores (the admin's Back and Forward figures).
   Rejected for now: rebuilding the page ourselves (saving the pages loaded and the scroll in `sessionStorage`, fetching them all again on load), close to the navigation of our own that "Not a single-page app" in decisions.md rejects.
 - [ ] **Load full article (on demand).**
-  A "Load full article" button on the article page when the feed only sends a summary: a POST that fetches the page once, extracts the text readability-style (a dependency, e.g. `go-shiori/go-readability`), sanitizes it like feed HTML and keeps it on the article for every reader.
+  A "Load full article" button on the article page when the feed only sends a summary: a POST that fetches the page once, extracts the text readability-style (a dependency, as #909 adds), sanitizes it like feed HTML and keeps it on the article for every reader.
   Never automatic: it costs storage, extraction fails on paywalls and cookie walls, and storing publishers' full text is a copyright question for a public product.
   Needs a failure story ("Couldn't load the article; read it on {site}").
   Extracted text would need more clean-up than feed HTML: Defuddle, which obsidian-clipper uses, also standardizes footnotes, code blocks and math from many sites' markup and removes newsletter prompts (#718); #719–#721's steps in `sanitize` apply to it as to feeds.
+  Clippings extract their text when clipped (#909), with `codeberg.org/readeck/go-readability/v2`; this would reuse that extractor for feeds' articles, still only on demand.
 - [ ] **Show a newsletter's original design.**
   #831 reads newsletters in Paper's typography only; a "Show original" view would put the email's own HTML in a sandboxed frame with its own CSP, for the few newsletters flattening breaks.
   It ignores the reader's theme, so only if testers ask for it.
@@ -397,10 +398,22 @@ Each with when it pays off:
   Discover's and My feeds' boxes update as the reader types; Saved's still searches only on Enter (the magnifier or a phone keyboard's Search key), so it's the one box that behaves differently, and its clear button reloads `/saved` when the page shows a query's results (#764).
   Live search's pattern would fit: fetch `/saved?q=…` once typing pauses and swap in the article list, as infinite scroll swaps in the next page, with the URL following the query.
   It searches article text, so each pause costs the watchlist's "Saved search scans with `ILIKE`" query; plan it with that entry's fix, and add a watchlist entry for reads per pause, as Discover's has.
-- [ ] **Save any web page.**
-  Save a link that isn't in any feed to Saved, from a bookmarklet, a "Save a link" form on Saved, or the phone's share sheet (a share target added to the manifest from #394).
-  Read-later apps keep closing (Pocket in 2025), and Saved plus enrichment already shows a page's title, image and description.
-  Needs articles without a feed, or a feed per user for saved links: decide in planning.
+- [ ] **Clip from a phone's share sheet.**
+  Clippings (#907) has only the bookmarklet (#911) for adding from outside the app; a share target in the manifest (from #394) pointing at `/clip` would add Android's share sheet, but iOS web apps can't be share targets.
+  An iOS app's share extension would need an authenticated way to add a link (a per-reader token, or the app's own session), planned with the app; Feedbin's needed its native app too.
+- [ ] **Clip by email.**
+  Sending a link to the reader's newsletter address could clip it, the one iOS route that works today; the owner chose the bookmarklet alone for now (#911).
+  Needs telling a link sent to clip from a newsletter in `internal/newsletter`'s judgment.
+- [ ] **A browser extension for Clippings.**
+  It could send the page the reader is looking at, so pages behind a login or a paywall clip in full, which a server fetch can't (Feedbin's 2025 extension does this), and offer Follow on sites with feeds from any page.
+  A new codebase to build, review and publish in three stores.
+- [ ] **A clipping's byline, date and images.**
+  #909 stores only a clipping's text; readability also finds its byline and date, which could fill `authors` and show in the dateline (its position stays the time clipped), and Feedbin keeps copies of a clipping's images so it survives the site changing them.
+- [ ] **Clip from a feed's copy.**
+  When a clipped link is a copy of a feed's article the reader doesn't follow, its feed content could stand in for extraction, which helps where the page is paywalled; #907 adds the copy and #909 extracts as for any clipping.
+- [ ] **Public owned feeds.**
+  A feed someone keeps by hand that others can follow, such as an author's feed of everything they've written across publications, or a reader's public picks.
+  Owned feeds have a kind since #906, but "owned" still means private everywhere; this would need a separate visibility rule, a public page and Atom output like shared timelines', and a decision on who may claim a site's identity.
 - [ ] **Image proxy (needs planning).**
   Serve article and card images from our domain so publishers and trackers don't see readers' IPs, browsers and read times.
   Newsletters' images (#831) would go through it too, so senders couldn't tell when a reader opened an email.
@@ -851,6 +864,14 @@ Newsletters (planned in #839):
   A newsletter sent to a thousand readers is a thousand `articles` rows with its full HTML, since each copy carries the reader's own links; email HTML is several times a feed article's.
   *Signal:* newsletter feeds' articles become a large share of the `articles` table's size, or the database's disk.
   *Fix:* keep newsletter articles for less time than others (with "how long to keep articles" under "Feed ingestion"), or store the body once per content hash with the personal links kept apart.
+- [ ] **Clippings store a page's full text per reader** (#909).
+  Each clipping is its own `articles` row with its extracted HTML, a copy per reader who clips the same page, kept until they remove it.
+  *Signal:* clippings' articles become a large share of the `articles` table's size, or a reader's clippings run into the thousands.
+  *Fix:* a cap on clippings per reader, or storing one extraction per canonical URL that readers' clippings share.
+- [ ] **Clippings jump the enrichment queue** (#907, #909).
+  A clipping's page fetch has the first priority, and its extraction parses the whole page in memory, so a burst of clips (30 per 10 minutes per reader, `clipLimiter`) delays feeds' enrichment and adds parsing to the runner's memory.
+  *Signal:* `SELECT priority, count(*), min(next_attempt_at) FROM enrich_jobs GROUP BY 1` showing feeds' jobs waiting while clippings' run, or the instance's memory rising with enrichment.
+  *Fix:* a separate worker for clippings, or a lower per-reader limit.
 - [ ] **Queries that list feeds across readers leave newsletter feeds out** (#846).
   Search, sign-up matching, site pages, enrichment, shared timelines and the admin's lists gain `owner_id IS NULL`; while newsletter feeds are few it costs nothing.
   A shared timeline leaves out newsletter subscriptions before each feed's walk of `articles_feed_timeline_idx` (`sharedSubscriptions`), since a condition on the articles inside the walk made it read every article of every feed (about 36 ms against 2 ms with 20 feeds of 2,000 articles, measured in #846).

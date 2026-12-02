@@ -1074,6 +1074,32 @@ What the prototype settled, as a starting point if it comes back:
 - **Muting feeds and keyword filters are a separate planning item**, not part of hiding.
 - **The hide ✕ goes at the row's top right**, on the meta line, not in Save's action bar (#316): next to Save, a mis-tap would hide the article you meant to keep.
 
+### Clippings
+
+Planned in #PLAN (issues #906–#913, Roadmap 2's wave 22), after the owner found they read most articles in Paper Round and some have no feed, and after researching Feedbin's Pages (its read-later feed, bookmarklet, share action, extension and API).
+How it looks isn't decided here: #907, #908, #910, #911 and #913 have design checkpoints, and record what's approved.
+
+- **Clippings is one private feed per reader, for articles they add one at a time** (#907), an owned feed like a newsletter feed, so the timeline, timelines' filters, read state, Save, Star, Share and tags work on clippings unchanged.
+  Rejected: articles without a feed (every list assumes one), and clipping straight into Saved (below).
+- **Called Clippings, and adding is "clip"** (the owner's pick of nine): the paper's own word for an article cut out of somewhere else, and "web clipper" is a general term, not one app's.
+  Rejected: Pages (Feedbin's name, and "page" already means a feed's, an article's and paging), Links (every article is a link), Reading list (a queue to work through), Picks (reads as recommendations), My articles (reads as articles you wrote, which public owned feeds would mean), Finds (the runner-up: neutral, but says nothing of where they came from), Cuttings and Scrapbook.
+- **Owned feeds have a kind** (#906): `web`, `newsletter` or `clippings`, stated in `feeds.kind` rather than inferred.
+  Being owned means private, never fetched as a feed and never listed across readers; the kind decides the rest, so a clipping's page is fetched while a newsletter's links never are.
+- **Discover is for finding feeds, and clipping is for one article** (the owner's call): pasting an article's address into Discover still looks up its site's feeds, since having found an article doesn't mean wanting only it.
+  Discover offers to clip only when the site has no feeds (#912); a clipped article's site offers Follow when it has one (#913).
+- **Clipping isn't saving**: a clipping is something to read, and Saved stays what to keep ("Saved articles" above), so "Add and save" is a second button, not the default (#907).
+- **A clipping goes at the top of the timeline, at the time it was clipped**, whatever the article's own date (#907): the reader just asked for it, and an older article placed by its date would sink out of sight.
+- **A link the reader already has isn't added again** (#907): matched by canonical URL, in their Clippings or in a feed they follow.
+- **Clippings lives in My feeds, at the top, outside its kinds** (#908): it's a feed the reader has, not something to discover, and it isn't a nav item, since most clips start outside the app.
+  It can be tagged but not renamed or unfollowed (#907); leaving it out of Home is a timeline filter's job.
+- **A clipping's text is extracted when it's clipped, automatically** (#909, the owner's call): a clipping that showed only its description would send the reader to the site, which is what clipping is for avoiding.
+  It's one reader's private copy of a page they asked for, as in Instapaper, Pocket and Feedbin, and it's never shown to anyone else (no shared timeline, Atom, Discover, search across readers or the admin).
+  Feeds' articles stay as "Enrichment" says: no full text, except on demand (a backlog item).
+  When extraction finds no article (paywalls, logins, pages built by scripts), the clipping keeps its description and links to the site.
+- **Only clippings can be removed**, by their owner, after a confirmation when they're saved or starred (#910): a feed's articles are the feed's, but a clipping is the reader's.
+- **A bookmarklet first, and only that, for adding from outside the app** (#911, the owner's call): it works in every browser, Safari on iOS included, with nothing to install.
+  Rejected for now: a share target (Android only, since iOS web apps can't be one), adding by email, and a browser extension; an iOS app would need an authenticated way to add a link, planned with it (all in the backlog).
+
 ## Filtering and timelines
 
 Planned in #365 (issues #348–#364; #353, #355 and #361 were folded into #351, #354 and
@@ -1245,7 +1271,7 @@ Planned in #309 (issues #298, #306, #307).
 
 - **Articles missing an image, title or excerpt get their web page fetched once**, in the background, for its `og:image` (else `twitter:image`), `og:title` (else `<title>`) and description.
   Articles complete from their feed cost nothing, unless a reader's browser reports their feed image broken (below).
-  No full text (an on-demand "Load full article" is a backlog item, never automatic: storage, failed extractions, and the copyright question of storing publishers' text) and no AI.
+  No full text (an on-demand "Load full article" is a backlog item, never automatic: storage, failed extractions, and the copyright question of storing publishers' text) and no AI; clippings are the one exception, a reader's private copies (see "Clippings" under "Reading").
 - **Enriched values have their own `page_*` columns** and only fill gaps: the feed's own image, title and excerpt always win.
   `saveArticles` overwrites the feed's fields on every changed fetch, so enrichment never writes them.
 - **A feed image that fails to load in a reader's browser gets the article's page fetched once** (changing "complete from their feed cost nothing"; asked for by the owner after a feed whose every declared image was a 404).

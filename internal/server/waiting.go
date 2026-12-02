@@ -53,6 +53,7 @@ func (s *Server) waitingNotice(r *http.Request, newsletters bool) *waitingNotice
 				n.Newsletters = append(n.Newsletters, h)
 			}
 		}
+		s.markExpected(r, n.Newsletters)
 	}
 	if n.Email == nil && len(n.Newsletters) == 0 {
 		return nil
@@ -90,9 +91,49 @@ func (s *Server) hideConfirmationNoticeHandler(w http.ResponseWriter, r *http.Re
 	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, "/"), http.StatusSeeOther)
 }
 
+// markExpected marks each of held the reader expects (#902): a
+// confirmation for a site whose Sign up they pressed within
+// rss.NewsletterSignupFor (rss.ConfirmationMatchesSignup), as of their
+// latest such press. One query, only when something waits; a failure to
+// read the sign-ups is logged and leaves them all unexpected.
+func (s *Server) markExpected(r *http.Request, held []rss.HeldEmail) {
+	if len(held) == 0 {
+		return
+	}
+	userID, _ := s.authenticatedUserID(r)
+	signups, err := s.services.NewsletterService.RecentSignups(r.Context(), userID)
+	if err != nil {
+		s.logError(r, err)
+		return
+	}
+	for i := range held {
+		held[i].SignedUpAt = signedUpFor(held[i], signups)
+	}
+}
+
+// signedUpFor is when the reader last pressed a Sign up that h matches
+// (rss.ConfirmationMatchesSignup), of signups, newest first; zero for
+// none. Home, My feeds and the site page all use it, so a confirmation is
+// expected in all of them or none.
+func signedUpFor(h rss.HeldEmail, signups []rss.NewsletterSignup) time.Time {
+	for _, su := range signups {
+		if rss.ConfirmationMatchesSignup(h, su.Host()) {
+			return su.SignedUpAt
+		}
+	}
+	return time.Time{}
+}
+
 // waitingRowView is a waiting confirmation as My feeds lists it, with
 // where Dismiss comes back to.
 type waitingRowView struct {
 	Held     rss.HeldEmail
 	ReturnTo string
+}
+
+// confirmButtonView is a confirmation's Confirm, primary (until pressed)
+// for a confirmation the reader expects and on its site's page (#902).
+type confirmButtonView struct {
+	Held    rss.HeldEmail
+	Primary bool
 }

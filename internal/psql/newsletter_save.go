@@ -12,7 +12,8 @@ import (
 // email for userID, in one transaction (#886, #833; "Newsletters" in
 // docs/decisions.md). A decision that is already an Outcome stores nothing
 // and is returned as it is. Otherwise it first deletes the reader's expired
-// held mail (deleteExpiredHeld), then the first that applies:
+// held mail (deleteExpiredHeld) and presses of Sign up
+// (deleteExpiredSignups), then the first that applies:
 //
 //  1. The reader blocked d.Sender, and it isn't a hand-forward: nothing, as
 //     rss.OutcomeBlocked.
@@ -66,6 +67,9 @@ func (r *InboundRepository) SaveNewsletter(ctx context.Context, userID string, d
 		return "", err
 	}
 	if err := deleteExpiredHeld(ctx, tx, userID); err != nil {
+		return "", err
+	}
+	if err := deleteExpiredSignups(ctx, tx, userID); err != nil {
 		return "", err
 	}
 

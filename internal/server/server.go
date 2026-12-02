@@ -427,6 +427,17 @@ type NewsletterStore interface {
 	// UnfollowedNewsletters returns the user's newsletter feeds they don't
 	// follow.
 	UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error)
+
+	// RecordSignup records that the user pressed Sign up on the site's
+	// newsletter row (#902).
+	RecordSignup(ctx context.Context, userID, siteID string) error
+	// RecentSignups returns the user's presses of Sign up within
+	// rss.NewsletterSignupFor on sites that still have a newsletter,
+	// newest first.
+	RecentSignups(ctx context.Context, userID string) ([]rss.NewsletterSignup, error)
+	// SignupFeed returns the newsletter feed the user's sign-up brought, or
+	// rss.ErrNoRecord when none has arrived.
+	SignupFeed(ctx context.Context, userID string, s rss.NewsletterSignup) (string, error)
 }
 
 // InboundStore stores the emails POST /inbound/email receives; satisfied by

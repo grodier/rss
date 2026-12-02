@@ -462,7 +462,9 @@ func TestHeldExpiry(t *testing.T) {
 		t.Error("a done email is still listed")
 	}
 
-	// The reader's next email deletes the expired and done rows.
+	// The reader's next email deletes the expired and done rows, except a
+	// confirmation done within rss.NewsletterSignupFor, which SignupFeed
+	// still matches (#902).
 	var rows int
 	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
 	if rows != 5 {
@@ -470,8 +472,17 @@ func TestHeldExpiry(t *testing.T) {
 	}
 	save(t, db, userID, time.Now(), decision(weekly, "next"))
 	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
+	if rows != 2 {
+		t.Errorf("%d rows after the next email, want the one still kept and the confirmation just dismissed", rows)
+	}
+	if _, err := db.Exec(`UPDATE held_emails SET done_at = now() - make_interval(secs => $2) WHERE id = $1`,
+		dismissed, (rss.NewsletterSignupFor + time.Minute).Seconds()); err != nil {
+		t.Fatal(err)
+	}
+	save(t, db, userID, time.Now(), decision(weekly, "later"))
+	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
 	if rows != 1 {
-		t.Errorf("%d rows after the next email, want the one still kept", rows)
+		t.Errorf("%d rows once the dismissed confirmation is a day old, want the one still kept", rows)
 	}
 
 	// Another reader's held email isn't theirs.

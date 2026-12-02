@@ -243,6 +243,7 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			s.logError(r, err)
 		}
+		s.markExpected(r, held)
 		waiting = held[:min(len(held), waitingShown)]
 		waitingMore = held[len(waiting):]
 	}

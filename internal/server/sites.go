@@ -141,6 +141,7 @@ func (s *Server) siteHandler(w http.ResponseWriter, r *http.Request) {
 
 // siteNewsletterView is a site's newsletter as its page shows it.
 type siteNewsletterView struct {
+	SiteID     string
 	Name       string // the site's title, else its host
 	SignupURL  string
 	SignupHost string // the sign-up page's host, without www.
@@ -157,7 +158,32 @@ type siteNewsletterView struct {
 	// Address is the reader's newsletter address; "" before they have
 	// one, when the row offers Get your address instead.
 	Address string
+
+	// State is where the reader's sign-up stands (#902).
+	State signupState
+	// SignedUpAt is when the reader last pressed Sign up here, within
+	// rss.NewsletterSignupFor; zero when they didn't.
+	SignedUpAt time.Time
+	// Held is the waiting confirmation for this newsletter, in
+	// signupConfirm and signupFinish.
+	Held rss.HeldEmail
+	// FeedID is the newsletter feed the sign-up brought, in signupArrived.
+	FeedID string
 }
+
+// signupState is where a reader's sign-up to a site's newsletter stands,
+// as its row on the site's page says (#902). Each state lasts until the
+// next, or until rss.NewsletterSignupFor after the reader pressed Sign up
+// (rss.HeldOpenedFor after Confirm, for signupFinish).
+type signupState string
+
+const (
+	signupNone    signupState = ""        // before Sign up: Copy your address and Sign up
+	signupWaiting signupState = "waiting" // Sign up pressed, no confirmation yet
+	signupConfirm signupState = "confirm" // a confirmation for it waits: Confirm
+	signupFinish  signupState = "finish"  // Confirm pressed, its newsletter not yet arrived
+	signupArrived signupState = "arrived" // its newsletter has arrived as a feed
+)
 
 // siteNewsletter returns site's newsletter for its page, or nil when the
 // reader can't use newsletters (hasFeature), since only they have an
@@ -175,20 +201,20 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 		return nil, err
 	}
 	view := &siteNewsletterView{
+		SiteID:     site.ID,
 		Name:       cmp.Or(site.Title, site.Host),
 		SignupURL:  n.SignupURL,
+		SignupHost: rss.SignupHost(n.SignupURL),
 		Where:      cmp.Or(discovery.NewsletterPlatformName(n.Platform), "its site"),
 		SameAsFeed: live && discovery.SendsFeedPosts(n.Platform),
 	}
-	if u, err := url.Parse(n.SignupURL); err == nil && u.Host != "" {
-		view.SignupHost = strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-		siteHost := strings.TrimPrefix(site.Host, "www.")
-		if !strings.Contains(siteHost, "/") && (view.SignupHost == siteHost || strings.HasSuffix(view.SignupHost, "."+siteHost)) {
-			view.Where = "its site"
-		}
+	siteHost := strings.TrimPrefix(site.Host, "www.")
+	if view.SignupHost != "" && !strings.Contains(siteHost, "/") && (view.SignupHost == siteHost || strings.HasSuffix(view.SignupHost, "."+siteHost)) {
+		view.Where = "its site"
 	}
 	userID, _ := s.authenticatedUserID(r)
-	a, err := s.services.NewsletterService.CurrentAddress(r.Context(), userID)
+	store := s.services.NewsletterService
+	a, err := store.CurrentAddress(r.Context(), userID)
 	switch {
 	case errors.Is(err, rss.ErrNoRecord):
 	case err != nil:
@@ -196,7 +222,81 @@ func (s *Server) siteNewsletter(r *http.Request, site rss.Site, live bool) (*sit
 	default:
 		view.Address = a.Email(s.config.NewsletterDomain)
 	}
+	if err := s.signupState(r, userID, view); err != nil {
+		return nil, err
+	}
 	return view, nil
+}
+
+// signupState fills in where the reader's sign-up to view's newsletter
+// stands: its newsletter has arrived, else a confirmation for it waits
+// (opened or not; one waits whether or not the reader pressed Sign up
+// here), else they pressed Sign up.
+func (s *Server) signupState(r *http.Request, userID string, view *siteNewsletterView) error {
+	store := s.services.NewsletterService
+	signups, err := store.RecentSignups(r.Context(), userID)
+	if err != nil {
+		return err
+	}
+	if i := slices.IndexFunc(signups, func(su rss.NewsletterSignup) bool { return su.SiteID == view.SiteID }); i >= 0 {
+		signup := signups[i]
+		view.SignedUpAt = signup.SignedUpAt
+		feedID, err := store.SignupFeed(r.Context(), userID, signup)
+		switch {
+		case err == nil:
+			view.State, view.FeedID = signupArrived, feedID
+			return nil
+		case !errors.Is(err, rss.ErrNoRecord):
+			return err
+		}
+	}
+	held, err := store.WaitingConfirmations(r.Context(), userID)
+	if err != nil {
+		return err
+	}
+	for _, h := range held {
+		if !rss.ConfirmationMatchesSignup(h, view.SignupHost) {
+			continue
+		}
+		h.SignedUpAt = signedUpFor(h, signups)
+		view.Held = h
+		view.State = signupConfirm
+		if h.Opened() {
+			view.State = signupFinish
+		}
+		return nil
+	}
+	if !view.SignedUpAt.IsZero() {
+		view.State = signupWaiting
+	}
+	return nil
+}
+
+// newsletterSignupHandler is Sign up on a site's newsletter row (#902): it records
+// the press, so the confirmation that follows is expected, and goes on to
+// the site's stored sign-up page, never a URL from the form, without a
+// Referer. The form opens it in a new tab.
+func (s *Server) newsletterSignupHandler(w http.ResponseWriter, r *http.Request) {
+	id, ok := s.uuidParam(w, r, "id")
+	if !ok {
+		return
+	}
+	n, err := s.services.SiteService.GetNewsletter(r.Context(), id)
+	switch {
+	case errors.Is(err, rss.ErrNoRecord):
+		s.notFoundResponse(w, r)
+		return
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	userID, _ := s.authenticatedUserID(r)
+	if err := s.services.NewsletterService.RecordSignup(r.Context(), userID, n.SiteID); err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, n.SignupURL, http.StatusSeeOther)
 }
 
 const (

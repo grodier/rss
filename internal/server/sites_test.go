@@ -872,7 +872,8 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 	feeds := []rss.Feed{{ID: testFeedID, Title: "Example", Url: "https://example.com/feed"}}
 	mailchimp := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterMailchimp, SignupURL: "https://example.us21.list-manage.com/subscribe?u=a&id=b"}
 	substack := rss.SiteNewsletter{SiteID: testSiteID, Platform: discovery.NewsletterSubstack, SignupURL: "https://www.example.com/subscribe"}
-	signup := `<a class="btn btn-sm" href="https://example.us21.list-manage.com/subscribe?u=a&amp;id=b" target="_blank" rel="noopener noreferrer" title="Opens example.us21.list-manage.com">Sign up<span class="visually-hidden"> to Example on Mailchimp</span> ↗</a>`
+	signup := `<form action="/sites/` + testSiteID + `/newsletter/signup" method="post" target="_blank" rel="noopener noreferrer">
+    <button class="btn-sm" type="submit" title="Opens example.us21.list-manage.com">Sign up<span class="visually-hidden"> to Example on Mailchimp, in a new tab</span> <span aria-hidden="true">↗</span></button>`
 	getAddress := `<a class="btn btn-sm" href="/settings/newsletters">Get your address</a>`
 
 	t.Run("a separate newsletter", func(t *testing.T) {
@@ -909,7 +910,7 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 		assertBodyContains(t, body,
 			"Sends the same posts as the feed, though paid posts may arrive in full only by email.",
 			// The sign-up page is on the site's own host.
-			`title="Opens example.com">Sign up<span class="visually-hidden"> to Example on its site</span> ↗</a>`,
+			`title="Opens example.com">Sign up<span class="visually-hidden"> to Example on its site, in a new tab</span>`,
 			`value="sam.k7x2m9@in.localhost"`,
 		)
 		if strings.Contains(body, "and it arrives as a feed") {
@@ -970,6 +971,6 @@ func TestSiteHandlerNewsletter(t *testing.T) {
 			return rss.Site{ID: testSiteID, Host: "substack.com/@alice", URL: "https://substack.com/@alice", Title: "Alice"}, nil
 		}
 		body := siteBodyFor(t, s, newsletterSession)
-		assertBodyContains(t, body, "Sends the same posts as the feed", `<span class="visually-hidden"> to Alice on Substack</span>`)
+		assertBodyContains(t, body, "Sends the same posts as the feed", `<span class="visually-hidden"> to Alice on Substack, in a new tab</span>`)
 	})
 }

@@ -1076,7 +1076,7 @@ What the prototype settled, as a starting point if it comes back:
 
 ### Clippings
 
-Planned in #PLAN (issues #906–#913, Roadmap 2's wave 22), after the owner found they read most articles in Paper Round and some have no feed, and after researching Feedbin's Pages (its read-later feed, bookmarklet, share action, extension and API).
+Planned in #914 (issues #906–#913, Roadmap 2's wave 22), after the owner found they read most articles in Paper Round and some have no feed, and after researching Feedbin's Pages (its read-later feed, bookmarklet, share action, extension and API).
 How it looks isn't decided here: #907, #908, #910, #911 and #913 have design checkpoints, and record what's approved.
 
 - **Clippings is one private feed per reader, for articles they add one at a time** (#907), an owned feed like a newsletter feed, so the timeline, timelines' filters, read state, Save, Star, Share and tags work on clippings unchanged.

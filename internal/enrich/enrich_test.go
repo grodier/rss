@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -333,4 +335,61 @@ func TestProcessMetrics(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunnerExtractsClippings(t *testing.T) {
+	post, err := os.ReadFile(filepath.Join("testdata", "blog-post.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, pageURL string, clipping bool) call {
+		t.Helper()
+		store := &fakeStore{}
+		job := rss.EnrichJob{ArticleID: "article-1", URL: pageURL, Attempts: 1, Clipping: clipping}
+		newRunner(store).process(t.Context(), job)
+		if len(store.calls) != 1 {
+			t.Fatalf("Store calls = %+v; want exactly one", store.calls)
+		}
+		return store.calls[0]
+	}
+
+	t.Run("a clipping's job stores the article", func(t *testing.T) {
+		c := run(t, servePage(t, string(post)), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if !strings.Contains(c.page.Content, "For six seasons we grew everything") {
+			t.Errorf("content = %q; want the post's body", c.page.Content)
+		}
+		if c.page.Title != "Why we moved our garden to raised beds" {
+			t.Errorf("title = %q; want the page's metadata as well", c.page.Title)
+		}
+	})
+
+	t.Run("a web feed's article's job with the same page stores no content", func(t *testing.T) {
+		c := run(t, servePage(t, string(post)), false)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Content != "" {
+			t.Errorf("content = %q; want none", c.page.Content)
+		}
+	})
+
+	t.Run("a clipping's page with no article stores no content", func(t *testing.T) {
+		c := run(t, servePage(t, `<html><head><title>Sign in</title></head><body><form><input name="email"></form></body></html>`), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Content != "" || c.page.Title != "Sign in" {
+			t.Errorf("page = %+v; want its title and no content", c.page)
+		}
+	})
+
+	t.Run("a non-HTML response stores nothing", func(t *testing.T) {
+		c := run(t, serve(t, http.StatusOK, "application/pdf", string(post), nil), true)
+		if c.method != "GiveUp" {
+			t.Errorf("method = %s; want GiveUp", c.method)
+		}
+	})
 }

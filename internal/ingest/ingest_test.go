@@ -84,7 +84,7 @@ func TestExcerpt(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := excerpt(tt.summary, tt.content); got != tt.want {
+			if got := Excerpt(tt.summary, tt.content); got != tt.want {
 				t.Errorf("excerpt = %q, want %q", got, tt.want)
 			}
 		})

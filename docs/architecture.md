@@ -40,7 +40,7 @@ Inside the `www` process run twelve long-lived components, all stopped by one co
 - The **lookup runner** (`internal/lookup`) claims pending lookups, runs `discovery.Discoverer` to find the site's feeds, and saves them with `psql.DiscoveryRepository`.
 - The **import runner** (`internal/importer`) claims the feeds of uploaded OPML files one at a time, finds or discovers each like the lookup runner, subscribes the import's user and adds the row's tags.
 - The **site icon runner** (`internal/siteicon`) checks sites' home pages for a usable icon, or on a shared host the author's own picture, and stores it in `site_icons`.
-- The **enrich runner** (`internal/enrich`) fetches the web pages of new articles missing an image, title or excerpt, and stores their Open Graph values in the article's `page_*` columns.
+- The **enrich runner** (`internal/enrich`) fetches the web pages of new articles missing an image, title or excerpt, and stores their Open Graph values in the article's `page_*` columns; for a clipping, it also extracts the page's article as its content.
 - The **mail runner** (`internal/mail`, `mail.Runner`) sends the emails the server queues in the `emails` outbox.
 - The **newsletter runner** (`internal/newsletter`, `newsletter.Runner`), only with `-newsletter-domain` set, turns the emails `POST /inbound/email` stores in `inbound_emails` into newsletter feeds' articles.
 - The **request metrics** (`metrics.Requests`) count the requests the server reports in memory and write them to `request_metrics` once a minute.
@@ -84,7 +84,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/admin/render` | Reads `www`'s CPU, memory, instance count and deploys from Render's API for the service page and the deploy markers of the endpoints pages and a route's web performance page, cached for a minute | (none) |
 | `internal/cli` | What the commands share: flags from `RSS_` environment variables, the logger, the mail flags and their sender | `mail` |
 | `internal/server` | Router, middleware, handlers, templates, rate limits | `rss`, `ui`, `web`, `accounts`, `assets`, `clientip`, `httpserve`, `validator`, `sanitize`, `mail`, `metrics`, `token`, `opml`, `discovery`, `ingest`; `feedparse`, `fetch`, `enrich` and `textcut` for the debug inspectors; `psql` for interface checks only |
-| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut`, `ingest` (a clipping's canonical URL) |
+| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut`, `ingest` (a clipping's canonical URL and excerpt) |
 | `internal/lookup` | Lookup queue workers | `discovery`, `ingest`, `rss` |
 | `internal/seed` | Parses the lists of sites the admin pastes into the seed list, one address per line with an optional section hint, saying what each line will do | `discovery`, `rss` |
 | `internal/importer` | OPML import queue workers | `discovery`, `lookup`, `rss` |
@@ -92,7 +92,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/newsletter` | Reads a received email (`Parse`) and decides, with no database: Cloudflare's verdict on its sender (`Authenticate`), the key of the feed it belongs to (`Sender`), what kind of mail it is (`Classify`), and whether it was sent to the reader's newsletter address or forwarded from their inbox (`ToReader`); and what it becomes, for the store to carry out (`Decide`): the feed's key, title and fields, and the article, with its view-online link, first real image and excerpt; and `Runner`, which claims the waiting emails from its `Store` (`psql.InboundRepository`), judges each and has the store save it | `rss`, `textcut`, `ingest` (the canonical URL and excerpt length) |
 | `internal/refresh` | Feed refresh workers | `ingest`, `rss` |
 | `internal/siteicon` | Site icon workers | `discovery`, `feedparse`, `fetch`, `rss` |
-| `internal/enrich` | Article enrichment workers | `discovery`, `fetch`, `ingest`, `rss` |
+| `internal/enrich` | Article enrichment workers, and the readability extractor of clippings' articles (`Extract`) | `discovery`, `fetch`, `ingest`, `rss` |
 | `internal/ingest` | Fetch a feed, turn items into articles, schedule the next fetch | `fetch`, `feedparse`, `rss` |
 | `internal/discovery` | Normalize user input, find a site's feeds, read pages' tags | `fetch`, `feedparse`, `textcut` |
 | `internal/feedparse` | Recognize and parse RSS, Atom and JSON Feed (via gofeed) | — |
@@ -130,6 +130,7 @@ Third-party modules and what they're for (CLAUDE.md asks for a justification bef
 | `go-playground/form` | Decoding POST forms into structs |
 | `mmcdole/gofeed` | Parsing RSS, Atom and JSON Feed (`internal/feedparse`) |
 | `microcosm-cc/bluemonday` | The HTML allowlist in `internal/sanitize` |
+| `codeberg.org/readeck/go-readability/v2` | Finding the article in a clipping's web page (`enrich.Extract`); a Go port of Mozilla's Readability.js |
 | `golang.org/x/net/html` | Reading HTML pages and rewriting article HTML; its `charset` package decodes OPML files in legacy encodings |
 | `golang.org/x/crypto/argon2` | Password hashing |
 | `golang.org/x/text/unicode/norm` | NFKC-normalizing passwords |

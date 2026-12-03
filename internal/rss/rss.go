@@ -268,13 +268,15 @@ type ArticlePage struct {
 	ImageURL    string
 	Title       string
 	Description string
+	Content     string // a clipping's article, extracted from the page (raw HTML); "" for a feed's article, or a page with no article
 }
 
 // EnrichJob is an article whose web page is to be fetched.
 type EnrichJob struct {
 	ArticleID string
 	URL       string
-	Attempts  int // including this one
+	Attempts  int  // including this one
+	Clipping  bool // the article is a clipping, whose page's article is extracted too
 }
 
 // FeedWithArticles is a feed and articles to save for it.

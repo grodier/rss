@@ -22,9 +22,9 @@ const MaxArticles = 200
 // the trailing "…".
 const ExcerptLen = 300
 
-// excerpt returns plain text from summary, else content (both raw HTML),
+// Excerpt returns plain text from summary, else content (both raw HTML),
 // shortened to ExcerptLen runes at a word boundary with "…" appended.
-func excerpt(summary, content string) string {
+func Excerpt(summary, content string) string {
 	text := feedparse.HTMLToText(summary)
 	if text == "" {
 		text = feedparse.HTMLToText(content)
@@ -58,7 +58,7 @@ func Articles(items []feedparse.Item) []rss.Article {
 			Title:        it.Title,
 			Summary:      it.Summary,
 			Content:      it.Content,
-			Excerpt:      excerpt(it.Summary, it.Content),
+			Excerpt:      Excerpt(it.Summary, it.Content),
 			PublishedAt:  it.Published,
 
 			PublishedDateOnly: it.PublishedDateOnly,

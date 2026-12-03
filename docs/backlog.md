@@ -303,7 +303,7 @@ Each with when it pays off:
   Never automatic: it costs storage, extraction fails on paywalls and cookie walls, and storing publishers' full text is a copyright question for a public product.
   Needs a failure story ("Couldn't load the article; read it on {site}").
   Extracted text would need more clean-up than feed HTML: Defuddle, which obsidian-clipper uses, also standardizes footnotes, code blocks and math from many sites' markup and removes newsletter prompts (#718); #719–#721's steps in `sanitize` apply to it as to feeds.
-  Clippings extract their text when clipped (#909), with `codeberg.org/readeck/go-readability/v2`; this would reuse that extractor for feeds' articles, still only on demand.
+  Clippings extract their text when clipped (#909), with `codeberg.org/readeck/go-readability/v2`; this would reuse that extractor (`enrich.Extract`) for feeds' articles, still only on demand.
 - [ ] **Show a newsletter's original design.**
   #831 reads newsletters in Paper's typography only; a "Show original" view would put the email's own HTML in a sandboxed frame with its own CSP, for the few newsletters flattening breaks.
   It ignores the reader's theme, so only if testers ask for it.

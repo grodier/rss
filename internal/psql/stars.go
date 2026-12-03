@@ -68,7 +68,7 @@ func (r *StarRepository) ListStarred(ctx context.Context, userID string, filter 
 }
 
 // sharedStarred returns the condition a shared starred-only timeline adds
-// on the feed alias f: no newsletter feed's article (see sharedWhere). ""
+// on the feed alias f: no owned feed's article (see sharedWhere). ""
 // unless shared.
 func sharedStarred(shared bool) string {
 	if !shared {

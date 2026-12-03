@@ -360,7 +360,7 @@ func TestHeldBlock(t *testing.T) {
 func TestBlockedSendersPage(t *testing.T) {
 	store := &fakeNewsletterStore{
 		blocked:    []rss.BlockedSender{{Sender: "deals@coupons.example", BlockedAt: time.Now()}},
-		unfollowed: []rss.Feed{{ID: "f0000000-0000-4000-8000-000000000002", Title: "The Daily Brief", OwnerID: newsletterSession.User.ID, Sender: "brief@daily.example", SenderAddress: "brief@daily.example"}},
+		unfollowed: []rss.Feed{{ID: "f0000000-0000-4000-8000-000000000002", Title: "The Daily Brief", Kind: rss.FeedKindNewsletter, OwnerID: newsletterSession.User.ID, Sender: "brief@daily.example", SenderAddress: "brief@daily.example"}},
 	}
 	s := newsletterServer(t, store)
 	rr, _ := serveNewsletters(t, s, s.blockedSendersHandler, httptest.NewRequest(http.MethodGet, "/settings/newsletters/blocked", nil), newsletterSession)

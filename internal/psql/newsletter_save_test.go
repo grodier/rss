@@ -158,6 +158,18 @@ func TestSaveNewsletterCreatesTheFeed(t *testing.T) {
 	}
 }
 
+func TestSaveNewsletterKind(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	userID := newTestUser(t, db)
+
+	save(t, db, userID, time.Now(), decision(weekly, "k1"))
+	f := readerFeeds(t, db, userID)[weekly]
+	if f.Kind != rss.FeedKindNewsletter || !f.IsNewsletter() || !f.IsOwned() {
+		t.Errorf("feed kind = %q (newsletter %v, owned %v), want a newsletter", f.Kind, f.IsNewsletter(), f.IsOwned())
+	}
+}
+
 func TestSaveNewsletterPlacesAsNews(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)

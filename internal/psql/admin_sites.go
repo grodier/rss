@@ -14,14 +14,14 @@ import (
 
 // Site returns site id's page, or rss.ErrNoRecord: its icon's bookkeeping,
 // its lookup (by its host, the lookups' site key) and its feeds by title.
-// The newsletters' internal site is rss.ErrNoRecord: its feeds are private.
+// An internal site is rss.ErrNoRecord: its feeds are owned, so private.
 func (r *AdminFeedRepository) Site(ctx context.Context, id string) (rss.AdminSite, error) {
 	var out rss.AdminSite
 	var err error
 	if out.Site, err = NewSiteRepository(r.DB).GetByID(ctx, id); err != nil {
 		return rss.AdminSite{}, err
 	}
-	if out.Site.Host == rss.NewsletterSiteHost {
+	if rss.IsInternalSite(out.Site.Host) {
 		return rss.AdminSite{}, rss.ErrNoRecord
 	}
 	if out.Icon, err = NewDebugRepository(r.DB).SiteDebug(ctx, id); err != nil {
@@ -51,14 +51,14 @@ func (r *AdminFeedRepository) Site(ctx context.Context, id string) (rss.AdminSit
 	return out, rows.Err()
 }
 
-// adminSiteFeeds counts the feeds of the site aliased alias, never a
-// newsletter feed.
+// adminSiteFeeds counts the feeds of the site aliased alias, never an
+// owned feed.
 func adminSiteFeeds(alias string) string {
 	return `(SELECT count(*) FROM feeds sf WHERE sf.site_id = ` + alias + `.id AND sf.owner_id IS NULL)`
 }
 
 // adminSiteSubscribers counts the readers who subscribe to any feed of the
-// site aliased alias, each once, newsletter feeds left out.
+// site aliased alias, each once, owned feeds left out.
 func adminSiteSubscribers(alias string) string {
 	return `(SELECT count(DISTINCT ssub.user_id) FROM feeds sf
 		JOIN subscriptions ssub ON ssub.feed_id = sf.id WHERE sf.site_id = ` + alias + `.id AND sf.owner_id IS NULL)`
@@ -84,8 +84,8 @@ var adminSiteSorts = map[string]adminFeedSort{
 }
 
 // adminSiteListed is the condition that site s is in the admin's site
-// list: every site but the newsletters' internal one, whose page is a 404.
-const adminSiteListed = `s.host <> '` + rss.NewsletterSiteHost + `'`
+// list: every site but the internal ones, whose pages are a 404.
+const adminSiteListed = `s.host NOT IN (` + rss.InternalSiteHostsSQL + `)`
 
 // adminSiteSearch is the condition that sites s match q (any case, in the
 // host or title) with q's pattern as argument n.
@@ -216,11 +216,11 @@ func (r *AdminFeedRepository) SiteIcon(ctx context.Context, id string) (rss.Site
 // site.check_icon by by. It also clears icon_checked_at, so the site counts
 // as never checked and the icon runner takes it whether or not it has a
 // subscribed feed (siteIconDue); the runner sets it again when it records
-// the check. rss.ErrNoRecord if the site doesn't exist or is the
-// newsletters' internal site.
+// the check. rss.ErrNoRecord if the site doesn't exist or is an internal
+// site.
 func (r *AdminFeedRepository) CheckIcon(ctx context.Context, id string, by rss.AuditActor) error {
 	return r.updateRow(ctx, "site", id, by, "site.check_icon",
-		`SELECT icon_checked_at, icon_next_check_at FROM sites WHERE id = $1 AND host <> '`+rss.NewsletterSiteHost+`' FOR UPDATE`,
+		`SELECT icon_checked_at, icon_next_check_at FROM sites WHERE id = $1 AND host NOT IN (`+rss.InternalSiteHostsSQL+`) FOR UPDATE`,
 		`UPDATE sites SET icon_checked_at = NULL, icon_next_check_at = now() WHERE id = $1
 			RETURNING icon_checked_at, icon_next_check_at`,
 		"icon_checked_at", "icon_next_check_at")
@@ -231,7 +231,7 @@ func (r *AdminFeedRepository) CheckIcon(ctx context.Context, id string, by rss.A
 // recently it last ran, and returns it; a lookup already pending or running
 // is returned as it is. It's recorded as site.lookup by by, with the
 // lookup's ID and status. rss.ErrNoRecord if the site doesn't exist or is
-// the newsletters' internal site.
+// an internal site.
 func (r *AdminFeedRepository) CheckForFeeds(ctx context.Context, id string, by rss.AuditActor) (rss.Lookup, error) {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -240,7 +240,7 @@ func (r *AdminFeedRepository) CheckForFeeds(ctx context.Context, id string, by r
 	defer tx.Rollback()
 
 	var host, url string
-	err = tx.QueryRowContext(ctx, `SELECT host, url FROM sites WHERE id = $1 AND host <> $2`, id, rss.NewsletterSiteHost).Scan(&host, &url)
+	err = tx.QueryRowContext(ctx, `SELECT host, url FROM sites WHERE id = $1 AND host NOT IN (`+rss.InternalSiteHostsSQL+`)`, id).Scan(&host, &url)
 	if errors.Is(err, sql.ErrNoRows) {
 		return rss.Lookup{}, rss.ErrNoRecord
 	}

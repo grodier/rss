@@ -17,7 +17,7 @@ import (
 var feedColumnNames = []string{
 	"id", "site_id", "url", "site_url", "title", "description", "last_fetched_at",
 	"last_attempt_at", "last_error", "consecutive_failures", "next_fetch_at", "etag", "last_modified", "gone_at",
-	"refresh_requested_at", "posts_per_week", "owner_id",
+	"refresh_requested_at", "posts_per_week", "kind", "owner_id",
 	"sender", "sender_address", "reply_to", "unsubscribe_url", "unsubscribe_one_click", "forwarded", "last_email_note",
 	"created_at",
 }
@@ -66,7 +66,7 @@ func scanFeed(row interface{ Scan(...any) error }) (rss.Feed, error) {
 	var ownerID sql.NullString
 	err := row.Scan(&feed.ID, &feed.SiteID, &feed.Url, &feed.SiteUrl, &feed.Title, &feed.Description, &lastFetched,
 		&lastAttempt, &feed.LastError, &feed.ConsecutiveFailures, &feed.NextFetch,
-		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &ownerID,
+		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &feed.Kind, &ownerID,
 		&feed.Sender, &feed.SenderAddress, &feed.ReplyTo, &feed.UnsubscribeURL, &feed.UnsubscribeOneClick, &feed.Forwarded, &feed.LastEmailNote,
 		&feed.CreatedAt)
 	if err != nil {
@@ -240,8 +240,8 @@ func scheduledNext(param string) string {
 		` ELSE GREATEST(` + param + `, now() + interval '` + strconv.Itoa(int(rss.UnfollowedRefreshInterval.Seconds())) + ` seconds') END`
 }
 
-// feedDue is true for a feed ClaimDue may claim: due, not gone, not a
-// newsletter (they're never fetched), and subscribed, requested or in
+// feedDue is true for a feed ClaimDue may claim: due, not gone, not
+// owned (they're never fetched), and subscribed, requested or in
 // Discover's catalog (discover_feeds). The admin's Overview counts the
 // refresh queue with it (AdminOverviewRepository.Queues).
 const feedDue = `next_fetch_at <= now() AND gone_at IS NULL AND owner_id IS NULL
@@ -279,7 +279,7 @@ func (r *FeedRepository) ClaimDue(ctx context.Context, lease time.Duration) (rss
 }
 
 // RequestRefresh asks background refresh to fetch feed id soon, if it's due
-// (next_fetch_at <= now()), not gone, not a newsletter (never fetched) and
+// (next_fetch_at <= now()), not gone, not owned (never fetched) and
 // not already requested. Otherwise, or if the feed doesn't exist, it does
 // nothing and returns nil.
 func (r *FeedRepository) RequestRefresh(ctx context.Context, id string) error {
@@ -293,7 +293,7 @@ func (r *FeedRepository) RequestRefresh(ctx context.Context, id string) error {
 
 // SiteFeedFacts returns what a site's page shows about each of siteID's
 // feeds beyond the feed itself, by feed ID: its section in Discover's
-// catalog, if it's there, and when it last posted. Newsletter feeds are
+// catalog, if it's there, and when it last posted. Owned feeds are
 // left out, as ListBySite does.
 //
 // One statement for the site's feeds (feeds_site_id_idx), each with a probe
@@ -331,8 +331,8 @@ func (r *FeedRepository) SiteFeedFacts(ctx context.Context, siteID string) (map[
 	return facts, rows.Err()
 }
 
-// ListBySite returns a site's feeds ordered by title, then URL, never a
-// newsletter feed (an owner_id), which no other reader may see.
+// ListBySite returns a site's feeds ordered by title, then URL, never an
+// owned feed (an owner_id), which no other reader may see.
 func (r *FeedRepository) ListBySite(ctx context.Context, siteID string) ([]rss.Feed, error) {
 	stmt := `SELECT ` + feedColumns + `
 		FROM feeds
@@ -378,11 +378,11 @@ func (r *FeedRepository) GetByID(ctx context.Context, id string) (rss.Feed, erro
 }
 
 // feedVisible is true for the feed aliased f when reader $2 may see it: it
-// isn't a newsletter, or it's theirs.
+// isn't owned, or it's theirs.
 const feedVisible = `(f.owner_id IS NULL OR f.owner_id = $2)`
 
 // GetVisible returns feed id as reader userID sees it: rss.ErrNoRecord if
-// there's no such feed or it's another reader's newsletter feed. Every
+// there's no such feed or it's another reader's owned feed. Every
 // reader route that takes a feed ID uses it, never GetByID.
 func (r *FeedRepository) GetVisible(ctx context.Context, userID, id string) (rss.Feed, error) {
 	stmt := `SELECT ` + qualifiedFeedColumns + `

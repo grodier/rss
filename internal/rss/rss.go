@@ -31,8 +31,10 @@ type Feed struct {
 
 	PostsPerWeek float64 // articles published in the last 30 days, per week
 
-	// OwnerID is the reader whose newsletter feed this is, the only one who
-	// can see it; "" for a feed fetched from the web (see IsNewsletter).
+	// Kind is how the feed's articles arrive.
+	Kind FeedKind
+	// OwnerID is the reader whose feed this is, the only one who can see it
+	// (see IsOwned); "" for a feed fetched from the web.
 	OwnerID string
 	// A newsletter feed's fields (all empty on a web feed; see psql's
 	// SaveNewsletter). Sender is set when the feed is made; the rest follow
@@ -48,11 +50,21 @@ type Feed struct {
 	CreatedAt time.Time
 }
 
-// IsNewsletter reports whether the feed is a reader's newsletter feed: made
-// from the mail they receive, never fetched, and private to them.
-func (f Feed) IsNewsletter() bool {
-	return f.OwnerID != ""
-}
+// FeedKind is how a feed's articles arrive.
+type FeedKind string
+
+const (
+	FeedKindWeb        FeedKind = "web"        // fetched from its URL
+	FeedKindNewsletter FeedKind = "newsletter" // a reader's, made from the mail they receive
+)
+
+// IsOwned reports whether the feed belongs to one reader (OwnerID): only
+// they can see it, it's never fetched as a feed, and no list across
+// readers shows it.
+func (f Feed) IsOwned() bool { return f.OwnerID != "" }
+
+// IsNewsletter reports whether the feed is a reader's newsletter feed.
+func (f Feed) IsNewsletter() bool { return f.Kind == FeedKindNewsletter }
 
 // FeedFacts is what a site's page shows about one of its feeds beyond the
 // feed itself.

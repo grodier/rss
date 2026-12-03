@@ -23,8 +23,8 @@ func newOwnedFeedOn(t *testing.T, db *sql.DB, ownerID, siteID, title string) rss
 	t.Helper()
 	var id string
 	err := db.QueryRow(`WITH n AS (SELECT gen_random_uuid() AS id)
-		INSERT INTO feeds (id, site_id, url, title, owner_id, sender)
-		SELECT n.id, $1, 'newsletter:' || n.id, $2, $3, 'sender-' || n.id FROM n
+		INSERT INTO feeds (id, site_id, url, title, kind, owner_id, sender)
+		SELECT n.id, $1, 'newsletter:' || n.id, $2, 'newsletter', $3, 'sender-' || n.id FROM n
 		RETURNING id`, siteID, title, ownerID).Scan(&id)
 	if err != nil {
 		t.Fatalf("insert owned feed: %v", err)
@@ -37,7 +37,7 @@ func newOwnedFeedOn(t *testing.T, db *sql.DB, ownerID, siteID, title string) rss
 	if err := NewSubscriptionRepository(db).Subscribe(t.Context(), ownerID, id); err != nil {
 		t.Fatalf("Subscribe: %v", err)
 	}
-	return rss.Feed{ID: id, SiteID: siteID, Title: title, OwnerID: ownerID}
+	return rss.Feed{ID: id, SiteID: siteID, Title: title, Kind: rss.FeedKindNewsletter, OwnerID: ownerID}
 }
 
 // feedIDs returns the IDs of feeds.
@@ -49,7 +49,7 @@ func feedIDs(feeds []rss.Feed) []string {
 	return ids
 }
 
-func TestNewsletterFeedsNotSearched(t *testing.T) {
+func TestOwnedFeedsNotSearched(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewSearchRepository(db)
 	owner := newTestUser(t, db)
@@ -87,7 +87,7 @@ func TestNewsletterFeedsNotSearched(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotMatchedForSignup(t *testing.T) {
+func TestOwnedFeedsNotMatchedForSignup(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewSiteRepository(db)
 	owner := newTestUser(t, db)
@@ -124,7 +124,7 @@ func TestNewsletterFeedsNotMatchedForSignup(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotPicked(t *testing.T) {
+func TestOwnedFeedsNotPicked(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewAdminFeedRepository(db)
 	owner := newTestUser(t, db)
@@ -171,7 +171,7 @@ func TestNewsletterFeedsNotPicked(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotShared(t *testing.T) {
+func TestOwnedFeedsNotShared(t *testing.T) {
 	db := psqltest.NewDB(t)
 	articles := NewArticleRepository(db)
 	owner := newTestUser(t, db)
@@ -191,7 +191,7 @@ func TestNewsletterFeedsNotShared(t *testing.T) {
 	}
 	// One star covers every copy: starred through the web copy, the story
 	// shows on the starred-only timeline. (Starred through the newsletter's
-	// copy, it's left out for now, as TestNewsletterFeedsNotStarredShared
+	// copy, it's left out for now, as TestOwnedFeedsNotStarredShared
 	// checks; #884 will show its public copy instead.)
 	if err := NewStarRepository(db).Star(t.Context(), owner, webArticle); err != nil {
 		t.Fatalf("Star: %v", err)
@@ -218,7 +218,7 @@ func TestNewsletterFeedsNotShared(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotOnSitePages(t *testing.T) {
+func TestOwnedFeedsNotOnSitePages(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewFeedRepository(db)
 	siteID := newTestSite(t, db)
@@ -244,7 +244,7 @@ func TestNewsletterFeedsNotOnSitePages(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotInAdminFeedList(t *testing.T) {
+func TestOwnedFeedsNotInAdminFeedList(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewAdminFeedRepository(db)
 	title := fmt.Sprintf("Secret Letter %d", psqltest.Unique())
@@ -271,7 +271,7 @@ func TestNewsletterFeedsNotInAdminFeedList(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotStarredShared(t *testing.T) {
+func TestOwnedFeedsNotStarredShared(t *testing.T) {
 	db := psqltest.NewDB(t)
 	owner := newTestUser(t, db)
 	canonical := fmt.Sprintf("https://example.com/story-%d", psqltest.Unique())
@@ -301,7 +301,7 @@ func TestNewsletterFeedsNotStarredShared(t *testing.T) {
 	}
 }
 
-func TestNewsletterFeedsNotOnAdminSitePage(t *testing.T) {
+func TestOwnedFeedsNotOnAdminSitePage(t *testing.T) {
 	db := psqltest.NewDB(t)
 	repo := NewAdminFeedRepository(db)
 	owner := newTestUser(t, db)

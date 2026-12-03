@@ -31,7 +31,7 @@ func ownedFeedServer(t *testing.T) (*Server, *[]string) {
 	record := func(what string) func() { return func() { *writes = append(*writes, what) } }
 	owner := debugSession.User.ID
 	feed := rss.Feed{
-		ID: newsletterFeedID, SiteID: newsletterSiteID, OwnerID: owner, Url: "newsletter:" + newsletterFeedID,
+		ID: newsletterFeedID, SiteID: newsletterSiteID, Kind: rss.FeedKindNewsletter, OwnerID: owner, Url: "newsletter:" + newsletterFeedID,
 		Title: "A newsletter", NextFetch: time.Now().Add(-time.Hour),
 	}
 	article := rss.Article{
@@ -149,10 +149,10 @@ var newsletterRoutes = func() []newsletterRoute {
 	}
 }()
 
-// TestNewsletterFeedOtherReader checks that another reader can't reach
+// TestOwnedFeedOtherReader checks that another reader can't reach
 // reader A's newsletter feed or its article by ID: every route is a 404,
 // and nothing is written or fetched.
-func TestNewsletterFeedOtherReader(t *testing.T) {
+func TestOwnedFeedOtherReader(t *testing.T) {
 	for _, tt := range newsletterRoutes {
 		t.Run(tt.name, func(t *testing.T) {
 			s, writes := ownedFeedServer(t)
@@ -165,10 +165,10 @@ func TestNewsletterFeedOtherReader(t *testing.T) {
 	}
 }
 
-// TestNewsletterFeedOwner checks what reader A gets for their own newsletter
+// TestOwnedFeedOwner checks what reader A gets for their own newsletter
 // feed: its pages work without queuing a refresh, while Refresh and the
 // inspectors refuse it without fetching.
-func TestNewsletterFeedOwner(t *testing.T) {
+func TestOwnedFeedOwner(t *testing.T) {
 	owner := debugSession.User.ID
 	serve := func(t *testing.T, name string) (*httptest.ResponseRecorder, string, []string) {
 		t.Helper()
@@ -240,9 +240,9 @@ func TestNewsletterFeedOwner(t *testing.T) {
 	}
 }
 
-// TestNewsletterSite checks that the newsletters' internal site has no page
+// TestInternalSite checks that an internal site has no page
 // and can't be discovered from, even with debug mode on.
-func TestNewsletterSite(t *testing.T) {
+func TestInternalSite(t *testing.T) {
 	t.Run("site page", func(t *testing.T) {
 		s, _ := ownedFeedServer(t)
 		s.services.FeedService.(*fakeFeedStore).listBySiteFn = func(context.Context, string) ([]rss.Feed, error) {

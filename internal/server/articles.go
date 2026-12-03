@@ -157,11 +157,12 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Debug:             debug,
 	}
 	if feed.IsNewsletter() {
-		// Its internal site has no icon to look up.
 		data.Reply = replyURL(feed.ReplyTo, article.DisplayTitle())
 	} else {
-		data.Icons = s.pageIcons(r, []string{site.ID})
 		data.ShareURL = article.CanonicalURL
+	}
+	if !feed.IsOwned() { // its internal site has no icon to look up
+		data.Icons = s.pageIcons(r, []string{site.ID})
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "article.html", data); err != nil {

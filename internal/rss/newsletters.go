@@ -3,6 +3,7 @@ package rss
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,9 +28,25 @@ func (a NewsletterAddress) Email(domain string) string {
 }
 
 // NewsletterSiteHost is the host of the one internal site every newsletter
-// feed belongs to, made by a migration. It isn't a real host: discovery
-// never produces it, and it's never listed, matched, fetched or checked.
+// feed belongs to, made by a migration (see IsInternalSite).
 const NewsletterSiteHost = "newsletters"
+
+// internalSiteHosts are the hosts of the internal sites, one per kind of
+// owned feed, which every feed of that kind belongs to.
+var internalSiteHosts = []string{NewsletterSiteHost}
+
+// IsInternalSite reports whether host is an internal site's: not a real
+// host (discovery refuses single-label hosts, so the web can't produce
+// one), and never listed, matched, fetched or checked.
+func IsInternalSite(host string) bool {
+	return slices.Contains(internalSiteHosts, host)
+}
+
+// InternalSiteHostsSQL is internalSiteHosts as an SQL list of string
+// literals, for "host NOT IN (" + InternalSiteHostsSQL + ")": a constant,
+// so the queries built with it are too (TestIsInternalSite checks it
+// lists the same hosts).
+const InternalSiteHostsSQL = "'" + NewsletterSiteHost + "'"
 
 // NewsletterRetiredFor is how long a replaced address keeps receiving, so
 // the reader can move their newsletters to the new one.

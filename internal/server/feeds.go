@@ -144,10 +144,11 @@ type kindLink struct {
 }
 
 // myFeedFilter is the text My feeds' search matches for sub (myFeed.Filter):
-// for a newsletter, its sender's address in place of the internal site.
+// for an owned feed, a newsletter's sender's address in place of the
+// internal site.
 func myFeedFilter(sub rss.Subscription) string {
 	name := cmp.Or(sub.Title, sub.Feed.Title, sub.Feed.Url)
-	if sub.Feed.IsNewsletter() {
+	if sub.Feed.IsOwned() {
 		return strings.ToLower(strings.Join([]string{name, sub.Feed.Title, sub.Feed.SenderAddress}, "\n"))
 	}
 	return strings.ToLower(strings.Join([]string{name, sub.Feed.Title, sub.Site.Title, sub.Site.Host}, "\n"))
@@ -260,9 +261,9 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		// subs is ordered by site, so a site's feeds are consecutive, and
-		// newsletters by their own names (ListByUser).
+		// owned feeds by their own names (ListByUser).
 		for _, sub := range subs {
-			if n := len(sites); n > 0 && sites[n-1].Site.ID == sub.Site.ID && !sub.Feed.IsNewsletter() {
+			if n := len(sites); n > 0 && sites[n-1].Site.ID == sub.Site.ID && !sub.Feed.IsOwned() {
 				sites[n-1].Subs = append(sites[n-1].Subs, myFeed{Subscription: sub})
 				sites[n-1].Grouped = true
 				continue
@@ -296,10 +297,10 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		afterGroup = sites[i].Grouped
 	}
 
-	// A newsletter's internal site has no icon.
+	// An internal site has no icon.
 	var siteIDs []string
 	for _, site := range sites {
-		if site.Site.Host != rss.NewsletterSiteHost {
+		if !rss.IsInternalSite(site.Site.Host) {
 			siteIDs = append(siteIDs, site.Site.ID)
 		}
 	}
@@ -396,9 +397,10 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 	// can only queue a fetch of a feed that's already stale, and it changes
 	// nothing the user sees except freshness, so a forged request gains
 	// nothing. Subscriptions aren't checked: for a subscribed feed the request
-	// is harmless. A newsletter is never fetched: its articles arrive by email.
+	// is harmless. An owned feed is never fetched: a newsletter's articles
+	// arrive by email.
 	pending := !feed.RefreshRequestedAt.IsZero()
-	if !pending && !feed.IsNewsletter() && feed.GoneAt.IsZero() && !feed.NextFetch.After(time.Now()) {
+	if !pending && !feed.IsOwned() && feed.GoneAt.IsZero() && !feed.NextFetch.After(time.Now()) {
 		if err := s.services.FeedService.RequestRefresh(r.Context(), feed.ID); err != nil {
 			s.logError(r, err) // the page still renders
 		} else {
@@ -499,7 +501,7 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		Flash:          flash,
 		Debug:          debug,
 	}
-	if !feed.IsNewsletter() { // its internal site has no icon to look up
+	if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
 	}
 
@@ -1001,7 +1003,7 @@ func (s *Server) feedRefreshHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check these first so these clicks don't use up the user's limit.
-	if feed.IsNewsletter() {
+	if feed.IsOwned() {
 		redirect("Newsletters arrive by email, so they can't be refreshed.")
 		return
 	}

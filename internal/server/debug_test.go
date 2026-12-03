@@ -235,7 +235,7 @@ func TestFeedDebugFieldsStatus(t *testing.T) {
 		}
 	})
 	t.Run("a newsletter feed's last email note", func(t *testing.T) {
-		f := rss.Feed{ID: "f1", OwnerID: "u1", LastEmailNote: "kind=newsletter dmarc=pass sorted=new feed"}
+		f := rss.Feed{ID: "f1", Kind: rss.FeedKindNewsletter, OwnerID: "u1", LastEmailNote: "kind=newsletter dmarc=pass sorted=new feed"}
 		if got, ok := fieldValue(feedDebugFields(f, rss.FeedDebug{}, now), "last_email_note"); !ok || got != f.LastEmailNote {
 			t.Errorf("last_email_note = %q (present %v), want %q", got, ok, f.LastEmailNote)
 		}

@@ -24,7 +24,7 @@
         {{template "avatar" (feedAvatar .Sub.Feed .Name (index .Icons .Sub.Feed.SiteID))}}
         <div>
           <a class="feed-row-title" href="/feeds/{{.Sub.Feed.ID}}">{{.Name}}{{if .Sub.Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
-          {{if .Sub.Feed.IsNewsletter}}
+          {{if .Sub.Feed.IsOwned}}
           {{with .Sub.Feed.SenderAddress}}<p class="feed-site feed-sender" title="{{.}}">Newsletter from <span class="sender-address">{{.}}</span></p>{{end}}
           {{if .Sub.Title}}<p>Feed title “{{or .Sub.Feed.Title .Sub.Feed.Url}}”</p>{{end}}
           {{else}}

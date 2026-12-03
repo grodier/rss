@@ -441,9 +441,9 @@ type opmlOutline struct {
 
 // exportOPMLHandler downloads the user's subscriptions, gone feeds included,
 // as an OPML file: with ?tags=ignore a flat list of feeds, else a folder per
-// tag, ordered by name, then the untagged feeds. Newsletter feeds are left
-// out: they arrive by email, and their newsletter: URLs mean nothing to
-// another reader.
+// tag, ordered by name, then the untagged feeds. Owned feeds are left out:
+// they aren't fetched, and their URLs (a newsletter's newsletter:) mean
+// nothing to another reader.
 func (s *Server) exportOPMLHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := s.authenticatedUserID(r)
 	subs, err := s.services.SubscriptionService.ListByUser(r.Context(), userID)
@@ -451,7 +451,7 @@ func (s *Server) exportOPMLHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	subs = slices.DeleteFunc(subs, func(sub rss.Subscription) bool { return sub.Feed.IsNewsletter() })
+	subs = slices.DeleteFunc(subs, func(sub rss.Subscription) bool { return sub.Feed.IsOwned() })
 
 	now := time.Now().UTC()
 	doc := opmlDoc{

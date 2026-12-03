@@ -188,11 +188,11 @@ func avatar(id, name, iconURL string) avatarView {
 	return avatarView{Tone: avatarTone(id), Letter: monogram(name), IconURL: iconURL}
 }
 
-// feedAvatar is a feed's avatar: its site's, except that a newsletter's
-// tint comes from the feed's own ID, since every newsletter belongs to the
-// one internal site (#832).
+// feedAvatar is a feed's avatar: its site's, except that an owned feed's
+// tint comes from the feed's own ID, since every owned feed of a kind
+// belongs to its one internal site (#832).
 func feedAvatar(feed rss.Feed, name, iconURL string) avatarView {
-	if feed.IsNewsletter() {
+	if feed.IsOwned() {
 		return avatar(feed.ID, name, "")
 	}
 	return avatar(feed.SiteID, name, iconURL)

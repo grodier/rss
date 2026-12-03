@@ -305,7 +305,7 @@ func (r *SubscriptionRepository) Rename(ctx context.Context, userID, feedID, tit
 }
 
 // ListByUser returns userID's subscriptions ordered by site (title, else
-// host), a newsletter by its own name (subscriptionSourceOrder), then feed
+// host), an owned feed by its own name (subscriptionSourceOrder), then feed
 // name (the user's, else the feed's title) and URL.
 func (r *SubscriptionRepository) ListByUser(ctx context.Context, userID string) ([]rss.Subscription, error) {
 	stmt := `SELECT ` + qualifiedFeedColumns + `, ` + subscriptionColumns + `, latest.at
@@ -318,7 +318,7 @@ func (r *SubscriptionRepository) ListByUser(ctx context.Context, userID string) 
 }
 
 // subscriptionSourceOrder orders subscriptions by their source as the reader
-// knows it: a web feed by its site's name, and a newsletter by its own,
+// knows it: a web feed by its site's name, and an owned feed by its own,
 // since its internal site isn't one they know (#832).
 const subscriptionSourceOrder = `lower(CASE WHEN f.owner_id IS NULL THEN COALESCE(NULLIF(s.title, ''), s.host)
 			ELSE COALESCE(NULLIF(sub.title, ''), f.title) END)`

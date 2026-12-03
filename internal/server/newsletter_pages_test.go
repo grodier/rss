@@ -21,7 +21,7 @@ const testNewsletterID = "44444444-4444-4444-8444-444444444444"
 func testNewsletter() rss.Feed {
 	return rss.Feed{
 		ID: testNewsletterID, SiteID: newsletterSiteID, Url: "newsletter:" + testNewsletterID, Title: "Field Notes",
-		OwnerID: newsletterSession.User.ID, Sender: "ana@fieldnotes.example",
+		Kind: rss.FeedKindNewsletter, OwnerID: newsletterSession.User.ID, Sender: "ana@fieldnotes.example",
 		SenderAddress: "ana@fieldnotes.example", ReplyTo: "reply@fieldnotes.example",
 	}
 }

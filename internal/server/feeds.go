@@ -19,7 +19,7 @@ import (
 	"github.com/grodier/rss/internal/validator"
 )
 
-// feedPageSize is how many articles a feed page shows.
+// feedPageSize is how many articles a feed page shows, and /clippings.
 const feedPageSize = 30
 
 const (
@@ -393,6 +393,22 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// feedArticles is a page of feedID's articles, feedPageSize of them from
+// before, in its page's order (ListByFeed), with the cursor of the next
+// page, "" for none: a feed's page and /clippings.
+func (s *Server) feedArticles(ctx context.Context, feedID string, before rss.ArticleCursor) ([]rss.Article, string, error) {
+	articles, err := s.services.ArticleService.ListByFeed(ctx, feedID, before, feedPageSize+1)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(articles) <= feedPageSize {
+		return articles, "", nil
+	}
+	articles = articles[:feedPageSize]
+	last := articles[len(articles)-1]
+	return articles, encodeCursor(rss.ArticleCursor{At: last.FeedSortAt(), ID: last.ID}), nil
+}
+
 func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.uuidParam(w, r, "id"); !ok {
 		return
@@ -440,17 +456,10 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	articles, err := s.services.ArticleService.ListByFeed(r.Context(), feed.ID, before, feedPageSize+1)
+	articles, next, err := s.feedArticles(r.Context(), feed.ID, before)
 	if err != nil {
 		s.serverErrorHTML(w, r, err)
 		return
-	}
-
-	next := ""
-	if len(articles) > feedPageSize {
-		articles = articles[:feedPageSize]
-		last := articles[len(articles)-1]
-		next = encodeCursor(rss.ArticleCursor{At: last.FeedSortAt(), ID: last.ID})
 	}
 
 	rows := make([]articleRow, len(articles))

@@ -1,5 +1,5 @@
-/* Feed rows (My feeds, site pages), /clippings' "Add a link", row icon buttons, a tag's checklist,
-   danger zones and a timeline's share page. */
+/* Feed rows (My feeds, site pages), /clippings' "Add a link", row icon
+   buttons, a tag's checklist, danger zones and a timeline's share page. */
 @layer components {
   /* Feed rows on My feeds and site pages, like a list of accounts. */
   .feed-row {

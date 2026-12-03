@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -176,10 +175,6 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, back), http.StatusSeeOther)
 }
 
-// clippingsPageSize is how many clippings /clippings shows at a time, as
-// a feed's page does.
-const clippingsPageSize = feedPageSize
-
 // clippingsHandler shows /clippings (#908): "Add a link", then the
 // reader's clippings, newest clipped first, a page at a time, each named
 // by its site. Before their first clip they have no Clippings feed
@@ -203,27 +198,28 @@ func (s *Server) clippingsHandler(w http.ResponseWriter, r *http.Request) {
 	if feed.ID != "" {
 		// A Clippings feed's order is the order clipped: its articles have
 		// no published date (ClippingRepository.Add).
-		articles, err := s.services.ArticleService.ListByFeed(r.Context(), feed.ID, before, clippingsPageSize+1)
-		if err != nil {
+		var articles []rss.Article
+		if articles, next, err = s.feedArticles(r.Context(), feed.ID, before); err != nil {
 			s.serverErrorHTML(w, r, err)
 			return
-		}
-		if len(articles) > clippingsPageSize {
-			articles = articles[:clippingsPageSize]
-			last := articles[len(articles)-1]
-			next = encodeCursor(rss.ArticleCursor{At: last.FeedSortAt(), ID: last.ID})
 		}
 		rows = make([]articleRow, len(articles))
 		for i, a := range articles {
 			rows[i] = articleRow{Article: a, Feed: feed, OnClippings: true, ReturnTo: r.URL.RequestURI()}
 		}
-		for _, fill := range []func(context.Context, string, []articleRow) error{s.fillRead, s.fillSaved, s.fillStarred} {
-			if err := fill(r.Context(), userID, rows); err != nil {
-				s.serverErrorHTML(w, r, err)
-				return
-			}
+		if err := s.fillRead(r.Context(), userID, rows); err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
 		}
-		s.fillIcons(r, rows)
+		if err := s.fillSaved(r.Context(), userID, rows); err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		if err := s.fillStarred(r.Context(), userID, rows); err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		s.fillSources(r, rows)
 		s.fillDebug(r, rows)
 		if before.IsZero() {
 			markFirstImageEager(rows)

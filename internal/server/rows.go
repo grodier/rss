@@ -32,7 +32,7 @@ type articleRow struct {
 	// zero; elsewhere Feed says so (see IsNewsletter).
 	Newsletter bool
 	// Clip is a clipping's source, named in place of its feed, Clippings
-	// (fillIcons); nil for any other article.
+	// (fillSources); nil for any other article.
 	Clip *clipSource
 	// OnClippings marks a row of /clippings, which leaves out the clip
 	// mark: every row there is a clipping.
@@ -122,7 +122,7 @@ func (r articleRow) ShareURL() string {
 // already shows.
 func (r articleRow) Byline() string {
 	authors := r.Article.Authors
-	if (r.Feed.ID != "" || r.Clip != nil) && len(authors) == 1 && strings.EqualFold(strings.TrimSpace(authors[0]), strings.TrimSpace(r.SourceName())) {
+	if r.Feed.ID != "" && len(authors) == 1 && strings.EqualFold(strings.TrimSpace(authors[0]), strings.TrimSpace(r.SourceName())) {
 		return ""
 	}
 	return r.Article.ShortByline()
@@ -143,13 +143,14 @@ func markFirstImageEager(rows []articleRow) {
 	}
 }
 
-// fillIcons sets Icon on each row whose feed's site has an icon, and Clip
-// on each clipping (a row of a Clippings feed), with its site's icon: one
-// lookup of the page's clippings' sites, by key, then one of all the
-// icons. Sources are decoration: on a store error it logs, and the
-// clippings name their hosts, the rows their letters.
-func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
-	s.fillClipSources(r, rows, func(row articleRow) bool { return row.Feed.IsClippings() })
+// fillSources fills in what each row's kicker shows of its source: Icon,
+// when its feed's site has one, and Clip on each clipping (a row of a
+// Clippings feed), with its site's icon. One lookup of the page's
+// clippings' sites, by key, then one of all the icons. Sources are
+// decoration: on a store error it logs, and the clippings name their
+// hosts, the rows their letters.
+func (s *Server) fillSources(r *http.Request, rows []articleRow) {
+	s.fillClipSources(r, rows)
 	var siteIDs []string
 	for _, row := range rows {
 		switch {
@@ -178,12 +179,12 @@ func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	}
 }
 
-// fillClipSources sets Clip on each row isClip reports, from the sites
-// their addresses key to, looked up together.
-func (s *Server) fillClipSources(r *http.Request, rows []articleRow, isClip func(articleRow) bool) {
+// fillClipSources sets Clip on each clipping's row, from the sites their
+// addresses key to, looked up together.
+func (s *Server) fillClipSources(r *http.Request, rows []articleRow) {
 	var keys []string
 	for _, row := range rows {
-		if isClip(row) {
+		if row.Feed.IsClippings() {
 			if key := clipSiteKey(row.Article); key != "" {
 				keys = append(keys, key)
 			}
@@ -197,7 +198,7 @@ func (s *Server) fillClipSources(r *http.Request, rows []articleRow, isClip func
 		}
 	}
 	for i := range rows {
-		if isClip(rows[i]) {
+		if rows[i].Feed.IsClippings() {
 			rows[i].Clip = newClipSource(rows[i].Article, sites)
 		}
 	}

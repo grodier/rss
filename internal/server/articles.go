@@ -170,7 +170,7 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if feed.IsClippings() {
 		row := []articleRow{{Article: article, Feed: feed}}
-		s.fillIcons(r, row)
+		s.fillSources(r, row)
 		data.Clip = row[0].Clip
 		if body.HTML == "" && article.PageDescription == "" {
 			// Decoration: on an error, the page says it couldn't get the

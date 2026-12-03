@@ -506,7 +506,7 @@ func TestClippingsPage(t *testing.T) {
 
 	t.Run("clippings in the store's order, paged, each naming its site", func(t *testing.T) {
 		articles := []rss.Article{clipping(1, "https://known.example/a"), clipping(2, "https://www.unknown.example/b")}
-		for n := 3; n <= clippingsPageSize+1; n++ {
+		for n := 3; n <= feedPageSize+1; n++ {
 			articles = append(articles, clipping(n, fmt.Sprintf("https://known.example/%d", n)))
 		}
 		var listed []string
@@ -516,7 +516,7 @@ func TestClippingsPage(t *testing.T) {
 			t.Fatalf("status = %d, want 200", rr.Code)
 		}
 		body := rr.Body.String()
-		if want := []string{fmt.Sprintf("%s %d true", testFeedID, clippingsPageSize+1)}; !slices.Equal(listed, want) {
+		if want := []string{fmt.Sprintf("%s %d true", testFeedID, feedPageSize+1)}; !slices.Equal(listed, want) {
 			t.Errorf("ListByFeed calls = %v, want %v", listed, want)
 		}
 		assertContains(t, body,
@@ -530,7 +530,7 @@ func TestClippingsPage(t *testing.T) {
 		if first < 0 || second < 0 || first > second {
 			t.Errorf("Clipping 1 at %d, Clipping 2 at %d: want both, in the store's order", first, second)
 		}
-		if strings.Contains(body, fmt.Sprintf("Clipping %d<", clippingsPageSize+1)) {
+		if strings.Contains(body, fmt.Sprintf("Clipping %d<", feedPageSize+1)) {
 			t.Error("the page shows one clipping past its size")
 		}
 		// Every row here is a clipping, so none has the clip mark.
@@ -721,7 +721,7 @@ func TestArticleRowClippingSource(t *testing.T) {
 	}
 }
 
-// TestFillIconsClippings checks fillIcons names each clipping by the site
+// TestFillIconsClippings checks fillSources names each clipping by the site
 // its address keys to, looking the page's sites up once, and a clipping
 // whose site Paper Round doesn't know by its host.
 func TestFillIconsClippings(t *testing.T) {
@@ -742,7 +742,7 @@ func TestFillIconsClippings(t *testing.T) {
 		{Article: rss.Article{URL: "https://known.example/c"}, Feed: rss.Feed{ID: "feed-9", SiteID: "s-9"}},
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	s.fillIcons(req, rows)
+	s.fillSources(req, rows)
 
 	if want := [][]string{{"known.example", "medium.com/@alice", "unknown.example"}}; len(asked) != 1 || !slices.Equal(asked[0], want[0]) {
 		t.Errorf("GetByHosts calls = %v, want %v", asked, want)
@@ -791,6 +791,18 @@ func TestArticleHandlerClipping(t *testing.T) {
 			assertNotContains(t, body, `href="/feeds/`+testFeedID+`"`)
 		})
 	}
+}
+
+// TestArticleHandlerUntitledClipping checks an untitled clipping's hidden
+// heading names its site, not Clippings.
+func TestArticleHandlerUntitledClipping(t *testing.T) {
+	s := articleServer(t, rss.Article{URL: "https://known.example/a"}, nil, nil, nil)
+	clippingArticleServer(s, false)
+	rr := serveArticle(t, s, testArticleID)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+	assertContains(t, rr.Body.String(), `<h1 class="visually-hidden">Post by Known Site</h1>`)
 }
 
 // clippingArticleServer makes s's article a clipping of user-1's

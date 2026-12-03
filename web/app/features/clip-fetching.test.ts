@@ -6,10 +6,10 @@ isolate();
 const waitingPage = `
   <main class="column">
     <article class="reader">
-      <div class="empty empty-state" data-clip-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on example.com.">
+      <div class="reader-status" role="status" data-clip-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on example.com.">
         <div class="spinner"></div>
-        <p class="empty-state-lead">Getting this article from example.com…</p>
-        <p data-clip-fetching-line>It's usually here in a few seconds.</p>
+        <div><p class="reader-status-lead">Getting this article from example.com…</p>
+        <p data-clip-fetching-line>It's usually here in a few seconds.</p></div>
       </div>
     </article>
   </main>`;

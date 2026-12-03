@@ -21,7 +21,7 @@
       {{- else if .Feed.ID}}<a class="article-feed" href="/feeds/{{.Feed.ID}}">{{if .Feed.IsNewsletter}}<span class="newsletter-name"><span class="newsletter-name-text">{{or .Feed.Title .Feed.Url}}</span> {{template "newsletter-mark"}}</span>{{else}}{{or .Feed.Title .Feed.Url}}{{end}}</a>{{end}}
       {{- /* The time is the article's date, or for a clipping without one,
            when it was clipped (articleRow.When). */}}
-      {{if or $dated $byline}}{{if or .Feed.ID .Clip}}<span aria-hidden="true">·</span>{{end}}<span class="article-when">
+      {{if or $dated $byline}}{{if .Feed.ID}}<span aria-hidden="true">·</span>{{end}}<span class="article-when">
         {{- if $dated}}{{if .Article.PublishedDateOnly}}{{template "local-day" $when}}{{else}}{{template "local-time" $when}}{{end}}{{end}}
         {{- if and $dated $byline}}<span aria-hidden="true">·</span>{{end}}
         {{- with $byline}}<span class="article-author"{{if gt (len $.Article.Authors) 2}} title="{{$.Article.Byline}}"{{end}}>{{.}}</span>{{end -}}
@@ -37,7 +37,7 @@
         {{- /* A post (its feed gave no title): its text is the row's main
              content and the link's name, under a hidden heading that keeps
              the row in the headings list. */}}
-        <h3 class="visually-hidden">Post{{if or .Feed.ID .Clip}} by {{.SourceName}}{{end}}</h3>
+        <h3 class="visually-hidden">Post{{if .Feed.ID}} by {{.SourceName}}{{end}}</h3>
         <p class="article-post"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayExcerpt}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</p>
         {{- else}}
         <h3 class="article-title"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayTitle}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</h3>

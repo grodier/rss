@@ -453,7 +453,7 @@ My feeds has two sections: Yours, with the Clippings row (`clippingsRow`, the sc
 
 A clipping is named by where it's from, not by Clippings, in its row on every page that lists it and on its article page: the site its address keys to (`discovery.SiteKey`) when Paper Round knows one, with that site's icon and a link to its page, else its host as plain text, with a scissors mark after the name that links to `/clippings` (left out on `/clippings`); its time is its own date, else when it was clipped (`articleRow.When`; "Clipped …" on its article page), which is where it sits in the timeline.
 A clipping with no text and no description says "Getting this article from …" on its article page while its page is fetched for the first time (`ClippingRepository.Fetching`: its enrichment job waits or runs, and hasn't failed), and `clip-fetching.ts` reloads the page once it has something to show (a meta refresh without JavaScript); after that, or once an attempt failed, it says it couldn't get the text and makes Read on its site the primary button.
-`fillIcons` (`rows.go`) resolves a page's clippings together: their keys in one `SiteRepository.GetByHosts` (the `sites` host index), then their icons with the feeds'; the list queries are unchanged.
+`fillSources` (`rows.go`) resolves a page's clippings together: their keys in one `SiteRepository.GetByHosts` (the `sites` host index), then their icons with the feeds'; the list queries are unchanged.
 
 **Start at:**
 
@@ -461,7 +461,7 @@ A clipping with no text and no description says "Getting this article from …" 
 2. `internal/psql/clippings.go` (`ClippingRepository.Add`, `Find`, `clippingsFeed`), and `savePlacedArticles` (`articles.go`).
 3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`).
 4. `feedHandler`'s redirect, `feedsHandler`'s `clippingsRow` and `feeds.html`, `IsClippings` in `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
-5. A clipping's source: `clipSource` and `fillIcons` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`, with `clip-fetching.ts` (`web/app/features`).
+5. A clipping's source: `clipSource` and `fillSources` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`, with `clip-fetching.ts` (`web/app/features`).
 
 **Tests:** `internal/server/clippings_test.go`; `web/app/features/clip-fetching.test.ts`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
 

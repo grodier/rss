@@ -454,6 +454,18 @@ type InboundStore interface {
 	Store(ctx context.Context, addressID, userID string, raw []byte) error
 }
 
+// ClippingStore adds articles to readers' Clippings; satisfied by
+// *psql.ClippingRepository.
+type ClippingStore interface {
+	// Find returns what userID already has of the article at
+	// canonicalURL: a clipping, else an article of a feed they follow.
+	Find(ctx context.Context, userID, canonicalURL string) (rss.ClipMatch, error)
+	// Add clips u for userID, titled title, making their Clippings feed
+	// on their first clip. rss.ErrDuplicateClipping, with the match, when
+	// they already have it.
+	Add(ctx context.Context, userID string, u *url.URL, title string) (articleID string, m rss.ClipMatch, err error)
+}
+
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The
 // server counts POST /inbound/email's requests as runner inbound's jobs.
 type JobObserver interface {
@@ -493,6 +505,7 @@ var (
 	_ RUMStore          = (*psql.RUMRepository)(nil)
 	_ NewsletterStore   = (*psql.NewsletterRepository)(nil)
 	_ InboundStore      = (*psql.InboundRepository)(nil)
+	_ ClippingStore     = (*psql.ClippingRepository)(nil)
 	_ JobObserver       = (*metrics.Jobs)(nil)
 )
 
@@ -531,6 +544,7 @@ type Services struct {
 	RUMService          RUMStore
 	NewsletterService   NewsletterStore
 	InboundService      InboundStore
+	ClippingService     ClippingStore
 	// JobMetrics may be nil: nothing is counted.
 	JobMetrics JobObserver
 }
@@ -568,6 +582,10 @@ type Server struct {
 
 	// refreshLimiter caps feed refreshes per user (keyed by user ID).
 	refreshLimiter *ratelimit.Limiter
+
+	// clipLimiter caps clippings per user (keyed by user ID): each costs a
+	// page fetch.
+	clipLimiter *ratelimit.Limiter
 
 	// loginLimiter caps login attempts per client IP (keyed by clientip.RateLimitKey).
 	loginLimiter *ratelimit.Limiter
@@ -661,6 +679,7 @@ func NewServer(logger *slog.Logger, cfg Config, services Services, sessionManage
 		lookupLimiter:         ratelimit.New(10, 10*time.Minute),
 		importLimiter:         ratelimit.New(5, time.Hour),
 		refreshLimiter:        ratelimit.New(10, 10*time.Minute),
+		clipLimiter:           ratelimit.New(30, 10*time.Minute),
 		loginLimiter:          ratelimit.New(20, 10*time.Minute),
 		loginFailureLimiter:   ratelimit.New(10, 15*time.Minute),
 		signupLimiter:         ratelimit.New(10, time.Hour),

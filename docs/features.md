@@ -435,6 +435,28 @@ The site inspector's Run discovery shows the home page's form on a line of its o
 
 **Why:** "Newsletters" in decisions.md.
 
+## Clippings
+
+**Flow so far.** A reader clips any web article into Clippings, their own private feed (#907), from `/clip`: with `?url=` (and `title`, which #911's bookmarklet will send), the page shows the article as a card and whether they already have it; without one, a form for its address.
+`clipHandler` reads the address as `discovery.ParseInput` does, so one without `https://` works, and refuses anything but an http(s) address of at most 2,048 bytes with a 400; it writes nothing.
+It matches the link by canonical URL (`ingest.CanonicalURL`) against what the reader has (`ClippingRepository.Find`): in their Clippings ("This is in your Clippings."), or in a feed they follow ("This is already in your timeline, from …", by their name for it), each with Open it and Back to the site; otherwise Add to Clippings and Add and save, which post to `POST /clippings`.
+`clipCreateHandler` checks the address again and the reader's `clipLimiter` (30 per 10 minutes, a 429 that keeps the card), then `ClippingRepository.Add`, saves the article for Add and save (the existing `SaveStore`), and redirects to `/clip?url=…` with "Added to Clippings." (or "… and saved."), which now shows the clipping; a link the reader already has adds nothing and redirects without a flash.
+`Add`, in one transaction: makes the reader's Clippings feed and its subscription on their first clip (`clippingsFeed`: kind `clippings`, owned, on the internal site `clippings`, URL `clippings:<owner id>`, one per reader by `feeds_owner_clippings`) and locks it; checks `Find` again; then saves the article through `savePlacedArticles` with `placeAsNews` and no published date, so it's placed at now, at the top of the timeline (with each looking follower's position raised as for any news), and its `external_id` is its canonical URL; a copy of an article in another feed is flagged `has_copies` as usual.
+Its title is the `title` given, else the address without its scheme (`rss.ClipTitle`), so it never reads as untitled; its page is queued for enrichment at priority -1 (`enrichPriorityClipping`), before new arrivals, and `SavePage` replaces the title with the page's (see "Article enrichment").
+A clipping is then an ordinary article of an owned feed: private like a newsletter's (see "Owned feeds are private" in architecture.md), in Home, timelines, Saved and Starred, with read state, Share and tags.
+The Clippings feed's page has Edit but no Follow, Following or Refresh; it can't be unfollowed (`feedUnsubscribeHandler` and `feedUnfollowHandler` answer 404) or renamed (Edit subscription shows only Tags and ignores a posted name).
+
+**Start at:**
+
+1. `internal/server/clippings.go` (`clipHandler`, `clipCreateHandler`, `parseClipURL`) and `clip.html`.
+2. `internal/psql/clippings.go` (`ClippingRepository.Add`, `Find`, `clippingsFeed`), and `savePlacedArticles` (`articles.go`).
+3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`).
+4. The feed's page: `IsClippings` in `feed.html` and `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
+
+**Tests:** `internal/server/clippings_test.go`; `internal/psql/clippings_test.go`, `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
+
+**Why:** "Clippings" in decisions.md.
+
 ## Tags
 
 **Flow.** `/tags` (linked from My feeds) has a New tag form and the user's tags with their feed counts.
@@ -726,9 +748,10 @@ There is no service worker, install button or banner, and no pull-to-refresh: ta
    Updated articles aren't queued again, and older articles never.
    The one exception is a feed image that fails to load in a reader's browser: `image-fallback.ts` sends a beacon from an image with `data-image-failed` (`Article.ReportsImageFailure`: the feed's image, not yet reported) to `POST /articles/{id}/image-failed`, and `ArticleRepository.ReportImageFailed` sets `image_failed_at` and, the first time only, queues the article at priority 0 if it has a URL, has no `page_*` values and its feed is wanted, so the page's image becomes the card's fallback on later views.
    A changed `image_url` clears `image_failed_at` (`saveArticles`).
+   A new clipping is queued at priority -1, before everything else, since its reader is waiting for it (`ClippingRepository.Add`; see "Clippings").
 2. **Becoming wanted or not.** The places that change follows and the catalog keep the rule, each in its own transaction: `SubscriptionRepository.Subscribe`, for a feed's first follower while it isn't in the catalog, and `AdminFeedRepository.SetDiscoverSection`, for a feed entering the catalog while nobody follows it, queue its backlog (`queueEnrichBacklog`: its 20 newest that need it, or whose feed image was reported broken while it wasn't wanted, and have no `page_*` values yet, at priority 1); `Unsubscribe`, `UserRepository.Delete` (the feeds the account followed) and `SetDiscoverSection` taking a feed out drop the pending jobs of those no longer wanted (`dropUnwantedEnrichJobs`).
    So a looked-up or seeded site nobody follows costs no page fetches, and no job is left that nobody would claim.
-3. **Claiming.** The enrich runner (`enrich.Runner`, `-enrich-workers`) claims a due job whose article's feed is wanted, priority 0 first, with a 2-minute lease, and counts the attempt.
+3. **Claiming.** The enrich runner (`enrich.Runner`, `-enrich-workers`) claims a due job whose article's feed is wanted, lowest priority first, with a 2-minute lease, and counts the attempt.
 4. **Fetching** (20 s per job):
    - **network error, 429 or 5xx:** retried after 1 hour, then 6 hours (or a later `Retry-After`, capped at 24 h), and given up after the third attempt;
    - **any other non-2xx, a body that isn't HTML, or a fetch the client refuses:** given up at once;
@@ -736,6 +759,7 @@ There is no service worker, install button or banner, and no pull-to-refresh: ta
 5. Outcomes are recorded with a fresh short context; on shutdown nothing is recorded and the lease retries the job.
 
 The `page_*` columns are never the feed's values: `saveArticles` overwrites `image_url`, `title` and `excerpt` on every changed fetch and leaves `page_*` alone.
+A clipping has no feed values, so `SavePage` also gives it the page's title, when there is one, in place of the stand-in it was clipped with.
 Pages read them only through the card-value accessors (see "Card values" under "Reading").
 
 **Start at:**

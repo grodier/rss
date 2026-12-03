@@ -555,6 +555,10 @@ func (s *Server) feedUnsubscribeHandler(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	if feed.IsClippings() { // never unfollowed (#907)
+		s.notFoundResponse(w, r)
+		return
+	}
 
 	userID, _ := s.authenticatedUserID(r)
 	if !form.Confirm {
@@ -689,6 +693,10 @@ func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if sub.Feed.IsClippings() { // never unfollowed (#907)
+		s.notFoundResponse(w, r)
+		return
+	}
 	data := struct {
 		Nav         navData
 		Sub         rss.Subscription
@@ -784,7 +792,8 @@ type subscriptionForm struct {
 const subscriptionTitleMaxChars = 100
 
 // subscriptionEditHandler shows the form for editing the user's subscription
-// to a feed: the name they give it and its tags.
+// to a feed: the name they give it and its tags; for Clippings, only its
+// tags.
 func (s *Server) subscriptionEditHandler(w http.ResponseWriter, r *http.Request) {
 	sub, ok := s.subscriptionFromURL(w, r)
 	if !ok {
@@ -832,6 +841,11 @@ func (s *Server) subscriptionEditPostHandler(w http.ResponseWriter, r *http.Requ
 	newNames := splitTagNames(form.NewTags)
 
 	form.Title = strings.TrimSpace(form.Title)
+	// Clippings keeps its name, which the add flow calls it (#907): a
+	// posted one is ignored.
+	if sub.Feed.IsClippings() {
+		form.Title = ""
+	}
 	form.CheckField(validator.MaxChars(form.Title, subscriptionTitleMaxChars), "title", "Must be 100 characters or fewer.")
 	for _, name := range newNames {
 		if !validator.MaxChars(name, tagNameMaxChars) {
@@ -1003,7 +1017,11 @@ func (s *Server) feedRefreshHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check these first so these clicks don't use up the user's limit.
-	if feed.IsOwned() {
+	switch {
+	case feed.IsClippings():
+		redirect("Clippings are added by you, so they can't be refreshed.")
+		return
+	case feed.IsOwned():
 		redirect("Newsletters arrive by email, so they can't be refreshed.")
 		return
 	}

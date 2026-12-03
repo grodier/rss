@@ -453,3 +453,69 @@ func TestOwnedFeedOwnerDeleted(t *testing.T) {
 		t.Errorf("after deleting the owner: %d feeds, %d articles; want none", feeds, articles)
 	}
 }
+
+// TestClippingsArePrivate is the tests above for a Clippings feed (#907):
+// nothing across readers shows it, and nobody else can open it.
+func TestClippingsArePrivate(t *testing.T) {
+	db := psqltest.NewDB(t)
+	owner, other := newTestUser(t, db), newTestUser(t, db)
+	u := clipURL(t)
+	clipID, _, err := NewClippingRepository(db).Add(t.Context(), owner, u, "A private clipping")
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	var feedID string
+	if err := db.QueryRow(`SELECT feed_id FROM articles WHERE id = $1`, clipID).Scan(&feedID); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("GetVisible", func(t *testing.T) {
+		if _, err := NewFeedRepository(db).GetVisible(t.Context(), other, feedID); !errors.Is(err, rss.ErrNoRecord) {
+			t.Errorf("feed: err = %v, want ErrNoRecord", err)
+		}
+		if _, err := NewArticleRepository(db).GetVisible(t.Context(), other, clipID); !errors.Is(err, rss.ErrNoRecord) {
+			t.Errorf("article: err = %v, want ErrNoRecord", err)
+		}
+		if f, err := NewFeedRepository(db).GetVisible(t.Context(), owner, feedID); err != nil || !f.IsClippings() {
+			t.Errorf("the owner's feed = %+v, %v; want their Clippings", f, err)
+		}
+	})
+
+	t.Run("Discover's search", func(t *testing.T) {
+		for _, q := range []string{"clippings", rss.ClippingsSiteHost} {
+			sites, _, err := NewSearchRepository(db).Search(t.Context(), q, rss.ClippingsSiteHost, "", 100)
+			if err != nil {
+				t.Fatalf("Search(%q): %v", q, err)
+			}
+			for _, s := range sites {
+				if s.Site.Host == rss.ClippingsSiteHost {
+					t.Errorf("Search(%q) found the Clippings site", q)
+				}
+			}
+		}
+	})
+
+	t.Run("a shared timeline", func(t *testing.T) {
+		items, err := NewArticleRepository(db).ListShared(t.Context(), owner, rss.TimelineFilter{}, 50)
+		if err != nil {
+			t.Fatalf("ListShared: %v", err)
+		}
+		for _, it := range items {
+			if it.Article.ID == clipID {
+				t.Error("the shared timeline lists the clipping")
+			}
+		}
+	})
+
+	t.Run("the admin's feed list", func(t *testing.T) {
+		rows, err := NewAdminFeedRepository(db).ListFeeds(t.Context(), rss.AdminFeedQuery{Filter: rss.AdminFeedsAll, Sort: rss.AdminFeedsBySubscribers, Q: "clippings:", Limit: 100})
+		if err != nil {
+			t.Fatalf("ListFeeds: %v", err)
+		}
+		for _, r := range rows {
+			if r.Feed.ID == feedID {
+				t.Error("ListFeeds listed the Clippings feed")
+			}
+		}
+	})
+}

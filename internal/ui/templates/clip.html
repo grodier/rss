@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"{{template "html-theme" .Nav}}>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Paper Round - Clip a link</title>
+  {{template "assets" "settings"}}
+  {{template "app-head" .Nav}}
+</head>
+
+<body>
+  <div class="shell">
+    {{template "app-nav" .Nav}}
+
+    <main class="column">
+      {{with .Flash}}
+      <div class="flash">{{.}}</div>
+      {{end}}
+
+      <header class="page-head">
+        <h1>Clip a link</h1>
+      </header>
+
+      {{with .Clip}}
+      {{- /* The article, as a preview of something elsewhere (a card), then
+           what the reader can do with it. */}}
+      <div class="clip-body">
+        <div class="clip-card">
+          <p class="clip-host">{{.Host}}</p>
+          <p class="clip-title">{{.Title}}</p>
+        </div>
+        {{if .Match.InClippings}}
+        <p class="clip-status">This is in your Clippings.</p>
+        <div class="form-actions">
+          <a class="btn btn-primary" href="/articles/{{.Match.ArticleID}}">Open it</a>
+          <a class="btn" href="{{.Address}}">Back to {{.Host}}</a>
+        </div>
+        {{else if .Match.Found}}
+        <p class="clip-status">This is already in your timeline, from {{.Match.FeedTitle}}.</p>
+        <div class="form-actions">
+          <a class="btn btn-primary" href="/articles/{{.Match.ArticleID}}">Open it</a>
+          <a class="btn" href="{{.Address}}">Back to {{.Host}}</a>
+        </div>
+        {{else}}
+        <form action="/clippings" method="post">
+          {{range $.Form.NonFieldErrors}}
+          <div class="error" role="alert">{{.}}</div>
+          {{end}}
+          <input type="hidden" name="url" value="{{.Address}}">
+          <input type="hidden" name="title" value="{{$.Form.Title}}">
+          <div class="form-actions">
+            <button class="btn-primary" type="submit">Add to Clippings</button>
+            <button type="submit" name="save" value="1">Add and save</button>
+          </div>
+        </form>
+        {{end}}
+      </div>
+      {{else}}
+      {{$focus := .Form.FirstError "url"}}
+      <form class="settings-form" action="/clippings" method="post">
+        {{range .Form.NonFieldErrors}}
+        <div class="error" role="alert">{{.}}</div>
+        {{end}}
+        <input type="hidden" name="title" value="{{.Form.Title}}">
+        <div class="field">
+          <label for="url">Address</label>
+          <input type="text" id="url" name="url" value="{{.Form.URL}}" inputmode="url" autocomplete="url"
+            autocapitalize="none" spellcheck="false"
+            aria-describedby="url-hint{{if .Form.FieldErrors.url}} url-error{{end}}"
+            {{with .Form.FieldErrors.url}}aria-invalid="true"{{end}}
+            {{if eq $focus "url"}}autofocus{{end}} />
+          <p class="hint" id="url-hint">The article's web address. It goes to the top of your timeline, in Clippings.</p>
+          {{with .Form.FieldErrors.url}}<p class="error" id="url-error">{{.}}</p>{{end}}
+        </div>
+        <div class="form-actions">
+          <button class="btn-primary" type="submit">Add to Clippings</button>
+          <button type="submit" name="save" value="1">Add and save</button>
+        </div>
+      </form>
+      {{end}}
+    </main>
+  </div>
+</body>
+
+</html>

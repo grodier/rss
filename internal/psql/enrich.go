@@ -16,7 +16,9 @@ import (
 // from articles' web pages.
 //
 // Jobs exist only for wanted feeds (enrichWanted): a feed someone follows
-// or one in Discover's catalog (#708), never a newsletter (#840). saveArticles queues a wanted feed's
+// or one in Discover's catalog (#708), never a newsletter (#840); a
+// reader's Clippings is wanted, since its owner follows it, and a new
+// clipping's job goes first (enrichPriorityClipping). saveArticles queues a wanted feed's
 // new arrivals; a feed becoming wanted gets its backlog queued
 // (queueEnrichBacklog: a first follower, or entering the catalog), and one
 // becoming unwanted has its pending jobs dropped (dropUnwantedEnrichJobs:
@@ -53,8 +55,9 @@ const enrichFirstWanted = 20
 
 // Priorities of enrichment jobs; lower goes first.
 const (
-	enrichPriorityNew     = 0 // new arrivals of a wanted feed
-	enrichPriorityBacklog = 1 // a feed's latest articles when it becomes wanted
+	enrichPriorityClipping = -1 // a new clipping, whose reader is waiting for it (ClippingRepository.Add)
+	enrichPriorityNew      = 0  // new arrivals of a wanted feed
+	enrichPriorityBacklog  = 1  // a feed's latest articles when it becomes wanted
 )
 
 // queueEnrichBacklog queues jobs for the enrichFirstWanted latest articles
@@ -125,7 +128,10 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 }
 
 // SavePage stores p in article articleID's page_* columns and deletes its
-// job, in one transaction. rss.ErrNoRecord if the article doesn't exist.
+// job, in one transaction. A clipping's title becomes the page's too, when
+// the page has one: it has no feed values to protect, only the stand-in it
+// was clipped with (#907); a feed's article's title is never touched.
+// rss.ErrNoRecord if the article doesn't exist.
 func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss.ArticlePage) error {
 	tx, err := r.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -134,7 +140,9 @@ func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss
 	// The error after a successful Commit is expected and ignored.
 	defer tx.Rollback()
 
-	stmt := `UPDATE articles SET page_image_url = $2, page_title = $3, page_description = $4
+	stmt := `UPDATE articles SET page_image_url = $2, page_title = $3, page_description = $4,
+			title = CASE WHEN $3 <> '' AND EXISTS (SELECT 1 FROM feeds f WHERE f.id = articles.feed_id AND f.kind = 'clippings')
+				THEN $3 ELSE title END
 		WHERE id = $1`
 	if err := execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description); err != nil {
 		return err

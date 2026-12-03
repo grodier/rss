@@ -33,6 +33,8 @@
         <div class="error" role="alert">{{.}}</div>
         {{end}}
         <input type="hidden" name="return_to" value="{{.Form.ReturnTo}}">
+        {{- /* Clippings can be tagged but not renamed (#907). */}}
+        {{if not .Sub.Feed.IsClippings}}
         <div class="field">
           <label for="title">Name</label>
           <input type="text" id="title" name="title" value="{{.Form.Title}}"
@@ -43,6 +45,7 @@
           <p class="hint" id="title-hint">Only you see this name. Leave it blank to use the feed's title.</p>
           {{with .Form.FieldErrors.title}}<p class="error" id="title-error">{{.}}</p>{{end}}
         </div>
+        {{end}}
         <fieldset class="field tag-checks">
           <legend>Tags</legend>
           {{if .Tags}}
@@ -67,7 +70,8 @@
         </div>
       </form>
 
-      {{if .Sub.Feed.IsNewsletter}}
+      {{if .Sub.Feed.IsClippings}}
+      {{else if .Sub.Feed.IsNewsletter}}
       {{- /* A newsletter's Unfollow goes to its confirmation, which offers
            to unsubscribe from it too (#835). */}}
       <div class="danger-zone">

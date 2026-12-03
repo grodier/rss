@@ -77,7 +77,7 @@ func TestSenderMatchesSignup(t *testing.T) {
 }
 
 func TestIsInternalSite(t *testing.T) {
-	for host, want := range map[string]bool{"newsletters": true, "example.com": false, "": false} {
+	for host, want := range map[string]bool{"newsletters": true, "clippings": true, "example.com": false, "": false} {
 		if got := IsInternalSite(host); got != want {
 			t.Errorf("IsInternalSite(%q) = %v, want %v", host, got, want)
 		}

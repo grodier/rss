@@ -215,12 +215,11 @@ func TestFeedKinds(t *testing.T) {
 		name              string
 		feed              Feed
 		owned, newsletter bool
+		clippings         bool
 	}{
-		{"web feed", Feed{Kind: FeedKindWeb}, false, false},
-		{"newsletter feed", Feed{Kind: FeedKindNewsletter, OwnerID: "u1"}, true, true},
-		// A newsletter feed the previous version inserted during a deploy,
-		// before it set a kind.
-		{"owned web feed", Feed{Kind: FeedKindWeb, OwnerID: "u1"}, true, false},
+		{"web feed", Feed{Kind: FeedKindWeb}, false, false, false},
+		{"newsletter feed", Feed{Kind: FeedKindNewsletter, OwnerID: "u1"}, true, true, false},
+		{"clippings feed", Feed{Kind: FeedKindClippings, OwnerID: "u1"}, true, false, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -229,6 +228,9 @@ func TestFeedKinds(t *testing.T) {
 			}
 			if got := tt.feed.IsNewsletter(); got != tt.newsletter {
 				t.Errorf("IsNewsletter() = %v, want %v", got, tt.newsletter)
+			}
+			if got := tt.feed.IsClippings(); got != tt.clippings {
+				t.Errorf("IsClippings() = %v, want %v", got, tt.clippings)
 			}
 		})
 	}

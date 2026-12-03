@@ -201,6 +201,7 @@ func (app *Application) Run() error {
 		RUMService:          rum,
 		NewsletterService:   psql.NewNewsletterRepository(db),
 		InboundService:      psql.NewInboundRepository(db),
+		ClippingService:     psql.NewClippingRepository(db),
 		JobMetrics:          jobMetrics,
 	}
 

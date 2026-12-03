@@ -1,0 +1,176 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/grodier/rss/internal/discovery"
+	"github.com/grodier/rss/internal/ingest"
+	"github.com/grodier/rss/internal/ratelimit"
+	"github.com/grodier/rss/internal/rss"
+	"github.com/grodier/rss/internal/textcut"
+	"github.com/grodier/rss/internal/validator"
+)
+
+// clipForm is what /clip's form and its confirmation post to POST
+// /clippings.
+type clipForm struct {
+	URL                 string `form:"url"`
+	Title               string `form:"title"`
+	Save                bool   `form:"save"` // "Add and save"
+	validator.Validator `form:"-"`
+}
+
+// The messages /clip shows for a refused address and the rate limit.
+const (
+	clipInvalidMessage = "Enter a web address, like https://example.com/article."
+	clipAppLinkMessage = "That's a Paper Round link. Clip the article's own address instead."
+	clipLimitMessage   = "You've clipped a lot in the last few minutes. Try again in a little while."
+)
+
+// clipData is clip.html's data. With no Clip, the page is the form with an
+// Address field (empty, or the address refused with its error).
+type clipData struct {
+	Nav   navData
+	Flash string
+	Form  clipForm
+	Clip  *clipView
+}
+
+// clipView is the article /clip is about: what the reader already has of
+// it (Match), else what Add would add.
+type clipView struct {
+	Address string // the address to clip, parsed
+	Host    string // its host, without "www."
+	Title   string // the article's title: its stand-in until it's added
+	Match   rss.ClipMatch
+}
+
+// parseClipURL reads an address to clip as discovery.ParseInput does, so
+// one pasted without https:// works. It returns the field's error for
+// anything that isn't an http(s) address of at most rss.ClipMaxURLBytes,
+// and for a link to the app itself, whose page enrichment would fetch as
+// the login page and take its title from (as lookups refuse one,
+// isAppLink).
+func (s *Server) parseClipURL(raw string) (u *url.URL, errMsg string) {
+	u, err := discovery.ParseInput(raw)
+	switch {
+	case err != nil || len(u.String()) > rss.ClipMaxURLBytes:
+		return nil, clipInvalidMessage
+	case s.isAppLink(u):
+		return nil, clipAppLinkMessage
+	}
+	return u, ""
+}
+
+// newClipView is the view of u, titled title, before it's found or added.
+func newClipView(u *url.URL, title string) *clipView {
+	a := rss.Article{URL: u.String()}
+	return &clipView{Address: u.String(), Host: a.URLHost(), Title: rss.ClipTitle(title, u.String())}
+}
+
+// clipHandler shows /clip: with url (and title, from the bookmarklet), the
+// article and whether the reader already has it, in their Clippings or a
+// feed they follow, else the buttons that add it; without url, a form for
+// an address; with an invalid one, that form with its error, as a 400. It
+// writes nothing: adding is a POST (clipCreateHandler).
+func (s *Server) clipHandler(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	data := clipData{
+		Nav:   s.nav(r, "feeds"),
+		Flash: s.sessionManager.PopString(r.Context(), "flash"),
+		Form:  clipForm{URL: q.Get("url"), Title: textcut.Bytes(q.Get("title"), rss.ClipMaxTitleBytes)},
+	}
+	if strings.TrimSpace(data.Form.URL) == "" {
+		s.renderClip(w, r, http.StatusOK, data)
+		return
+	}
+	u, msg := s.parseClipURL(data.Form.URL)
+	if msg != "" {
+		data.Form.AddFieldError("url", msg)
+		s.renderClip(w, r, http.StatusBadRequest, data)
+		return
+	}
+
+	userID, _ := s.authenticatedUserID(r)
+	m, err := s.services.ClippingService.Find(r.Context(), userID, ingest.CanonicalURL(u.String()))
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	data.Clip = newClipView(u, data.Form.Title)
+	data.Clip.Match = m
+	if m.Found() {
+		// The article as the reader has it: once enrichment has run, a
+		// clipping's title is its page's.
+		a, err := s.services.ArticleService.GetVisible(r.Context(), userID, m.ArticleID)
+		switch {
+		case err == nil:
+			data.Clip.Title = a.DisplayTitle()
+		case !errors.Is(err, rss.ErrNoRecord): // gone since: the stand-in will do
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+	}
+	s.renderClip(w, r, http.StatusOK, data)
+}
+
+// clipCreateHandler adds the posted address to the reader's Clippings
+// (and to Saved, for "Add and save"), then sends them back to /clip for
+// it, which says it's in their Clippings. A link they already have isn't
+// added again: the same redirect, without a flash, says where it is. Each
+// reader may clip clipLimiter's allowance, since each clip costs a page
+// fetch.
+func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
+	var form clipForm
+	if err := s.decodePostForm(w, r, &form); err != nil {
+		s.formErrorResponse(w, r, err)
+		return
+	}
+	form.Title = textcut.Bytes(form.Title, rss.ClipMaxTitleBytes)
+	data := clipData{Nav: s.nav(r, "feeds"), Form: form}
+	u, msg := s.parseClipURL(form.URL)
+	if msg != "" {
+		data.Form.AddFieldError("url", msg)
+		s.renderClip(w, r, http.StatusUnprocessableEntity, data)
+		return
+	}
+
+	userID, _ := s.authenticatedUserID(r)
+	if ok, retryAfter := s.clipLimiter.AllowWithRetry(userID); !ok {
+		ratelimit.SetRetryAfter(w, retryAfter)
+		data.Form.AddNonFieldError(clipLimitMessage)
+		data.Clip = newClipView(u, form.Title)
+		s.renderClip(w, r, http.StatusTooManyRequests, data)
+		return
+	}
+
+	back := "/clip?" + url.Values{"url": {u.String()}}.Encode()
+	articleID, _, err := s.services.ClippingService.Add(r.Context(), userID, u, form.Title)
+	switch {
+	case errors.Is(err, rss.ErrDuplicateClipping):
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	flash := "Added to Clippings."
+	if form.Save {
+		if err := s.services.SaveService.Save(r.Context(), userID, articleID); err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		flash = "Added to Clippings and saved."
+	}
+	s.sessionManager.Put(r.Context(), "flash", flash)
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}
+
+func (s *Server) renderClip(w http.ResponseWriter, r *http.Request, status int, data clipData) {
+	if err := s.renderHTML(w, status, "clip.html", data); err != nil {
+		s.serverErrorHTML(w, r, err)
+	}
+}

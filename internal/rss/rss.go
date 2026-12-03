@@ -56,6 +56,7 @@ type FeedKind string
 const (
 	FeedKindWeb        FeedKind = "web"        // fetched from its URL
 	FeedKindNewsletter FeedKind = "newsletter" // a reader's, made from the mail they receive
+	FeedKindClippings  FeedKind = "clippings"  // a reader's, of the articles they clip
 )
 
 // IsOwned reports whether the feed belongs to one reader (OwnerID): only
@@ -65,6 +66,9 @@ func (f Feed) IsOwned() bool { return f.OwnerID != "" }
 
 // IsNewsletter reports whether the feed is a reader's newsletter feed.
 func (f Feed) IsNewsletter() bool { return f.Kind == FeedKindNewsletter }
+
+// IsClippings reports whether the feed is a reader's Clippings feed.
+func (f Feed) IsClippings() bool { return f.Kind == FeedKindClippings }
 
 // FeedFacts is what a site's page shows about one of its feeds beyond the
 // feed itself.

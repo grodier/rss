@@ -16,7 +16,7 @@ Their home page is a timeline of the articles in their subscriptions, newest arr
   Its *root* (`discovery.SiteRoot`) is its home page, or on a shared host the page that names it.
 - **Feed:** an RSS, Atom or JSON Feed document.
   It belongs to the site it was first discovered from, unless that's a shared host's own site (`medium.com`) and a lookup finds it under a site with a path on that host.
-- **Owned feed:** a feed that belongs to one reader (`feeds.owner_id`, `rss.Feed.IsOwned`), private to them and never fetched as a feed; its kind (`feeds.kind`) says how its articles arrive, and newsletters (`kind = 'newsletter'`, made from the reader's mail) are the one kind so far (see "Owned feeds are private" under "Data model").
+- **Owned feed:** a feed that belongs to one reader (`feeds.owner_id`, `rss.Feed.IsOwned`), private to them and never fetched as a feed; its kind (`feeds.kind`) says how its articles arrive: newsletters (`kind = 'newsletter'`, made from the reader's mail) and Clippings (`kind = 'clippings'`, the articles the reader clips, one per reader) (see "Owned feeds are private" under "Data model").
 - **Lookup:** a background job that finds a site's feeds.
   Its row is also the cached result for that site key, and records whether it ran on the site's root (`home_page`).
 - **Article:** one item of a feed.
@@ -84,7 +84,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/admin/render` | Reads `www`'s CPU, memory, instance count and deploys from Render's API for the service page and the deploy markers of the endpoints pages and a route's web performance page, cached for a minute | (none) |
 | `internal/cli` | What the commands share: flags from `RSS_` environment variables, the logger, the mail flags and their sender | `mail` |
 | `internal/server` | Router, middleware, handlers, templates, rate limits | `rss`, `ui`, `web`, `accounts`, `assets`, `clientip`, `httpserve`, `validator`, `sanitize`, `mail`, `metrics`, `token`, `opml`, `discovery`, `ingest`; `feedparse`, `fetch`, `enrich` and `textcut` for the debug inspectors; `psql` for interface checks only |
-| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut` |
+| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut`, `ingest` (a clipping's canonical URL) |
 | `internal/lookup` | Lookup queue workers | `discovery`, `ingest`, `rss` |
 | `internal/seed` | Parses the lists of sites the admin pastes into the seed list, one address per line with an optional section hint, saying what each line will do | `discovery`, `rss` |
 | `internal/importer` | OPML import queue workers | `discovery`, `lookup`, `rss` |
@@ -187,6 +187,8 @@ The routes email links open (`/signup`, `/confirm-email`, `/email-change`, `/wai
 | `GET, POST /password/reset` | no | A reset link's page, and setting the password |
 | `GET /.well-known/change-password` | no | 302 to `/settings/password`, for password managers |
 | `GET /saved` | yes | Saved articles, with `?q=` search |
+| `GET /clip` | yes | Clip a link: with `?url=` (and `title`), the article and whether the reader has it; else a form for an address |
+| `POST /clippings` | yes | Add a link to the reader's Clippings (`save=1` saves it too), then 303 to `/clip?url=` |
 | `GET /feeds` | yes | My feeds; `sort=updated` and the search `q` |
 | `GET /feeds/{id}` | yes | Feed page; queues a refresh if the feed is stale |
 | `POST /feeds/{id}/refresh`, `/subscribe`, `/unsubscribe` | yes | Refresh now; subscribe; unsubscribe (a subscription with a name or tags redirects to `/unfollow` unless `confirm=true`) |
@@ -348,15 +350,15 @@ site_key_rules   (one row: the site-key rules version whose re-key last finished
   A new feed is inserted with `ON CONFLICT (owner_id, sender) DO NOTHING` and selected again, so two first emails at once make one feed; its subscription is inserted directly, since a new newsletter feed has nothing to place and is never enriched.
   The feed's newsletter fields follow its latest email that isn't a hand-forward (the schema's comments say which); its unsubscribe fields come only from mail sent to the reader's address (`ToReader`), and mail forwarded from their inbox marks it forwarded instead.
   The article is saved with `savePlacedArticles(…, placeAsNews)`: at the time received, as news, never backlog, whatever `staleFeedAfter` would say of a feed that gets an issue a week; a view-online link an earlier issue of the feed already has is dropped, so issues never collapse into each other as copies.
-- **Owned feeds are private:** a feed with an `owner_id` is that reader's owned feed, an ordinary `feeds` row so subscriptions, tags, timelines, reads, saves and stars work unchanged, which no one else may see; its `kind` says what it is, and newsletters are the one kind so far.
+- **Owned feeds are private:** a feed with an `owner_id` is that reader's owned feed, an ordinary `feeds` row so subscriptions, tags, timelines, reads, saves and stars work unchanged, which no one else may see; its `kind` says what it is, a newsletter or a reader's Clippings, and a CHECK ties it to the owner (`feeds_owned_kind`: owned if and only if not `web`).
   Each check asks one of two questions: whether a feed is owned (`rss.Feed.IsOwned`, `owner_id IS NOT NULL`), for privacy, fetching it as a feed, lists across readers and its internal site; or whether it's a newsletter (`rss.Feed.IsNewsletter`, `kind = 'newsletter'`), for fetching its articles' links and for its sender, Reply, unsubscribing, held mail and newsletter copy.
-  Each kind belongs to one internal site (`rss.IsInternalSite`, `rss.InternalSiteHostsSQL` in SQL), made by a migration: every newsletter feed's is host `newsletters` (`rss.NewsletterSiteHost`), and its URL is `newsletter:<feed id>`, which `discovery.ParseInput` refuses.
+  Each kind belongs to one internal site (`rss.IsInternalSite`, `rss.InternalSiteHostsSQL` in SQL), made by a migration: every newsletter feed's is host `newsletters` (`rss.NewsletterSiteHost`), and its URL is `newsletter:<feed id>`; every Clippings feed's is host `clippings` (`rss.ClippingsSiteHost`), and its URL is `clippings:<owner id>`; `discovery.ParseInput` refuses both.
   Another reader can't reach one by ID: `FeedRepository.GetVisible` and `ArticleRepository.GetVisible` return `rss.ErrNoRecord` for it, and every reader route that takes a feed or article ID loads it through them (the server's `visibleFeed` and `visibleArticle`), so the feed and article pages, follow, unfollow, edit, read, save, star and image-failed are 404s.
-  It's never fetched as a feed: `feedDue` (background refresh and the Overview's count) and `RequestRefresh` leave it out, `ingest.Refresher` refuses it (`ErrOwned`), and so do the Refresh button and the feed's debug inspector, its owner's included; enrichment and the page inspector never fetch a newsletter's links (`enrichWanted`, `queueEnrichBacklog`), since they're personal and fetching one can count as an open or a click.
+  It's never fetched as a feed: `feedDue` (background refresh and the Overview's count) and `RequestRefresh` leave it out, `ingest.Refresher` refuses it (`ErrOwned`), and so do the Refresh button and the feed's debug inspector, its owner's included; enrichment and the page inspector never fetch a newsletter's links (`enrichWanted`, `queueEnrichBacklog`), since they're personal and fetching one can count as an open or a click, while a clipping's page is fetched, which is the point of clipping it.
   An internal site is never fetched, checked or listed: `siteIconDue` leaves it out, `upsertSite` refuses its host, and discovery refuses a host that keys to a single label (`validHost`, as `www.newsletters` would), so the web can't produce one; Discover's search and the admin's site list leave them out, and their pages, the discovery inspector and the admin's site page and actions are 404s.
   The admin never sees an owned feed (`AdminFeedRepository.Feed` is `rss.ErrNoRecord`, so its page and every action are 404s, and `ListFeeds`, `CountFeeds` and the picking page, `adminPickCandidate` and `adminPickSkipped`, leave them out) and can't put one in Discover's catalog or skip it (`setDiscoverSection`, `SavePicks`), and `ArticleDebug` leaves out other readers' copies.
   No list or search across readers shows one, wherever it is, since nothing in the schema keeps them on an internal site (#846): Discover's search never matches a site through one or lists one (`SearchRepository.Search`), sign-up matching leaves them and the internal site out, since its title is "Newsletters" (`MatchForSignup`), site pages and the admin's site page and counts leave them out (`ListBySite`, `SiteFeedFacts`, `AdminFeedRepository.Site`), and a shared timeline, its Atom feed and starred-shared never show their articles, even their owner's own, nor let an owned feed's copy collapse a public article away (`sharedSubscriptions`, `sharedStarred`, `sharedCopy`).
-  The OPML export leaves out the reader's own (`exportOPMLHandler`), since their URLs (a newsletter's `newsletter:`) mean nothing to another reader.
+  The OPML export leaves out the reader's own (`exportOPMLHandler`), since their URLs (a newsletter's `newsletter:`, Clippings' `clippings:`) mean nothing to another reader.
   Any new path that reaches feeds or articles across readers must refuse them too, with a test.
 - **`user_features`:** a row means the reader has the feature; revoking deletes it, so the admin's audit log (`user.feature_grant`, `user.feature_revoke`) is the history, and `source` says who granted it (an admin now; billing later).
   Only the admin writes it (`AdminUserRepository.SetFeature`), and revoking deletes nothing the feature made.
@@ -418,7 +420,7 @@ The admin runs one instance, so nothing coordinates the checks; during a deploy'
 
 ## Outbound HTTP
 
-All requests to URLs a user can influence (websites to look up, feeds and the pages they point to, articles' web pages, newsletters' unsubscribe URLs) go through `fetch.Client` (`internal/fetch`):
+All requests to URLs a user can influence (websites to look up, feeds and the pages they point to, articles' web pages, clipped pages, newsletters' unsubscribe URLs) go through `fetch.Client` (`internal/fetch`):
 
 - only `http` and `https`, no credentials in URLs, at most 5 redirects, each re-checked;
 - a dialer check on the resolved IP of every connection, which blocks loopback, private, link-local, multicast and other special ranges and so also defeats DNS rebinding;
@@ -523,6 +525,7 @@ The reasons are in [decisions.md](decisions.md); the rules for writing code that
   | `waitlistLimiter` | client IP (IPv6 by /64) | 10 waitlist joins per hour |
   | `lookupLimiter` | user | 10 per 10 min |
   | `refreshLimiter` | user | 10 per 10 min |
+  | `clipLimiter` | user | 30 clippings per 10 min (each costs a page fetch) |
   | `importLimiter` | user | 5 OPML imports per hour |
   | `passwordChangeLimiter` | user | 10 per 10 min |
   | `confirmResendLimiter` | user | 3 confirmation emails (Resend) per hour |

@@ -103,6 +103,9 @@ func (s *Server) router() http.Handler {
 			r.Post("/timelines/{id}/share/new-link", s.timelineNewLinkHandler)
 			r.Post("/timeline/seen", s.timelineSeenHandler)
 			r.Get("/saved", s.savedHandler)
+			// Clippings (#907): /clip shows a link, POST /clippings adds it.
+			r.Get("/clip", s.clipHandler)
+			r.Post("/clippings", s.clipCreateHandler)
 			r.Get("/articles/{id}", s.articleHandler)
 			r.Post("/articles/{id}/read", s.articleReadHandler)
 			r.Post("/articles/{id}/image-failed", s.articleImageFailedHandler) // a beacon from image-fallback.ts

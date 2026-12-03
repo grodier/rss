@@ -429,3 +429,55 @@ func TestReportImageFailed(t *testing.T) {
 		}
 	})
 }
+
+func TestSavePageClipping(t *testing.T) {
+	db := psqltest.NewDB(t)
+	repo := NewEnrichRepository(db)
+	title := func(t *testing.T, id string) string {
+		t.Helper()
+		var s string
+		if err := db.QueryRow(`SELECT title FROM articles WHERE id = $1`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	clip := func(t *testing.T) string {
+		t.Helper()
+		id, _, err := NewClippingRepository(db).Add(t.Context(), newTestUser(t, db), clipURL(t), "Stand-in")
+		if err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		return id
+	}
+
+	t.Run("a clipping takes the page's title", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Title: "The page's title", Description: "D"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if got := title(t, id); got != "The page's title" {
+			t.Errorf("title = %q, want the page's", got)
+		}
+	})
+
+	t.Run("a page without a title leaves it", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if got := title(t, id); got != "Stand-in" {
+			t.Errorf("title = %q, want the stand-in", got)
+		}
+	})
+
+	t.Run("a web feed's article keeps its own", func(t *testing.T) {
+		feed := newSubscribedFeed(t, db, newTestUser(t, db))
+		a := newEnrichJob(t, db, feed, "1", enrichPriorityNew, time.Now())
+		if err := repo.SavePage(t.Context(), a.ID, rss.ArticlePage{Title: "The page's title"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if got := title(t, a.ID); got != "T" {
+			t.Errorf("title = %q, want the feed's", got)
+		}
+	})
+}

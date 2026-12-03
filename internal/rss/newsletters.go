@@ -33,7 +33,7 @@ const NewsletterSiteHost = "newsletters"
 
 // internalSiteHosts are the hosts of the internal sites, one per kind of
 // owned feed, which every feed of that kind belongs to.
-var internalSiteHosts = []string{NewsletterSiteHost}
+var internalSiteHosts = []string{NewsletterSiteHost, ClippingsSiteHost}
 
 // IsInternalSite reports whether host is an internal site's: not a real
 // host (discovery refuses single-label hosts, so the web can't produce
@@ -46,7 +46,7 @@ func IsInternalSite(host string) bool {
 // literals, for "host NOT IN (" + InternalSiteHostsSQL + ")": a constant,
 // so the queries built with it are too (TestIsInternalSite checks it
 // lists the same hosts).
-const InternalSiteHostsSQL = "'" + NewsletterSiteHost + "'"
+const InternalSiteHostsSQL = "'" + NewsletterSiteHost + "', '" + ClippingsSiteHost + "'"
 
 // NewsletterRetiredFor is how long a replaced address keeps receiving, so
 // the reader can move their newsletters to the new one.

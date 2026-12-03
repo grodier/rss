@@ -18,6 +18,12 @@
     border-radius: 50%;
   }
 
+  /* Clippings' scissors (partials/avatar.html), in place of a letter. */
+  .avatar-clippings .icon {
+    inline-size: 55%;
+    block-size: 55%;
+  }
+
   .avatar-icon {
     overflow: hidden;
     border: 1px solid var(--border);

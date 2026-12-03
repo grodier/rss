@@ -9,6 +9,7 @@ import * as codeCopy from "../features/code-copy";
 import * as contents from "../features/contents";
 import * as copyField from "../features/copy-field";
 import * as backForward from "../features/back-forward";
+import * as clipFetching from "../features/clip-fetching";
 import * as dividerDraw from "../features/divider-draw";
 import * as homeFetching from "../features/home-fetching";
 import * as imageFallback from "../features/image-fallback";
@@ -40,3 +41,4 @@ seenBeacon.init();
 dividerDraw.init(); // before infiniteScroll, which draws the dividers it appends
 infiniteScroll.init();
 homeFetching.init(); // after dividerDraw: it draws the dividers it swaps in
+clipFetching.init();

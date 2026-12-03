@@ -448,11 +448,11 @@ Clippings has one page, `/clippings` (#908, `clippingsHandler`), and `/feeds/{id
 It has a feed page's head with Edit (its tags) once the feed exists, then Add a link, which posts to `POST /clippings` with `return_to=/clippings`: `clipCreateHandler` comes back to that local path (`httpserve.SafeReturnPath`) with its flash, while a refused address or a link the reader already has goes to `/clip`, which explains it.
 Below it, the clippings through the feed page's `ListByFeed` and paging, in the order clipped, since clippings have no published date; before the first clip the reader has no Clippings feed (`ClippingRepository.Feed` answers `ErrNoRecord`), and the page is the empty state under Add a link.
 It can't be unfollowed (`feedUnsubscribeHandler` and `feedUnfollowHandler` answer 404) or renamed (Edit subscription shows only Tags and ignores a posted name).
-My feeds starts with a Clippings row (`clippingsRow`), before the first clip too, above the kinds, outside the search, the site groups and the kinds' counts: `feedsHandler` takes the Clippings subscription out of the list.
+My feeds has two sections: Yours, with the Clippings row (`clippingsRow`, the scissors for its avatar), there before the first clip too, then Following, the reader's feeds with the kinds, the search and the sort, none of which act on Yours: `feedsHandler` takes the Clippings subscription out of the list, its kinds and its counts.
 `/clip` names its way up, Clippings, above its heading (the `way-up` partial, the head's kicker).
 
 A clipping is named by where it's from, not by Clippings, in its row on every page that lists it and on its article page: the site its address keys to (`discovery.SiteKey`) when Paper Round knows one, with that site's icon and a link to its page, else its host as plain text, with a scissors mark after the name that links to `/clippings` (left out on `/clippings`); its time is its own date, else when it was clipped (`articleRow.When`; "Clipped …" on its article page), which is where it sits in the timeline.
-A clipping with no text and no description says so on its article page and makes Read on its site the primary button.
+A clipping with no text and no description says "Getting this article from …" on its article page while its page is fetched for the first time (`ClippingRepository.Fetching`: its enrichment job waits or runs, and hasn't failed), and `clip-fetching.ts` reloads the page once it has something to show (a meta refresh without JavaScript); after that, or once an attempt failed, it says it couldn't get the text and makes Read on its site the primary button.
 `fillIcons` (`rows.go`) resolves a page's clippings together: their keys in one `SiteRepository.GetByHosts` (the `sites` host index), then their icons with the feeds'; the list queries are unchanged.
 
 **Start at:**
@@ -461,9 +461,9 @@ A clipping with no text and no description says so on its article page and makes
 2. `internal/psql/clippings.go` (`ClippingRepository.Add`, `Find`, `clippingsFeed`), and `savePlacedArticles` (`articles.go`).
 3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`).
 4. `feedHandler`'s redirect, `feedsHandler`'s `clippingsRow` and `feeds.html`, `IsClippings` in `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
-5. A clipping's source: `clipSource` and `fillIcons` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`.
+5. A clipping's source: `clipSource` and `fillIcons` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`, with `clip-fetching.ts` (`web/app/features`).
 
-**Tests:** `internal/server/clippings_test.go`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
+**Tests:** `internal/server/clippings_test.go`; `web/app/features/clip-fetching.test.ts`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
 
 **Why:** "Clippings" in decisions.md.
 

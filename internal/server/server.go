@@ -470,6 +470,9 @@ type ClippingStore interface {
 	// Feed returns userID's Clippings feed, or rss.ErrNoRecord before
 	// their first clip.
 	Feed(ctx context.Context, userID string) (rss.Feed, error)
+	// Fetching reports whether the clipping articleID's page is still
+	// being fetched for the first time.
+	Fetching(ctx context.Context, articleID string) (bool, error)
 }
 
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The

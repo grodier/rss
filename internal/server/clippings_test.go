@@ -21,6 +21,8 @@ type fakeClippingStore struct {
 	findFn func(ctx context.Context, userID, canonicalURL string) (rss.ClipMatch, error)
 	addFn  func(ctx context.Context, userID string, u *url.URL, title string) (string, rss.ClipMatch, error)
 	feedFn func(ctx context.Context, userID string) (rss.Feed, error)
+	// fetching is what Fetching reports.
+	fetching bool
 
 	found []string // canonical URLs Find was given
 	added []string // addresses Add was given, each with its title after a space
@@ -50,6 +52,11 @@ func (f *fakeClippingStore) Feed(ctx context.Context, userID string) (rss.Feed, 
 		return rss.Feed{}, rss.ErrNoRecord
 	}
 	return f.feedFn(ctx, userID)
+}
+
+// Fetching reports fetching.
+func (f *fakeClippingStore) Fetching(ctx context.Context, articleID string) (bool, error) {
+	return f.fetching, nil
 }
 
 // serveClip serves a request to handler as user-1, with flash in the
@@ -599,7 +606,7 @@ func TestFeedsClippingsRow(t *testing.T) {
 	// the body must have.
 	before := func(t *testing.T, body, marker string) {
 		t.Helper()
-		row, at := strings.Index(body, `<ul class="clippings-row"`), strings.Index(body, marker)
+		row, at := strings.Index(body, `<section class="my-feeds-yours"`), strings.Index(body, marker)
 		if row < 0 || at < 0 || row > at {
 			t.Errorf("Clippings row at %d, %q at %d: want the row first", row, marker, at)
 		}
@@ -607,7 +614,13 @@ func TestFeedsClippingsRow(t *testing.T) {
 
 	t.Run("before the first clip", func(t *testing.T) {
 		_, body := getFeeds(t, listing(blog))
-		assertContains(t, body, `<a class="feed-row-title" href="/clippings">Clippings</a>`, "<p>Articles you clip from the web</p>")
+		assertContains(t, body,
+			`<h2 id="yours-title">Yours</h2>`,
+			`<span class="avatar avatar-clippings tone-`,
+			`<a class="feed-row-title" href="/clippings">Clippings</a>`,
+			"<p>Articles you clip from the web</p>",
+		)
+		before(t, body, "<h2>Following</h2>")
 		assertNotContains(t, body, `aria-label="Edit Clippings"`, "Latest clip")
 		before(t, body, `href="/feeds/`+blogID+`"`)
 	})
@@ -759,15 +772,7 @@ func TestArticleHandlerClipping(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := articleServer(t, rss.Article{Title: "A clipping", URL: tt.url, CreatedAt: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)}, nil, nil, nil)
-			s.services.FeedService = &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
-				return clippingsSub.Feed, nil
-			}}
-			s.services.SiteService = &fakeSiteStore{
-				getByIDFn: func(ctx context.Context, id string) (rss.Site, error) { return clippingsSub.Site, nil },
-				byHostsFn: func(ctx context.Context, hosts []string) (map[string]rss.Site, error) {
-					return map[string]rss.Site{"known.example": {ID: testSiteID, Host: "known.example", Title: "Known Site"}}, nil
-				},
-			}
+			clippingArticleServer(s, false)
 			rr := serveArticle(t, s, testArticleID)
 			if rr.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200", rr.Code)
@@ -784,6 +789,55 @@ func TestArticleHandlerClipping(t *testing.T) {
 			)
 			assertNotContains(t, body, "no text in its feed")
 			assertNotContains(t, body, `href="/feeds/`+testFeedID+`"`)
+		})
+	}
+}
+
+// clippingArticleServer makes s's article a clipping of user-1's
+// Clippings, whose page Fetching reports as fetching.
+func clippingArticleServer(s *Server, fetching bool) {
+	s.services.FeedService = &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
+		return clippingsSub.Feed, nil
+	}}
+	s.services.SiteService = &fakeSiteStore{
+		getByIDFn: func(ctx context.Context, id string) (rss.Site, error) { return clippingsSub.Site, nil },
+		byHostsFn: func(ctx context.Context, hosts []string) (map[string]rss.Site, error) {
+			return map[string]rss.Site{"known.example": {ID: testSiteID, Host: "known.example", Title: "Known Site"}}, nil
+		},
+	}
+	s.services.ClippingService = &fakeClippingStore{fetching: fetching}
+}
+
+// TestArticleHandlerClipFetching checks a clipping with nothing to show
+// says it's getting the article while its page is fetched, and checks
+// again, and once it isn't, that it couldn't; a clipping with a
+// description shows that.
+func TestArticleHandlerClipFetching(t *testing.T) {
+	fetchingMarks := []string{
+		"data-clip-fetching",
+		"Getting this article from known.example…",
+		`<noscript><meta http-equiv="refresh" content="3" /></noscript>`,
+	}
+	for _, tt := range []struct {
+		name        string
+		description string
+		fetching    bool
+		want        []string
+		unwant      []string
+	}{
+		{"still fetching", "", true, fetchingMarks, []string{"We couldn't get", "btn-primary"}},
+		{"fetched, or failed, with nothing", "", false, []string{"We couldn't get this article's text", `btn btn-truncate btn-primary`}, fetchingMarks},
+		{"a description, whatever the job", "The page's description.", true, []string{"<p>The page&#39;s description.</p>"}, append(fetchingMarks, "We couldn't get", "btn-primary")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := articleServer(t, rss.Article{Title: "A clipping", URL: "https://known.example/a", PageDescription: tt.description}, nil, nil, nil)
+			clippingArticleServer(s, tt.fetching)
+			rr := serveArticle(t, s, testArticleID)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rr.Code)
+			}
+			assertContains(t, rr.Body.String(), tt.want...)
+			assertNotContains(t, rr.Body.String(), tt.unwant...)
 		})
 	}
 }

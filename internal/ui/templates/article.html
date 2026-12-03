@@ -8,6 +8,7 @@
   {{template "assets" "reading"}}
   {{template "app-head" .Nav}}
   {{template "reading-font"}}
+  {{if .ClipFetching}}<noscript><meta http-equiv="refresh" content="3" /></noscript>{{end}}
 </head>
 
 <body>
@@ -107,6 +108,17 @@
         <template data-code-copy><button class="code-copy" type="button" aria-label="Copy code">{{template "icon-copy"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button></template>
         {{else if .Article.PageDescription}}
         <div class="article-body"><p>{{.Article.PageDescription}}</p></div>
+        {{else if .ClipFetching}}
+        {{- /* A clipping whose page is still being fetched (#908):
+             clip-fetching.ts reloads the page once it has something to
+             show (a meta refresh without JavaScript), and after about half
+             a minute stops, and says so. The empty-state partial's markup,
+             with a spinner for its icon, as Home's "Getting the latest". */}}
+        <div class="empty empty-state" data-clip-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on {{.ReadOn}}.">
+          <div class="spinner"></div>
+          <p class="empty-state-lead">Getting this article from {{.ReadOn}}…</p>
+          <p data-clip-fetching-line>It's usually here in a few seconds.</p>
+        </div>
         {{else if .Clip}}
         {{- /* A clipping whose page gave no description: the site is where
              to read it, so its button is the primary one (#908). */}}
@@ -120,7 +132,7 @@
              internal one, which has no page to name. */}}
         <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
         {{else}}
-        <p class="reader-foot"><a class="btn btn-truncate{{if and .Clip (not .Body) (not .Article.PageDescription)}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
+        <p class="reader-foot"><a class="btn btn-truncate{{if and .Clip (not .Body) (not .Article.PageDescription) (not .ClipFetching)}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
         {{end}}
       </article>
     </main>

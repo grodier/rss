@@ -142,8 +142,12 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Reply string
 		// Clip is a clipping's source, which the header names in place of
 		// Clippings (#908), as its row does; nil for any other article.
-		Clip  *clipSource
-		Debug *articleDebugView
+		Clip *clipSource
+		// ClipFetching is set while a clipping with nothing to show yet has
+		// its page fetched for the first time: the page says it's getting
+		// it, and checks again (clip-fetching.ts, or a meta refresh).
+		ClipFetching bool
+		Debug        *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
 		Article:           article,
@@ -168,6 +172,15 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		row := []articleRow{{Article: article, Feed: feed}}
 		s.fillIcons(r, row)
 		data.Clip = row[0].Clip
+		if body.HTML == "" && article.PageDescription == "" {
+			// Decoration: on an error, the page says it couldn't get the
+			// text, which a reload corrects.
+			fetching, err := s.services.ClippingService.Fetching(r.Context(), article.ID)
+			if err != nil {
+				s.logError(r, err)
+			}
+			data.ClipFetching = fetching
+		}
 	} else if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
 	}

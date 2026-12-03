@@ -314,3 +314,39 @@ func TestClippingRepositoryFeed(t *testing.T) {
 		t.Errorf("another reader's Feed: err = %v, want ErrNoRecord", err)
 	}
 }
+
+func TestClippingRepositoryFetching(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewClippingRepository(db)
+
+	user := newTestUser(t, db)
+	id, _, err := repo.Add(t.Context(), user, clipURL(t), "A clip")
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	check := func(t *testing.T, want bool) {
+		t.Helper()
+		got, err := repo.Fetching(t.Context(), id)
+		if err != nil {
+			t.Fatalf("Fetching: %v", err)
+		}
+		if got != want {
+			t.Errorf("Fetching = %t, want %t", got, want)
+		}
+	}
+
+	t.Run("a new clipping's page is being fetched", func(t *testing.T) { check(t, true) })
+	t.Run("not once an attempt failed", func(t *testing.T) {
+		if _, err := db.Exec(`UPDATE enrich_jobs SET last_error = 'timeout' WHERE article_id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		check(t, false)
+	})
+	t.Run("not once its job is done", func(t *testing.T) {
+		if _, err := db.Exec(`DELETE FROM enrich_jobs WHERE article_id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		check(t, false)
+	})
+}

@@ -38,6 +38,17 @@ func (r *ClippingRepository) Feed(ctx context.Context, userID string) (rss.Feed,
 	return feed, err
 }
 
+// Fetching reports whether the clipping articleID's page is still to be
+// fetched for the first time: its enrichment job is waiting, or running,
+// and hasn't failed yet. A job that failed and waits to retry, or none at
+// all (the page was saved, or enrichment gave up), isn't fetching, so the
+// article page doesn't promise text that may never come (#908).
+func (r *ClippingRepository) Fetching(ctx context.Context, articleID string) (bool, error) {
+	var fetching bool
+	err := r.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM enrich_jobs WHERE article_id = $1 AND last_error = '')`, articleID).Scan(&fetching)
+	return fetching, err
+}
+
 // findClip is Find on q. Only a reader's own subscriptions are searched,
 // so another reader's Clippings never match: its one follower is its
 // owner.

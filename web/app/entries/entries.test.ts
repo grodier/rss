@@ -13,6 +13,7 @@ const modules: Record<string, string[]> = {
   "../../shared/lib/password-toggle": ["init"],
   "../../shared/lib/search-clear": ["init"],
   "../features/back-forward": ["init"],
+  "../features/clip-fetching": ["init"],
   "../features/code-copy": ["init"],
   "../features/contents": ["init"],
   "../features/copy-field": ["init"],
@@ -58,6 +59,7 @@ const entries: Record<string, string[]> = {
     "divider-draw",
     "infinite-scroll",
     "home-fetching",
+    "clip-fetching",
   ],
   section: [
     "rum",

@@ -24,7 +24,7 @@
            is no feed to edit yet. */}}
       <section class="profile">
         <div class="profile-top">
-          {{template "avatar" (avatar "clippings" "Clippings" "")}}
+          {{template "clippings-avatar"}}
           {{with .Feed.ID}}
           <div class="head-actions">
             <a class="btn btn-sm" href="/feeds/{{.}}/edit?return_to=/clippings">Edit</a>

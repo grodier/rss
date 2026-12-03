@@ -84,7 +84,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/admin/render` | Reads `www`'s CPU, memory, instance count and deploys from Render's API for the service page and the deploy markers of the endpoints pages and a route's web performance page, cached for a minute | (none) |
 | `internal/cli` | What the commands share: flags from `RSS_` environment variables, the logger, the mail flags and their sender | `mail` |
 | `internal/server` | Router, middleware, handlers, templates, rate limits | `rss`, `ui`, `web`, `accounts`, `assets`, `clientip`, `httpserve`, `validator`, `sanitize`, `mail`, `metrics`, `token`, `opml`, `discovery`, `ingest`; `feedparse`, `fetch`, `enrich` and `textcut` for the debug inspectors; `psql` for interface checks only |
-| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut` |
+| `internal/psql` | Repositories: plain SQL, driver errors mapped to `rss` errors; `Migrate` | `rss`, `mail`, `metrics` and `seed` (types), `password`, `textcut`, `ingest` (a clipping's canonical URL) |
 | `internal/lookup` | Lookup queue workers | `discovery`, `ingest`, `rss` |
 | `internal/seed` | Parses the lists of sites the admin pastes into the seed list, one address per line with an optional section hint, saying what each line will do | `discovery`, `rss` |
 | `internal/importer` | OPML import queue workers | `discovery`, `lookup`, `rss` |

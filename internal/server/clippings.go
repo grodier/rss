@@ -26,6 +26,7 @@ type clipForm struct {
 // The messages /clip shows for a refused address and the rate limit.
 const (
 	clipInvalidMessage = "Enter a web address, like https://example.com/article."
+	clipAppLinkMessage = "That's a Paper Round link. Clip the article's own address instead."
 	clipLimitMessage   = "You've clipped a lot in the last few minutes. Try again in a little while."
 )
 
@@ -48,14 +49,20 @@ type clipView struct {
 }
 
 // parseClipURL reads an address to clip as discovery.ParseInput does, so
-// one pasted without https:// works; ok is false for anything that isn't
-// an http(s) address of at most rss.ClipMaxURLBytes.
-func parseClipURL(raw string) (u *url.URL, ok bool) {
+// one pasted without https:// works. It returns the field's error for
+// anything that isn't an http(s) address of at most rss.ClipMaxURLBytes,
+// and for a link to the app itself, whose page enrichment would fetch as
+// the login page and take its title from (as lookups refuse one,
+// isAppLink).
+func (s *Server) parseClipURL(raw string) (u *url.URL, errMsg string) {
 	u, err := discovery.ParseInput(raw)
-	if err != nil || len(u.String()) > rss.ClipMaxURLBytes {
-		return nil, false
+	switch {
+	case err != nil || len(u.String()) > rss.ClipMaxURLBytes:
+		return nil, clipInvalidMessage
+	case s.isAppLink(u):
+		return nil, clipAppLinkMessage
 	}
-	return u, true
+	return u, ""
 }
 
 // newClipView is the view of u, titled title, before it's found or added.
@@ -80,9 +87,9 @@ func (s *Server) clipHandler(w http.ResponseWriter, r *http.Request) {
 		s.renderClip(w, r, http.StatusOK, data)
 		return
 	}
-	u, ok := parseClipURL(data.Form.URL)
-	if !ok {
-		data.Form.AddFieldError("url", clipInvalidMessage)
+	u, msg := s.parseClipURL(data.Form.URL)
+	if msg != "" {
+		data.Form.AddFieldError("url", msg)
 		s.renderClip(w, r, http.StatusBadRequest, data)
 		return
 	}
@@ -124,9 +131,9 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	form.Title = textcut.Bytes(form.Title, rss.ClipMaxTitleBytes)
 	data := clipData{Nav: s.nav(r, "feeds"), Form: form}
-	u, ok := parseClipURL(form.URL)
-	if !ok {
-		data.Form.AddFieldError("url", clipInvalidMessage)
+	u, msg := s.parseClipURL(form.URL)
+	if msg != "" {
+		data.Form.AddFieldError("url", msg)
 		s.renderClip(w, r, http.StatusUnprocessableEntity, data)
 		return
 	}
@@ -150,15 +157,15 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	msg := "Added to Clippings."
+	flash := "Added to Clippings."
 	if form.Save {
 		if err := s.services.SaveService.Save(r.Context(), userID, articleID); err != nil {
 			s.serverErrorHTML(w, r, err)
 			return
 		}
-		msg = "Added to Clippings and saved."
+		flash = "Added to Clippings and saved."
 	}
-	s.sessionManager.Put(r.Context(), "flash", msg)
+	s.sessionManager.Put(r.Context(), "flash", flash)
 	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 

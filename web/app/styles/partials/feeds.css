@@ -1,5 +1,5 @@
 /* Feed rows (My feeds, site pages), row icon buttons, a tag's checklist,
-   danger zones, /clip's card and a timeline's share page. */
+   danger zones and a timeline's share page. */
 @layer components {
   /* Feed rows on My feeds and site pages, like a list of accounts. */
   .feed-row {
@@ -329,40 +329,6 @@
 
   .danger-zone > .hint {
     margin-block-end: 0.75rem;
-  }
-
-  /* /clip (#907): the article being clipped as a card, a preview of a
-     page elsewhere, then what the reader can do with it. */
-  .clip-body {
-    padding: 1.25rem 1rem 1.5rem;
-  }
-
-  .clip-card {
-    padding: 0.875rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-  }
-
-  .clip-host {
-    color: var(--text-2);
-    font-size: 0.8125rem;
-  }
-
-  .clip-title {
-    margin-block-start: 0.25rem;
-    color: var(--text);
-    font-size: 1.0625rem;
-    font-weight: 650;
-    overflow-wrap: anywhere;
-  }
-
-  .clip-status {
-    margin-block-start: 1.25rem;
-  }
-
-  .clip-body .error[role="alert"] {
-    margin-block-start: 1.25rem;
   }
 
   /* A timeline's share page. */

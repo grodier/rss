@@ -1,5 +1,5 @@
 /* Settings and the account pages' rows, the Reading form, tag checkboxes,
-   an import's progress and rows, and the segmented control. */
+   an import's progress and rows, the segmented control and /clip's card. */
 @layer components {
   /* A segmented control: two or three choices side by side in one
      outlined box, as a button group, a rule between them and the current
@@ -328,6 +328,40 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+    margin-block-start: 1.25rem;
+  }
+
+  /* /clip (#907): the article being clipped as a card, a preview of a
+     page elsewhere, then what the reader can do with it. */
+  .clip-body {
+    padding: 1.25rem 1rem 1.5rem;
+  }
+
+  .clip-card {
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .clip-host {
+    color: var(--text-2);
+    font-size: 0.8125rem;
+  }
+
+  .clip-title {
+    margin-block-start: 0.25rem;
+    color: var(--text);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .clip-status {
+    margin-block-start: 1.25rem;
+  }
+
+  .clip-body .error[role="alert"] {
     margin-block-start: 1.25rem;
   }
 

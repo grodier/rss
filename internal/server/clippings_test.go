@@ -126,6 +126,19 @@ func TestClipHandler(t *testing.T) {
 		}
 	})
 
+	t.Run("a Paper Round link is a 400 with its own error", func(t *testing.T) {
+		store := &fakeClippingStore{}
+		s := newTestServerConfig(t, Config{Port: 4000, Env: "development", BaseURL: "https://paperround.app"}, Services{ClippingService: store})
+		rr, _ := serveClip(t, s, s.clipHandler, "/clip?url="+url.QueryEscape("https://www.paperround.app/articles/x"), nil, "")
+		if rr.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", rr.Code)
+		}
+		assertContains(t, rr.Body.String(), `<p class="error" id="url-error">That&#39;s a Paper Round link. Clip the article&#39;s own address instead.</p>`)
+		if len(store.found) != 0 {
+			t.Error("Find called, want not")
+		}
+	})
+
 	t.Run("a new link shows it with the buttons", func(t *testing.T) {
 		store := &fakeClippingStore{}
 		s := newTestServerWith(t, Services{ClippingService: store})
@@ -269,6 +282,19 @@ func TestClipCreateHandler(t *testing.T) {
 			`<p class="error" id="url-error">Enter a web address, like https://example.com/article.</p>`,
 			`aria-invalid="true"`,
 		)
+		if len(store.added) != 0 {
+			t.Errorf("Add called with %v, want not", store.added)
+		}
+	})
+
+	t.Run("a Paper Round link is a 422", func(t *testing.T) {
+		store := &fakeClippingStore{}
+		s := newTestServerConfig(t, Config{Port: 4000, Env: "development", BaseURL: "https://paperround.app"}, Services{ClippingService: store})
+		rr, _ := serveClip(t, s, s.clipCreateHandler, "/clippings", url.Values{"url": {"paperround.app/feeds"}}, "")
+		if rr.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("status = %d, want 422", rr.Code)
+		}
+		assertContains(t, rr.Body.String(), "That&#39;s a Paper Round link.")
 		if len(store.added) != 0 {
 			t.Errorf("Add called with %v, want not", store.added)
 		}

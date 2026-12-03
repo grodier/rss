@@ -22,7 +22,9 @@
     border-radius: 6px;
   }
 
-  .reader-meta a {
+  /* The feed's name, or a clipping's site (a link, or an unknown host's
+     span); a clipping's scissors keep their muted color (rows.css). */
+  .reader-meta :is(a:not(.clip-mark), span:not(.avatar)) {
     color: var(--text);
     font-weight: 650;
     text-decoration: none;
@@ -30,21 +32,6 @@
 
   .reader-meta a:hover {
     text-decoration: underline;
-  }
-
-  /* A clipping's unknown host, named like a site, and its clip mark,
-     muted like the row's (rows.css). */
-  .reader-meta > span:not(.avatar) {
-    color: var(--text);
-    font-weight: 650;
-  }
-
-  .reader-meta a.clip-mark {
-    color: var(--text-3);
-  }
-
-  .reader-meta a.clip-mark:hover {
-    color: var(--text);
   }
 
   .reader-dateline {

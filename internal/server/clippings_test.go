@@ -515,8 +515,8 @@ func TestClippingsPage(t *testing.T) {
 		assertContains(t, body,
 			`<div class="flash">Added to Clippings.</div>`,
 			`href="/feeds/`+testFeedID+`/edit?return_to=/clippings"`,
-			`<a class="article-feed" href="/sites/`+testSiteID+`">Known Site</a>`,
-			`<span class="article-feed">unknown.example</span>`,
+			`<a class="clip-source-name" href="/sites/`+testSiteID+`">Known Site</a>`,
+			`<span class="clip-source-name">unknown.example</span>`,
 			`rel="next" href="/clippings?before=`,
 		)
 		first, second := strings.Index(body, "Clipping 1<"), strings.Index(body, "Clipping 2<")
@@ -647,6 +647,7 @@ func TestArticleRowClippingSource(t *testing.T) {
 	s := newTestServer(t)
 	ts := s.templates["timeline.html"]
 	published := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+	clipped := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 	known := rss.Site{ID: testSiteID, Host: "known.example", Title: "Known Site"}
 	tests := []struct {
 		name   string
@@ -656,23 +657,24 @@ func TestArticleRowClippingSource(t *testing.T) {
 	}{
 		{
 			"a known site",
-			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://known.example/a"}, Feed: clippingsSub.Feed, Clip: &clipSource{Site: known, Host: "known.example"}},
+			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://known.example/a", CreatedAt: clipped}, Feed: clippingsSub.Feed, Clip: &clipSource{Site: known, Host: "known.example"}},
 			[]string{
-				`<a class="article-feed" href="/sites/` + testSiteID + `">Known Site</a>`,
-				`<a class="clip-mark" href="/clippings" title="In Clippings">`,
+				`<span class="article-feed clip-source"><a class="clip-source-name" href="/sites/` + testSiteID + `">Known Site</a> <a class="clip-mark" href="/clippings" title="In Clippings">`,
 				`avatar tone-`,
+				// No published date: the time is when it was clipped.
+				`<time data-local datetime="2026-11-30T12:00:00Z">`,
 			},
 			[]string{`href="/feeds/` + testFeedID + `"`, ">Clippings</a>"},
 		},
 		{
 			"an unknown host, dated",
-			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://www.unknown.example/a", PublishedAt: published}, Feed: clippingsSub.Feed, Clip: &clipSource{Host: "unknown.example"}},
+			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://www.unknown.example/a", PublishedAt: published, CreatedAt: clipped}, Feed: clippingsSub.Feed, Clip: &clipSource{Host: "unknown.example"}},
 			[]string{
-				`<span class="article-feed">unknown.example</span>`,
-				`<a class="clip-mark" href="/clippings" title="In Clippings">`,
-				`<span class="visually-hidden">In Clippings</span></a><span aria-hidden="true">·</span><time`,
+				`<span class="clip-source-name">unknown.example</span> <a class="clip-mark" href="/clippings" title="In Clippings">`,
+				// Its own date, not when it was clipped.
+				`<time data-local datetime="2026-11-02T09:00:00Z">`,
 			},
-			[]string{`href="/sites/`, `href="/feeds/`},
+			[]string{`href="/sites/`, `href="/feeds/`, "2026-11-30T12:00:00Z"},
 		},
 		{
 			"a known site's icon",
@@ -683,14 +685,15 @@ func TestArticleRowClippingSource(t *testing.T) {
 		{
 			"on /clippings, no clip mark",
 			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://known.example/a"}, Feed: clippingsSub.Feed, OnClippings: true, Clip: &clipSource{Site: known, Host: "known.example"}},
-			[]string{`<a class="article-feed" href="/sites/` + testSiteID + `">Known Site</a>`},
+			[]string{`<span class="article-feed clip-source"><a class="clip-source-name" href="/sites/` + testSiteID + `">Known Site</a></span>`},
 			[]string{"clip-mark"},
 		},
 		{
 			"a web feed's row",
-			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://known.example/a"}, Feed: rss.Feed{ID: "feed-9", Title: "A Feed"}},
+			articleRow{Article: rss.Article{ID: "a1", Title: "T", URL: "https://known.example/a", CreatedAt: clipped}, Feed: rss.Feed{ID: "feed-9", Title: "A Feed"}},
 			[]string{`<a class="article-feed" href="/feeds/feed-9">A Feed</a>`},
-			[]string{"clip-mark", `href="/sites/`},
+			// An undated feed article still shows no time.
+			[]string{"clip-mark", `href="/sites/`, "<time"},
 		},
 	}
 	for _, tt := range tests {
@@ -755,7 +758,7 @@ func TestArticleHandlerClipping(t *testing.T) {
 		{"an unknown host", "https://www.unknown.example/a", []string{`<span>unknown.example</span>`}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := articleServer(t, rss.Article{Title: "A clipping", URL: tt.url}, nil, nil, nil)
+			s := articleServer(t, rss.Article{Title: "A clipping", URL: tt.url, CreatedAt: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)}, nil, nil, nil)
 			s.services.FeedService = &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
 				return clippingsSub.Feed, nil
 			}}
@@ -771,7 +774,15 @@ func TestArticleHandlerClipping(t *testing.T) {
 			}
 			body := rr.Body.String()
 			assertContains(t, body, tt.want...)
-			assertContains(t, body, `<a class="clip-mark" href="/clippings" title="In Clippings">`)
+			assertContains(t, body,
+				`<a class="clip-mark" href="/clippings" title="In Clippings">`,
+				// No date of its own, and no text: when it was clipped, and
+				// the site as the way to read it.
+				`Clipped <time data-local datetime="2026-11-30T12:00:00Z">`,
+				"We couldn't get this article's text from its page, so read it on",
+				`class="btn btn-truncate btn-primary"`,
+			)
+			assertNotContains(t, body, "no text in its feed")
 			assertNotContains(t, body, `href="/feeds/`+testFeedID+`"`)
 		})
 	}

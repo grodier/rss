@@ -81,9 +81,15 @@ func clipSiteKey(a rss.Article) string {
 	return discovery.SiteKey(u)
 }
 
-// IsClipping reports whether the row's article is a clipping.
-func (r articleRow) IsClipping() bool {
-	return r.Clip != nil
+// When is the time the row's kicker shows: the article's published date,
+// else, for a clipping, when it was clipped (#908), which is also where it
+// sits in the timeline; zero for any other undated article. A page's own
+// date, which enrichment could read, is in docs/backlog.md (#909).
+func (r articleRow) When() time.Time {
+	if r.Article.PublishedAt.IsZero() && r.Clip != nil {
+		return r.Article.CreatedAt
+	}
+	return r.Article.PublishedAt
 }
 
 // SourceName is the name the row's kicker gives its source: a clipping's

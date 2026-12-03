@@ -451,7 +451,8 @@ It can't be unfollowed (`feedUnsubscribeHandler` and `feedUnfollowHandler` answe
 My feeds starts with a Clippings row (`clippingsRow`), before the first clip too, above the kinds, outside the search, the site groups and the kinds' counts: `feedsHandler` takes the Clippings subscription out of the list.
 `/clip` names its way up, Clippings, above its heading (the `way-up` partial, the head's kicker).
 
-A clipping is named by where it's from, not by Clippings, in its row on every page that lists it and on its article page: the site its address keys to (`discovery.SiteKey`) when Paper Round knows one, with that site's icon and a link to its page, else its host as plain text, with a scissors mark that links to `/clippings` (left out on `/clippings`).
+A clipping is named by where it's from, not by Clippings, in its row on every page that lists it and on its article page: the site its address keys to (`discovery.SiteKey`) when Paper Round knows one, with that site's icon and a link to its page, else its host as plain text, with a scissors mark after the name that links to `/clippings` (left out on `/clippings`); its time is its own date, else when it was clipped (`articleRow.When`; "Clipped …" on its article page), which is where it sits in the timeline.
+A clipping with no text and no description says so on its article page and makes Read on its site the primary button.
 `fillIcons` (`rows.go`) resolves a page's clippings together: their keys in one `SiteRepository.GetByHosts` (the `sites` host index), then their icons with the feeds'; the list queries are unchanged.
 
 **Start at:**

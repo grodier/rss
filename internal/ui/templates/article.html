@@ -32,10 +32,14 @@
         {{- /* A post (the feed gave no title) has no headline of its own: its
              heading names it for the outline without repeating its text. */}}
         {{if .Article.Untitled}}<h1 class="visually-hidden">Post by {{or .Feed.Title .Feed.Url}}</h1>{{else}}<h1>{{.Article.DisplayTitle}}</h1>{{end}}
-        {{if or .Article.Authors (not .Article.PublishedAt.IsZero)}}<p class="reader-dateline">
+        {{- /* A clipping without a date of its own says when it was clipped
+             (#908), as its row does. */}}
+        {{$clipped := and .Clip .Article.PublishedAt.IsZero}}
+        {{if or .Article.Authors (not .Article.PublishedAt.IsZero) $clipped}}<p class="reader-dateline">
           {{- with .Article.Byline}}<span class="reader-byline">By {{.}}</span>{{end}}
-          {{- if and .Article.Authors (not .Article.PublishedAt.IsZero)}} <span aria-hidden="true">·</span> {{end}}
+          {{- if and .Article.Authors (or (not .Article.PublishedAt.IsZero) $clipped)}} <span aria-hidden="true">·</span> {{end}}
           {{- if not .Article.PublishedAt.IsZero}}{{if .Article.PublishedDateOnly}}{{template "local-day" .Article.PublishedAt}}{{else}}{{template "local-time" .Article.PublishedAt}}{{end}}{{end -}}
+          {{- if $clipped}}Clipped {{template "local-time" .Article.CreatedAt}}{{end -}}
         </p>{{end}}
         {{- /* The article's actions (partials/save_button.html), then a
              newsletter's Reply by email, an icon button like them. */}}
@@ -103,6 +107,10 @@
         <template data-code-copy><button class="code-copy" type="button" aria-label="Copy code">{{template "icon-copy"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button></template>
         {{else if .Article.PageDescription}}
         <div class="article-body"><p>{{.Article.PageDescription}}</p></div>
+        {{else if .Clip}}
+        {{- /* A clipping whose page gave no description: the site is where
+             to read it, so its button is the primary one (#908). */}}
+        <p class="empty">We couldn't get this article's text from its page, so read it on {{.ReadOn}}.</p>
         {{else}}
         <p class="empty">This article has no text in its feed.</p>
         {{end}}
@@ -112,7 +120,7 @@
              internal one, which has no page to name. */}}
         <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
         {{else}}
-        <p class="reader-foot"><a class="btn btn-truncate" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
+        <p class="reader-foot"><a class="btn btn-truncate{{if and .Clip (not .Body) (not .Article.PageDescription)}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
         {{end}}
       </article>
     </main>

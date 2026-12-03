@@ -57,10 +57,30 @@
     text-decoration: underline;
   }
 
-  /* A clipping's mark (article_row.html), beside its time: scissors in the
-     muted color, like a newsletter's envelope, linking to /clippings. */
+  /* A clipping's source in the kicker (article_row.html), like a
+     newsletter's name: the site's name is cut, never the scissors after
+     it, which are muted and link to /clippings. Two links, so the name
+     draws its own underline. */
+  .clip-source {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3em;
+  }
+
+  .clip-source-name {
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+  }
+
+  a.clip-source-name:hover {
+    text-decoration: underline;
+  }
+
   .clip-mark {
     display: inline-flex;
+    flex: none;
     align-self: center;
     color: var(--text-3);
   }
@@ -72,7 +92,6 @@
   .clip-mark .icon {
     inline-size: 1.1em;
     block-size: 1.1em;
-    stroke-width: 1.75;
   }
 
   /* A newsletter's name in the kicker (article_row.html): the name is cut,

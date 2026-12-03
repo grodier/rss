@@ -25,8 +25,7 @@
           {{if or .Follow.Following .Feed.GoneAt.IsZero}}
           <div class="head-actions">
             {{if .Follow.Following}}<a class="btn btn-sm" href="/feeds/{{.Feed.ID}}/edit?return_to=/feeds/{{.Feed.ID}}">Edit</a>{{end}}
-            {{- /* Clippings can't be unfollowed (#907). */}}
-            {{if not .Feed.IsClippings}}{{template "follow-form" .Follow}}{{end}}
+            {{template "follow-form" .Follow}}
           </div>
           {{end}}
         </div>

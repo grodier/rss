@@ -444,16 +444,25 @@ It matches the link by canonical URL (`ingest.CanonicalURL`) against what the re
 `Add`, in one transaction: makes the reader's Clippings feed and its subscription on their first clip (`clippingsFeed`: kind `clippings`, owned, on the internal site `clippings`, URL `clippings:<owner id>`, one per reader by `feeds_owner_clippings`) and locks it; checks `Find` again; then saves the article through `savePlacedArticles` with `placeAsNews` and no published date, so it's placed at now, at the top of the timeline (with each looking follower's position raised as for any news), and its `external_id` is its canonical URL; a copy of an article in another feed is flagged `has_copies` as usual.
 Its title is the `title` given, else the address without its scheme (`rss.ClipTitle`), so it never reads as untitled; its page is queued for enrichment at priority -1 (`enrichPriorityClipping`), before new arrivals, and `SavePage` replaces the title with the page's (see "Article enrichment").
 A clipping is then an ordinary article of an owned feed: private like a newsletter's (see "Owned feeds are private" in architecture.md), in Home, timelines, Saved and Starred, with read state, Share and tags.
-The Clippings feed's page has Edit but no Follow, Following or Refresh; it can't be unfollowed (`feedUnsubscribeHandler` and `feedUnfollowHandler` answer 404) or renamed (Edit subscription shows only Tags and ignores a posted name).
+Clippings has one page, `/clippings` (#908, `clippingsHandler`), and `/feeds/{id}` of the reader's Clippings feed redirects there (303), so links built from a feed ID (Edit subscription's return, "Also in") arrive at it.
+It has a feed page's head with Edit (its tags) once the feed exists, then Add a link, which posts to `POST /clippings` with `return_to=/clippings`: `clipCreateHandler` comes back to that local path (`httpserve.SafeReturnPath`) with its flash, while a refused address or a link the reader already has goes to `/clip`, which explains it.
+Below it, the clippings through the feed page's `ListByFeed` and paging, in the order clipped, since clippings have no published date; before the first clip the reader has no Clippings feed (`ClippingRepository.Feed` answers `ErrNoRecord`), and the page is the empty state under Add a link.
+It can't be unfollowed (`feedUnsubscribeHandler` and `feedUnfollowHandler` answer 404) or renamed (Edit subscription shows only Tags and ignores a posted name).
+My feeds starts with a Clippings row (`clippingsRow`), before the first clip too, above the kinds, outside the search, the site groups and the kinds' counts: `feedsHandler` takes the Clippings subscription out of the list.
+`/clip` names its way up, Clippings, above its heading (the `way-up` partial, the head's kicker).
+
+A clipping is named by where it's from, not by Clippings, in its row on every page that lists it and on its article page: the site its address keys to (`discovery.SiteKey`) when Paper Round knows one, with that site's icon and a link to its page, else its host as plain text, with a scissors mark that links to `/clippings` (left out on `/clippings`).
+`fillIcons` (`rows.go`) resolves a page's clippings together: their keys in one `SiteRepository.GetByHosts` (the `sites` host index), then their icons with the feeds'; the list queries are unchanged.
 
 **Start at:**
 
-1. `internal/server/clippings.go` (`clipHandler`, `clipCreateHandler`, `parseClipURL`) and `clip.html`.
+1. `internal/server/clippings.go` (`clipHandler`, `clipCreateHandler`, `parseClipURL`, `clippingsHandler`), `clip.html` and `clippings.html`.
 2. `internal/psql/clippings.go` (`ClippingRepository.Add`, `Find`, `clippingsFeed`), and `savePlacedArticles` (`articles.go`).
 3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`).
-4. The feed's page: `IsClippings` in `feed.html` and `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
+4. `feedHandler`'s redirect, `feedsHandler`'s `clippingsRow` and `feeds.html`, `IsClippings` in `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
+5. A clipping's source: `clipSource` and `fillIcons` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`.
 
-**Tests:** `internal/server/clippings_test.go`; `internal/psql/clippings_test.go`, `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
+**Tests:** `internal/server/clippings_test.go`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
 
 **Why:** "Clippings" in decisions.md.
 

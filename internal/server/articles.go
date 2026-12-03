@@ -140,6 +140,9 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		// Reply is Reply by email's mailto: link, for a newsletter whose
 		// Reply-To parses; "" for none.
 		Reply string
+		// Clip is a clipping's source, which the header names in place of
+		// Clippings (#908), as its row does; nil for any other article.
+		Clip  *clipSource
 		Debug *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
@@ -161,7 +164,11 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		data.ShareURL = article.CanonicalURL
 	}
-	if !feed.IsOwned() { // its internal site has no icon to look up
+	if feed.IsClippings() {
+		row := []articleRow{{Article: article, Feed: feed}}
+		s.fillIcons(r, row)
+		data.Clip = row[0].Clip
+	} else if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
 	}
 

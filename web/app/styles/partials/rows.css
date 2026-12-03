@@ -53,8 +53,26 @@
     white-space: nowrap;
   }
 
-  .article-feed:hover {
+  a.article-feed:hover {
     text-decoration: underline;
+  }
+
+  /* A clipping's mark (article_row.html), beside its time: scissors in the
+     muted color, like a newsletter's envelope, linking to /clippings. */
+  .clip-mark {
+    display: inline-flex;
+    align-self: center;
+    color: var(--text-3);
+  }
+
+  .clip-mark:hover {
+    color: var(--text);
+  }
+
+  .clip-mark .icon {
+    inline-size: 1.1em;
+    block-size: 1.1em;
+    stroke-width: 1.75;
   }
 
   /* A newsletter's name in the kicker (article_row.html): the name is cut,

@@ -32,6 +32,21 @@
     text-decoration: underline;
   }
 
+  /* A clipping's unknown host, named like a site, and its clip mark,
+     muted like the row's (rows.css). */
+  .reader-meta > span:not(.avatar) {
+    color: var(--text);
+    font-weight: 650;
+  }
+
+  .reader-meta a.clip-mark {
+    color: var(--text-3);
+  }
+
+  .reader-meta a.clip-mark:hover {
+    color: var(--text);
+  }
+
   .reader-dateline {
     margin-block-start: 0.5rem;
     color: var(--text-2);

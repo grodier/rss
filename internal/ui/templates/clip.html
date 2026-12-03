@@ -19,7 +19,10 @@
       {{end}}
 
       <header class="page-head">
-        <h1>Clip a link</h1>
+        <div>
+          {{template "way-up" (wayUp "/clippings" "Clippings")}}
+          <h1>Clip a link</h1>
+        </div>
       </header>
 
       {{with .Clip}}

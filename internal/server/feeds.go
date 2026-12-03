@@ -143,6 +143,13 @@ type kindLink struct {
 	Current    bool
 }
 
+// clippingsRow is My feeds' first row, Clippings (#908), in every kind
+// and sort: before the reader's first clip too, since that's where they
+// learn they can.
+type clippingsRow struct {
+	Sub *rss.Subscription // the reader's Clippings; nil before their first clip
+}
+
 // myFeedFilter is the text My feeds' search matches for sub (myFeed.Filter):
 // for an owned feed, a newsletter's sender's address in place of the
 // internal site.
@@ -183,6 +190,16 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
+	// Clippings is the row above the page's kinds and lists (#908), not
+	// one of its feeds: it's in no kind or site group, and not counted.
+	clippings := clippingsRow{}
+	subs = slices.DeleteFunc(subs, func(sub rss.Subscription) bool {
+		if sub.Feed.IsClippings() {
+			clippings.Sub = &sub
+			return true
+		}
+		return false
+	})
 	total := len(subs)
 
 	// The kinds the user follows, over all their feeds, then only the
@@ -307,6 +324,7 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		Nav              navData
+		Clippings        clippingsRow
 		Sites            []siteSubscriptions
 		Icons            map[string]string
 		Flash            string
@@ -340,6 +358,7 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		Here string
 	}{
 		Nav:              s.nav(r, "feeds"),
+		Clippings:        clippings,
 		Sites:            sites,
 		Icons:            s.pageIcons(r, siteIDs),
 		Flash:            s.sessionManager.PopString(r.Context(), "flash"),
@@ -387,6 +406,13 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 
 	feed, ok := s.visibleFeed(w, r)
 	if !ok {
+		return
+	}
+	// The reader's Clippings has one page, /clippings (#908), so links
+	// built from its ID arrive there too. visibleFeed has already answered
+	// 404 for another reader's.
+	if feed.IsClippings() {
+		http.Redirect(w, r, "/clippings", http.StatusSeeOther)
 		return
 	}
 

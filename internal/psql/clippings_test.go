@@ -287,3 +287,30 @@ func TestFeedsOwnedKindCheck(t *testing.T) {
 		t.Error("a second Clippings feed for one reader was inserted")
 	}
 }
+
+func TestClippingRepositoryFeed(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewClippingRepository(db)
+
+	user := newTestUser(t, db)
+	if _, err := repo.Feed(t.Context(), user); !errors.Is(err, rss.ErrNoRecord) {
+		t.Fatalf("Feed before the first clip: err = %v, want ErrNoRecord", err)
+	}
+	if _, _, err := repo.Add(t.Context(), user, clipURL(t), "First"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	feed, err := repo.Feed(t.Context(), user)
+	if err != nil {
+		t.Fatalf("Feed: %v", err)
+	}
+	if !feed.IsClippings() || feed.OwnerID != user || feed.Url != "clippings:"+user {
+		t.Errorf("Feed = %+v, want the reader's Clippings", feed)
+	}
+
+	// Another reader's Clippings is never theirs.
+	other := newTestUser(t, db)
+	if _, err := repo.Feed(t.Context(), other); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("another reader's Feed: err = %v, want ErrNoRecord", err)
+	}
+}

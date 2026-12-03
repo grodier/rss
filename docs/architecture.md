@@ -188,9 +188,10 @@ The routes email links open (`/signup`, `/confirm-email`, `/email-change`, `/wai
 | `GET /.well-known/change-password` | no | 302 to `/settings/password`, for password managers |
 | `GET /saved` | yes | Saved articles, with `?q=` search |
 | `GET /clip` | yes | Clip a link: with `?url=` (and `title`), the article and whether the reader has it; else a form for an address |
-| `POST /clippings` | yes | Add a link to the reader's Clippings (`save=1` saves it too), then 303 to `/clip?url=` |
+| `POST /clippings` | yes | Add a link to the reader's Clippings (`save=1` saves it too), then 303 to `/clip?url=`, or to a local `return_to` (`/clippings`' Add a link) |
+| `GET /clippings` | yes | The reader's Clippings, newest clipped first, with Add a link; `before` pages |
 | `GET /feeds` | yes | My feeds; `sort=updated` and the search `q` |
-| `GET /feeds/{id}` | yes | Feed page; queues a refresh if the feed is stale |
+| `GET /feeds/{id}` | yes | Feed page; queues a refresh if the feed is stale; the reader's Clippings is a 303 to `/clippings` |
 | `POST /feeds/{id}/refresh`, `/subscribe`, `/unsubscribe` | yes | Refresh now; subscribe; unsubscribe (a subscription with a name or tags redirects to `/unfollow` unless `confirm=true`) |
 | `GET /feeds/{id}/unfollow` | yes | The confirmation before unfollowing a subscription with a name or tags |
 | `GET, POST /feeds/{id}/edit` | yes | Edit subscription: name and tags (and Unfollow) |

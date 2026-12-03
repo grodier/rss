@@ -103,8 +103,10 @@ func (s *Server) router() http.Handler {
 			r.Post("/timelines/{id}/share/new-link", s.timelineNewLinkHandler)
 			r.Post("/timeline/seen", s.timelineSeenHandler)
 			r.Get("/saved", s.savedHandler)
-			// Clippings (#907): /clip shows a link, POST /clippings adds it.
+			// Clippings (#907, #908): /clip shows a link, POST /clippings
+			// adds it, and /clippings lists them.
 			r.Get("/clip", s.clipHandler)
+			r.Get("/clippings", s.clippingsHandler)
 			r.Post("/clippings", s.clipCreateHandler)
 			r.Get("/articles/{id}", s.articleHandler)
 			r.Post("/articles/{id}/read", s.articleReadHandler)

@@ -19,6 +19,27 @@
         <a class="btn btn-sm" href="/tags">Tags</a>
       </header>
 
+      {{- /* Clippings, first and outside the kinds and the search (#908):
+           a feed row linking to /clippings, there before the first clip,
+           with Edit (its tags) once there's a feed to edit. */}}
+      {{with .Clippings}}
+      <ul class="clippings-row" role="list">
+        <li class="feed-row my-feed">
+          {{template "avatar" (avatar "clippings" "Clippings" "")}}
+          <div>
+            <a class="feed-row-title" href="/clippings">Clippings</a>
+            {{with .Sub}}{{with .Tags}}<p class="feed-tags">{{range .}}<a href="/tags/{{.ID}}">{{.Name}}</a>{{end}}</p>{{end}}{{end}}
+            {{if and .Sub (not .Sub.LatestArticleAt.IsZero)}}
+            <p>Latest clip {{template "since-date" .Sub.LatestArticleAt}}</p>
+            {{else}}
+            <p>Articles you clip from the web</p>
+            {{end}}
+          </div>
+          {{with .Sub}}<a class="row-icon-btn" href="/feeds/{{.Feed.ID}}/edit?return_to={{$.ReturnTo}}" aria-label="Edit Clippings" title="Edit">{{template "icon-edit"}}</a>{{end}}
+        </li>
+      </ul>
+      {{end}}
+
       {{/* One kind of feed at a time, when the reader follows two or more
            kinds (feedsHandler). Each tab is its own URL, so this is
            navigation, as a Discover section's tabs are; timeline-tabs.css

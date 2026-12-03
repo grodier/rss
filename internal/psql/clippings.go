@@ -26,6 +26,18 @@ func (r *ClippingRepository) Find(ctx context.Context, userID, canonicalURL stri
 	return findClip(ctx, r.DB, userID, canonicalURL)
 }
 
+// Feed returns userID's Clippings feed, or rss.ErrNoRecord before their
+// first clip.
+func (r *ClippingRepository) Feed(ctx context.Context, userID string) (rss.Feed, error) {
+	feed, err := scanFeed(r.DB.QueryRowContext(ctx, `SELECT `+feedColumns+`
+		FROM feeds
+		WHERE owner_id = $1 AND kind = 'clippings'`, userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.Feed{}, rss.ErrNoRecord
+	}
+	return feed, err
+}
+
 // findClip is Find on q. Only a reader's own subscriptions are searched,
 // so another reader's Clippings never match: its one follower is its
 // owner.

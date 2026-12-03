@@ -1,12 +1,14 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"github.com/grodier/rss/internal/discovery"
+	"github.com/grodier/rss/internal/httpserve"
 	"github.com/grodier/rss/internal/ingest"
 	"github.com/grodier/rss/internal/ratelimit"
 	"github.com/grodier/rss/internal/rss"
@@ -17,9 +19,12 @@ import (
 // clipForm is what /clip's form and its confirmation post to POST
 // /clippings.
 type clipForm struct {
-	URL                 string `form:"url"`
-	Title               string `form:"title"`
-	Save                bool   `form:"save"` // "Add and save"
+	URL   string `form:"url"`
+	Title string `form:"title"`
+	Save  bool   `form:"save"` // "Add and save"
+	// ReturnTo is where a new clipping sends the reader back to, in place
+	// of /clip: /clippings, from its "Add a link" (#908).
+	ReturnTo            string `form:"return_to"`
 	validator.Validator `form:"-"`
 }
 
@@ -119,8 +124,10 @@ func (s *Server) clipHandler(w http.ResponseWriter, r *http.Request) {
 
 // clipCreateHandler adds the posted address to the reader's Clippings
 // (and to Saved, for "Add and save"), then sends them back to /clip for
-// it, which says it's in their Clippings. A link they already have isn't
-// added again: the same redirect, without a flash, says where it is. Each
+// it, which says it's in their Clippings, or to the local return_to with
+// the same flash (/clippings' "Add a link"). A link they already have isn't
+// added again: /clip for it, without a flash, says where it is, wherever
+// it was posted from. Each
 // reader may clip clipLimiter's allowance, since each clip costs a page
 // fetch.
 func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +173,81 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 		flash = "Added to Clippings and saved."
 	}
 	s.sessionManager.Put(r.Context(), "flash", flash)
-	http.Redirect(w, r, back, http.StatusSeeOther)
+	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, back), http.StatusSeeOther)
+}
+
+// clippingsPageSize is how many clippings /clippings shows at a time, as
+// a feed's page does.
+const clippingsPageSize = feedPageSize
+
+// clippingsHandler shows /clippings (#908): "Add a link", then the
+// reader's clippings, newest clipped first, a page at a time, each named
+// by its site. Before their first clip they have no Clippings feed
+// (ClippingStore.Feed), and the page's empty state says what it's for.
+// It's the Clippings feed's one page: /feeds/{id} redirects here.
+func (s *Server) clippingsHandler(w http.ResponseWriter, r *http.Request) {
+	before, err := decodeCursor(r.URL.Query().Get("before"))
+	if err != nil {
+		s.errorHTML(w, r, http.StatusBadRequest, "Bad request", "That link to older clippings isn't valid.")
+		return
+	}
+	userID, _ := s.authenticatedUserID(r)
+	feed, err := s.services.ClippingService.Feed(r.Context(), userID)
+	if err != nil && !errors.Is(err, rss.ErrNoRecord) {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+
+	var rows []articleRow
+	next := ""
+	if feed.ID != "" {
+		// A Clippings feed's order is the order clipped: its articles have
+		// no published date (ClippingRepository.Add).
+		articles, err := s.services.ArticleService.ListByFeed(r.Context(), feed.ID, before, clippingsPageSize+1)
+		if err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		if len(articles) > clippingsPageSize {
+			articles = articles[:clippingsPageSize]
+			last := articles[len(articles)-1]
+			next = encodeCursor(rss.ArticleCursor{At: last.FeedSortAt(), ID: last.ID})
+		}
+		rows = make([]articleRow, len(articles))
+		for i, a := range articles {
+			rows[i] = articleRow{Article: a, Feed: feed, OnClippings: true, ReturnTo: r.URL.RequestURI()}
+		}
+		for _, fill := range []func(context.Context, string, []articleRow) error{s.fillRead, s.fillSaved, s.fillStarred} {
+			if err := fill(r.Context(), userID, rows); err != nil {
+				s.serverErrorHTML(w, r, err)
+				return
+			}
+		}
+		s.fillIcons(r, rows)
+		s.fillDebug(r, rows)
+		if before.IsZero() {
+			markFirstImageEager(rows)
+		}
+	}
+
+	data := struct {
+		Nav    navData
+		Flash  string
+		Feed   rss.Feed // zero before the first clip
+		Rows   []articleRow
+		Before bool
+		Next   string
+	}{
+		Nav:    s.nav(r, "feeds"),
+		Flash:  s.sessionManager.PopString(r.Context(), "flash"),
+		Feed:   feed,
+		Rows:   rows,
+		Before: !before.IsZero(),
+		Next:   next,
+	}
+	if err := s.renderHTML(w, http.StatusOK, "clippings.html", data); err != nil {
+		s.serverErrorHTML(w, r, err)
+	}
 }
 
 func (s *Server) renderClip(w http.ResponseWriter, r *http.Request, status int, data clipData) {

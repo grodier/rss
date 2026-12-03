@@ -1,6 +1,9 @@
 {{define "article-row"}}
 <article class="article-row{{if .Read}} read{{end}}" id="article-{{.Article.ID}}">
-  {{if and .Feed.ID (not .NoAvatar)}}{{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) .Icon)}}{{end}}
+  {{- /* A clipping is named by its site, else its host (rows.go,
+       clipSource), with that site's avatar, not its feed's: every clipping
+       is in Clippings (#908). */}}
+  {{if .Clip}}{{template "avatar" (avatar .Clip.AvatarID .Clip.Name .Clip.Icon)}}{{else if and .Feed.ID (not .NoAvatar)}}{{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) .Icon)}}{{end}}
   <div class="article-main">
     {{- /* The kicker: the feed, then the time and the authors, which stay on
          one line together (under the feed's name on phones). */}}
@@ -8,8 +11,14 @@
     <p class="article-meta">
       {{- /* A newsletter's name is cut before its envelope, which stays
            (rows.css, .newsletter-name). */}}
-      {{if .Feed.ID}}<a class="article-feed" href="/feeds/{{.Feed.ID}}">{{if .Feed.IsNewsletter}}<span class="newsletter-name"><span class="newsletter-name-text">{{or .Feed.Title .Feed.Url}}</span> {{template "newsletter-mark"}}</span>{{else}}{{or .Feed.Title .Feed.Url}}{{end}}</a>{{end}}
-      {{if or $dated $byline}}{{if .Feed.ID}}<span aria-hidden="true">·</span>{{end}}<span class="article-when">
+      {{- /* A clipping's site links to its page; an unknown host is plain
+           text. Its clip mark, beside the time, links to /clippings, except
+           there. */}}
+      {{$mark := and .Clip (not .OnClippings)}}
+      {{if .Clip}}{{if .Clip.Site.ID}}<a class="article-feed" href="/sites/{{.Clip.Site.ID}}">{{.Clip.Name}}</a>{{else}}<span class="article-feed">{{.Clip.Name}}</span>{{end}}
+      {{- else if .Feed.ID}}<a class="article-feed" href="/feeds/{{.Feed.ID}}">{{if .Feed.IsNewsletter}}<span class="newsletter-name"><span class="newsletter-name-text">{{or .Feed.Title .Feed.Url}}</span> {{template "newsletter-mark"}}</span>{{else}}{{or .Feed.Title .Feed.Url}}{{end}}</a>{{end}}
+      {{if or $dated $byline $mark}}{{if or .Feed.ID .Clip}}<span aria-hidden="true">·</span>{{end}}<span class="article-when">
+        {{- if $mark}}<a class="clip-mark" href="/clippings" title="In Clippings">{{template "icon-clip"}}<span class="visually-hidden">In Clippings</span></a>{{if or $dated $byline}}<span aria-hidden="true">·</span>{{end}}{{end}}
         {{- if $dated}}{{if .Article.PublishedDateOnly}}{{template "local-day" .Article.PublishedAt}}{{else}}{{template "local-time" .Article.PublishedAt}}{{end}}{{end}}
         {{- if and $dated $byline}}<span aria-hidden="true">·</span>{{end}}
         {{- with $byline}}<span class="article-author"{{if gt (len $.Article.Authors) 2}} title="{{$.Article.Byline}}"{{end}}>{{.}}</span>{{end -}}
@@ -25,7 +34,7 @@
         {{- /* A post (its feed gave no title): its text is the row's main
              content and the link's name, under a hidden heading that keeps
              the row in the headings list. */}}
-        <h3 class="visually-hidden">Post{{if .Feed.ID}} by {{or .Feed.Title .Feed.Url}}{{end}}</h3>
+        <h3 class="visually-hidden">Post{{if or .Feed.ID .Clip}} by {{.SourceName}}{{end}}</h3>
         <p class="article-post"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayExcerpt}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</p>
         {{- else}}
         <h3 class="article-title"><a href="/articles/{{.Article.ID}}">{{.Article.DisplayTitle}}</a>{{if .Read}}<span class="visually-hidden"> (read)</span>{{end}}</h3>

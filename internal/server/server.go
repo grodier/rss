@@ -77,6 +77,9 @@ type SiteStore interface {
 	// MatchForSignup matches the sites named on the waitlist, one result
 	// per candidate in order; see psql.SiteRepository.MatchForSignup.
 	MatchForSignup(ctx context.Context, candidates []string) ([]rss.SignupMatch, error)
+	// GetByHosts returns the sites whose hosts are among hosts, by host,
+	// leaving out the internal sites.
+	GetByHosts(ctx context.Context, hosts []string) (map[string]rss.Site, error)
 }
 
 // UserStore is the user persistence the server depends on.
@@ -464,6 +467,9 @@ type ClippingStore interface {
 	// on their first clip. rss.ErrDuplicateClipping, with the match, when
 	// they already have it.
 	Add(ctx context.Context, userID string, u *url.URL, title string) (articleID string, m rss.ClipMatch, err error)
+	// Feed returns userID's Clippings feed, or rss.ErrNoRecord before
+	// their first clip.
+	Feed(ctx context.Context, userID string) (rss.Feed, error)
 }
 
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The

@@ -16,9 +16,18 @@
 
     <main class="column">
       <article class="reader">
+        {{- /* A clipping names its site as its row does (article_row.html):
+             a known site's name links to its page, a host is plain text,
+             and the clip mark links to /clippings (#908). */}}
         <p class="reader-meta">
+          {{with .Clip}}
+          {{template "avatar" (avatar .AvatarID .Name .Icon)}}
+          {{if .Site.ID}}<a href="/sites/{{.Site.ID}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}
+          <a class="clip-mark" href="/clippings" title="In Clippings">{{template "icon-clip"}}<span class="visually-hidden">In Clippings</span></a>
+          {{else}}
           {{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) (index .Icons .Feed.SiteID))}}
           <a href="/feeds/{{.Feed.ID}}">{{or .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</a>
+          {{end}}
         </p>
         {{- /* A post (the feed gave no title) has no headline of its own: its
              heading names it for the outline without repeating its text. */}}

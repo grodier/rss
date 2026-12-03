@@ -1095,6 +1095,13 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
   Rejected: a form only (nothing confirms the article, and the "already" states would need a layout of their own), and adding as the page opens with an Undo (a GET mustn't write, and the bookmarklet can't carry the session's CSRF token, so it would need this page anyway).
 - **Clippings lives in My feeds, at the top, outside its kinds** (#908): it's a feed the reader has, not something to discover, and it isn't a nav item, since most clips start outside the app.
   It can be tagged but not renamed or unfollowed (#907); leaving it out of Home is a timeline filter's job.
+  The page has two sections, Yours (Clippings, with the scissors for its avatar) and Following (the reader's feeds, with the kinds, search and sort), the owner's pick of seven at #908's checkpoint: a lone row above the kinds looked out of place, and a heading says why it stands apart.
+  Rejected: a pill beside Tags (a second head button, hiding what's in it), a kind tab (every reader who clips would get tabs), a slim line under the head, a section after the feeds (missed below a long list), and the list's first row (inside controls that don't act on it).
+- **A clipping is named by where it's from, not by Clippings** (#908, the owner's pick of three): its site, linking to its site page, else its host as plain text, with scissors after the name, as a newsletter's envelope, that link to `/clippings`; on `/clippings` the scissors are left out.
+  Its time is its own date, else when it was clipped, which is its place in the timeline.
+  Rejected: "Clippings · site" (the name the reader scans for comes second) and the site alone (a clipping looks like a followed feed's).
+- **A clipping with nothing to show says what's happening** (#908): "Getting this article…" while its page is first fetched, checking again by itself, then, if nothing came, that the text couldn't be got, with Read on its site as the primary button, rather than a feed's "no text in its feed".
+- **`/clippings` is a feed page with Add a link**, and `/clip` names Clippings as its way up, the head's kicker (#908), which other pages below a top-level one can share (`docs/backlog.md`).
 - **A clipping's text is extracted when it's clipped, automatically** (#909, the owner's call): a clipping that showed only its description would send the reader to the site, which is what clipping is for avoiding.
   It's one reader's private copy of a page they asked for, as in Instapaper, Pocket and Feedbin, and it's never shown to anyone else (no shared timeline, Atom, Discover, search across readers or the admin).
   Feeds' articles stay as "Enrichment" says: no full text, except on demand (a backlog item).

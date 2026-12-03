@@ -1,0 +1,7 @@
+{{/* A way up from a page below a top-level one (#908): the page above,
+     small, above the page's heading, inside the page head's <div>. It's the
+     head's kicker (shell.css, .head-kicker), not a back link ("No back
+     links in page heads" in docs/decisions.md): it names where the page
+     sits, which the nav doesn't on a phone. Data: a wayUpLink, from wayUp
+     "/clippings" "Clippings". */}}
+{{define "way-up"}}<a class="head-kicker" href="{{.Href}}">{{.Label}}</a>{{end}}

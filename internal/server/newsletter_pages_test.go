@@ -235,7 +235,7 @@ func TestFeedsHandlerNewsletters(t *testing.T) {
 			// address in its title.
 			`<p class="feed-site feed-sender" title="ana@fieldnotes.example">From <span class="sender-address">ana@fieldnotes.example</span></p>`,
 			`From <span class="sender-address">news@dispatch.example</span>`)
-		for _, not := range []string{"<h2>", "/sites/" + newsletterSiteID, "From <a", "sam.k7x2m9@"} {
+		for _, not := range []string{`<h2><a href="/sites/`, "/sites/" + newsletterSiteID, "From <a", "sam.k7x2m9@"} {
 			if strings.Contains(body, not) {
 				t.Errorf("My feeds contains %q: %s", not, body)
 			}

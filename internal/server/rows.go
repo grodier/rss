@@ -1,11 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
+	"github.com/grodier/rss/internal/discovery"
 	"github.com/grodier/rss/internal/rss"
 )
 
@@ -28,6 +31,74 @@ type articleRow struct {
 	// Newsletter marks a row of a newsletter feed's own page, whose Feed is
 	// zero; elsewhere Feed says so (see IsNewsletter).
 	Newsletter bool
+	// Clip is a clipping's source, named in place of its feed, Clippings
+	// (fillSources); nil for any other article.
+	Clip *clipSource
+	// OnClippings marks a row of /clippings, which leaves out the clip
+	// mark: every row there is a clipping.
+	OnClippings bool
+}
+
+// clipSource is where a clipping is from (#908): the site its address
+// keys to (discovery.SiteKey) when Paper Round knows it, else its host.
+type clipSource struct {
+	Site rss.Site // the known site; zero for an unknown host
+	Host string   // the article's host (rss.Article.URLHost)
+	Icon string   // the URL of Site's icon, or "" for its letter
+}
+
+// Name is how the row names the source: the site's name, else the host.
+func (c clipSource) Name() string {
+	if c.Site.ID != "" {
+		return siteName(c.Site)
+	}
+	return c.Host
+}
+
+// AvatarID is what tints the source's avatar: the site's ID, as for its
+// feeds, else the host.
+func (c clipSource) AvatarID() string {
+	return cmp.Or(c.Site.ID, c.Host)
+}
+
+// newClipSource is the source of the clipping a, from sites, the known
+// sites by host (SiteStore.GetByHosts).
+func newClipSource(a rss.Article, sites map[string]rss.Site) *clipSource {
+	src := &clipSource{Host: a.URLHost()}
+	if key := clipSiteKey(a); key != "" {
+		src.Site = sites[key]
+	}
+	return src
+}
+
+// clipSiteKey is the site key of the clipping a's address, "" when it
+// doesn't parse.
+func clipSiteKey(a rss.Article) string {
+	u, err := url.Parse(a.URL)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return discovery.SiteKey(u)
+}
+
+// When is the time the row's kicker shows: the article's published date,
+// else, for a clipping, when it was clipped (#908), which is also where it
+// sits in the timeline; zero for any other undated article. A page's own
+// date, which enrichment could read, is in docs/backlog.md (#909).
+func (r articleRow) When() time.Time {
+	if r.Article.PublishedAt.IsZero() && r.Clip != nil {
+		return r.Article.CreatedAt
+	}
+	return r.Article.PublishedAt
+}
+
+// SourceName is the name the row's kicker gives its source: a clipping's
+// site, else its feed's title.
+func (r articleRow) SourceName() string {
+	if r.Clip != nil {
+		return r.Clip.Name()
+	}
+	return cmp.Or(r.Feed.Title, r.Feed.Url)
 }
 
 // IsNewsletter reports whether the row's article is in a reader's
@@ -51,7 +122,7 @@ func (r articleRow) ShareURL() string {
 // already shows.
 func (r articleRow) Byline() string {
 	authors := r.Article.Authors
-	if r.Feed.ID != "" && len(authors) == 1 && strings.EqualFold(strings.TrimSpace(authors[0]), strings.TrimSpace(r.Feed.Title)) {
+	if r.Feed.ID != "" && len(authors) == 1 && strings.EqualFold(strings.TrimSpace(authors[0]), strings.TrimSpace(r.SourceName())) {
 		return ""
 	}
 	return r.Article.ShortByline()
@@ -72,13 +143,23 @@ func markFirstImageEager(rows []articleRow) {
 	}
 }
 
-// fillIcons sets Icon on each row whose feed's site has an icon. Icons are
-// decoration: on a store error it logs and leaves the letters.
-func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
+// fillSources fills in what each row's kicker shows of its source: Icon,
+// when its feed's site has one, and Clip on each clipping (a row of a
+// Clippings feed), with its site's icon. One lookup of the page's
+// clippings' sites, by key, then one of all the icons. Sources are
+// decoration: on a store error it logs, and the clippings name their
+// hosts, the rows their letters.
+func (s *Server) fillSources(r *http.Request, rows []articleRow) {
+	s.fillClipSources(r, rows)
 	var siteIDs []string
 	for _, row := range rows {
+		switch {
+		case row.Clip != nil:
+			if row.Clip.Site.ID != "" {
+				siteIDs = append(siteIDs, row.Clip.Site.ID)
+			}
 		// An owned feed's internal site has no icon.
-		if row.Feed.ID != "" && !row.Feed.IsOwned() {
+		case row.Feed.ID != "" && !row.Feed.IsOwned():
 			siteIDs = append(siteIDs, row.Feed.SiteID)
 		}
 	}
@@ -87,8 +168,38 @@ func (s *Server) fillIcons(r *http.Request, rows []articleRow) {
 	}
 	icons := s.pageIcons(r, siteIDs)
 	for i := range rows {
-		if !rows[i].Feed.IsOwned() {
-			rows[i].Icon = icons[rows[i].Feed.SiteID]
+		switch row := &rows[i]; {
+		case row.Clip != nil:
+			if row.Clip.Site.ID != "" {
+				row.Clip.Icon = icons[row.Clip.Site.ID]
+			}
+		case !row.Feed.IsOwned():
+			row.Icon = icons[row.Feed.SiteID]
+		}
+	}
+}
+
+// fillClipSources sets Clip on each clipping's row, from the sites their
+// addresses key to, looked up together.
+func (s *Server) fillClipSources(r *http.Request, rows []articleRow) {
+	var keys []string
+	for _, row := range rows {
+		if row.Feed.IsClippings() {
+			if key := clipSiteKey(row.Article); key != "" {
+				keys = append(keys, key)
+			}
+		}
+	}
+	sites := map[string]rss.Site{}
+	if len(keys) > 0 {
+		var err error
+		if sites, err = s.services.SiteService.GetByHosts(r.Context(), keys); err != nil {
+			s.logError(r, err)
+		}
+	}
+	for i := range rows {
+		if rows[i].Feed.IsClippings() {
+			rows[i].Clip = newClipSource(rows[i].Article, sites)
 		}
 	}
 }

@@ -681,7 +681,7 @@ func TestFeedsHandler(t *testing.T) {
 		one := `<a class="feed-row-title" href="/feeds/` + testFeedID + `">One</a>`
 		two := `<a class="feed-row-title" href="/feeds/` + otherID + `">https://a.example.com/two.xml</a>`
 		assertContains(t, body, "<h1>My feeds</h1>", header, one, two)
-		if n := strings.Count(body, "<h2>"); n != 1 {
+		if n := strings.Count(body, `<h2><a href="/sites/`); n != 1 {
 			t.Errorf("got %d site headers, want 1 (site B has one subscription): %s", n, body)
 		}
 		if h, o, w := strings.Index(body, header), strings.Index(body, one), strings.Index(body, two); h > o || h > w {
@@ -696,7 +696,7 @@ func TestFeedsHandler(t *testing.T) {
 
 	t.Run("a site with one subscription gets no header", func(t *testing.T) {
 		_, body := getFeeds(t, listing(rss.Subscription{Site: a, Feed: rss.Feed{ID: testFeedID, Title: "One"}}))
-		assertNotContains(t, body, "<h2>", `class="list-head"`)
+		assertNotContains(t, body, `<h2><a href="/sites/`, `my-feeds-group`)
 	})
 
 	t.Run("a single subscription names its site when the names differ", func(t *testing.T) {
@@ -925,7 +925,7 @@ func TestFeedsHandlerSortAndSearch(t *testing.T) {
 	t.Run("recently updated: newest latest article first, ungrouped", func(t *testing.T) {
 		_, body := getFeedsURL(t, subs(), "/feeds?sort=updated")
 		order(t, body, idNew, idMid, idOld, idNone)
-		if strings.Contains(body, "<h2>") {
+		if strings.Contains(body, `<h2><a href="/sites/`) {
 			t.Errorf("no site headers when sorted by recency: %s", body)
 		}
 		// Each row names its site instead.
@@ -2675,7 +2675,7 @@ func TestFeedsHandlerKinds(t *testing.T) {
 		if got, want := rows(body), []string{idClips, idVideo}; !slices.Equal(got, want) {
 			t.Errorf("rows = %v, want %v", got, want)
 		}
-		if strings.Contains(body, "<h2>") {
+		if strings.Contains(body, `<h2><a href="/sites/`) {
 			t.Errorf("no site headers when sorted by recency: %s", body)
 		}
 	})

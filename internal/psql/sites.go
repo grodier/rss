@@ -141,6 +141,32 @@ func (r *SiteRepository) IconHashes(ctx context.Context, siteIDs []string) (map[
 	return hashes, nil
 }
 
+// GetByHosts returns the sites whose hosts (discovery.SiteKey's keys) are
+// among hosts, by host, leaving out the internal sites: a clipping's
+// address names a site this way (#908). One statement on the sites_host_key
+// index, whatever the number of hosts.
+func (r *SiteRepository) GetByHosts(ctx context.Context, hosts []string) (map[string]rss.Site, error) {
+	sites := map[string]rss.Site{}
+	if len(hosts) == 0 {
+		return sites, nil
+	}
+	rows, err := r.DB.QueryContext(ctx, `SELECT id, host, url, title, description, created_at, updated_at
+		FROM sites
+		WHERE host = ANY($1) AND host NOT IN (`+rss.InternalSiteHostsSQL+`)`, pq.Array(hosts))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s rss.Site
+		if err := rows.Scan(&s.ID, &s.Host, &s.URL, &s.Title, &s.Description, &s.CreatedAt, &s.UpdatedAt); err != nil {
+			return nil, err
+		}
+		sites[s.Host] = s
+	}
+	return sites, rows.Err()
+}
+
 // MatchForSignup matches the sites a person named on the waitlist, at
 // signup (#640): one result per candidate, in order. A candidate
 // discovery.ParseInput accepts matches the site whose host is its

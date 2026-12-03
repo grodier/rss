@@ -142,7 +142,7 @@ func (s *Server) renderTimelineWith(w http.ResponseWriter, r *http.Request, user
 		return
 	}
 	s.fillDebug(r, rows)
-	s.fillIcons(r, rows)
+	s.fillSources(r, rows)
 	if before.IsZero() {
 		markFirstImageEager(rows)
 	}

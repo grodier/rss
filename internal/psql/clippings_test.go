@@ -287,3 +287,66 @@ func TestFeedsOwnedKindCheck(t *testing.T) {
 		t.Error("a second Clippings feed for one reader was inserted")
 	}
 }
+
+func TestClippingRepositoryFeed(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewClippingRepository(db)
+
+	user := newTestUser(t, db)
+	if _, err := repo.Feed(t.Context(), user); !errors.Is(err, rss.ErrNoRecord) {
+		t.Fatalf("Feed before the first clip: err = %v, want ErrNoRecord", err)
+	}
+	if _, _, err := repo.Add(t.Context(), user, clipURL(t), "First"); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	feed, err := repo.Feed(t.Context(), user)
+	if err != nil {
+		t.Fatalf("Feed: %v", err)
+	}
+	if !feed.IsClippings() || feed.OwnerID != user || feed.Url != "clippings:"+user {
+		t.Errorf("Feed = %+v, want the reader's Clippings", feed)
+	}
+
+	// Another reader's Clippings is never theirs.
+	other := newTestUser(t, db)
+	if _, err := repo.Feed(t.Context(), other); !errors.Is(err, rss.ErrNoRecord) {
+		t.Errorf("another reader's Feed: err = %v, want ErrNoRecord", err)
+	}
+}
+
+func TestClippingRepositoryFetching(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewClippingRepository(db)
+
+	user := newTestUser(t, db)
+	id, _, err := repo.Add(t.Context(), user, clipURL(t), "A clip")
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	check := func(t *testing.T, want bool) {
+		t.Helper()
+		got, err := repo.Fetching(t.Context(), id)
+		if err != nil {
+			t.Fatalf("Fetching: %v", err)
+		}
+		if got != want {
+			t.Errorf("Fetching = %t, want %t", got, want)
+		}
+	}
+
+	t.Run("a new clipping's page is being fetched", func(t *testing.T) { check(t, true) })
+	t.Run("not once an attempt failed", func(t *testing.T) {
+		if _, err := db.Exec(`UPDATE enrich_jobs SET last_error = 'timeout' WHERE article_id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		check(t, false)
+	})
+	t.Run("not once its job is done", func(t *testing.T) {
+		if _, err := db.Exec(`DELETE FROM enrich_jobs WHERE article_id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		check(t, false)
+	})
+}

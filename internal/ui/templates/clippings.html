@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"{{template "html-theme" .Nav}}>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Paper Round - Clippings</title>
+  {{template "assets" "reading"}}
+  {{template "app-head" .Nav}}
+  {{template "reading-font"}}
+</head>
+
+<body>
+  <div class="shell">
+    {{template "app-nav" .Nav}}
+
+    <main class="column">
+      {{with .Flash}}
+      <div class="flash">{{.}}</div>
+      {{end}}
+
+      {{- /* The Clippings feed's page (#908), with a feed page's head: there
+           is nothing to follow or refresh, and before the first clip there
+           is no feed to edit yet. */}}
+      <section class="profile">
+        <div class="profile-top">
+          {{template "clippings-avatar"}}
+          {{with .Feed.ID}}
+          <div class="head-actions">
+            <a class="btn btn-sm" href="/feeds/{{.}}/edit?return_to=/clippings">Edit</a>
+          </div>
+          {{end}}
+        </div>
+        <h1>Clippings</h1>
+        <p class="profile-desc">Articles you clip from the web, newest first. Each goes to the top of your timeline.</p>
+      </section>
+
+      {{- /* "Add a link" posts to POST /clippings, which comes back here
+           with its flash; a link the reader has, or an error, goes to /clip
+           (clipCreateHandler). */}}
+      <form class="add-link" action="/clippings" method="post">
+        <input type="hidden" name="return_to" value="/clippings" />
+        <label for="add-link-url">Add a link</label>
+        <div class="add-link-row">
+          <input type="text" id="add-link-url" name="url" placeholder="https://" inputmode="url" autocomplete="url"
+            autocapitalize="none" spellcheck="false" required />
+          <button class="btn-primary" type="submit">Add</button>
+        </div>
+      </form>
+
+      {{if .Rows}}
+      {{if .Before}}<div class="list-head"><h2>Older clippings</h2><a href="/clippings">Back to newest</a></div>{{end}}
+      <div class="article-list">{{range .Rows}}{{template "article-row" .}}{{end}}</div>
+      {{else if .Before}}
+      <p class="empty">No older clippings.</p>
+      {{else}}
+      {{template "empty-state" (emptyState "clip" "Nothing clipped yet" "Paste an article's address above, and it's kept here and at the top of your timeline.")}}
+      {{end}}
+
+      {{if .Next}}
+      <nav class="pager"><a class="btn" rel="next" href="/clippings?before={{.Next}}">Older clippings</a></nav>
+      {{end}}
+    </main>
+  </div>
+</body>
+
+</html>

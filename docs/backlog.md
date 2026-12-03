@@ -520,6 +520,7 @@ The decisions are under "Filtering and timelines" in decisions.md.
   - Two checkbox-list patterns: inline on Edit subscription, full-width rows on the timeline form and tag pages.
   - Sub-nav pages: Tags and a tag aren't in the nav (they're reached from a pill on My feeds), so their heads carry hand-made links up ("My feeds", "All tags"). Rethink how they're reached rather than add back links (see "No back links in page heads" in decisions.md). Timelines are reached from the tab row's Edit (#479), and Edit timeline's "All timelines" goes (#483).
     The owner finds the Tags pill and its page wrong too (while revising newsletters' places, #862): a tag could become a choice on My feeds, as kinds are (#862), with creating, renaming and deleting tags moved elsewhere.
+  - Ways up by hand: Discover's sections, Blocked senders and a held email write their head's kicker link themselves; `/clip` uses the `way-up` partial (#908), and the others, with Edit subscription and a tag, could move onto it, once the owner approves it on `/clip`.
   - Feed URLs in small monospace on feed pages and Edit subscription, the only monospace outside debug panels.
   - Phones: the top bar's border and the tab head's divider stack into two hairlines, and the account avatar looks oversized next to the name.
 - [ ] **My feeds' sort at its search's end on wide screens** (from #862's checkpoint).

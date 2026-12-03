@@ -42,6 +42,13 @@ var templateFuncs = template.FuncMap{
 	"sinceDate":   func(t time.Time) sinceView { return newSinceView(t, time.Now()) },
 	"siteName":    siteName,
 	"platform":    discovery.Platform,
+	"wayUp":       func(href, label string) wayUpLink { return wayUpLink{Href: href, Label: label} },
+}
+
+// wayUpLink is the way-up partial's link: the page above this one, named
+// small above its heading (partials/way_up.html).
+type wayUpLink struct {
+	Href, Label string
 }
 
 // emptyState is a page with nothing to show yet, for the empty-state
@@ -72,7 +79,7 @@ type emptyAction struct {
 // emptyStateIcons are the icons the empty-state partial draws, by their
 // partial's name without "icon-" (a template can't call a partial by a
 // computed name, so the partial picks each one by name).
-var emptyStateIcons = []string{"rss", "bookmark", "star", "feeds", "tag", "timeline", "clock", "mail"}
+var emptyStateIcons = []string{"rss", "bookmark", "star", "feeds", "tag", "timeline", "clock", "mail", "clip"}
 
 // newEmptyState builds an emptyState in a template: actions are pairs of
 // a label and a link, at most two. A wrong call fails the page's render,

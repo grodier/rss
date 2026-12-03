@@ -1,5 +1,5 @@
-/* Feed rows (My feeds, site pages), row icon buttons, a tag's checklist,
-   danger zones and a timeline's share page. */
+/* Feed rows (My feeds, site pages), /clippings' "Add a link", row icon
+   buttons, a tag's checklist, danger zones and a timeline's share page. */
 @layer components {
   /* Feed rows on My feeds and site pages, like a list of accounts. */
   .feed-row {
@@ -9,6 +9,27 @@
     gap: 0.75rem;
     padding: 0.875rem 1rem;
     border-block-end: 1px solid var(--border);
+  }
+
+  /* /clippings' "Add a link" (#908): one line, a field and its button,
+     between the page's head and its rows. */
+  .add-link {
+    padding: 1rem;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .add-link-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .add-link-row input {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .add-link-row button {
+    flex: none;
   }
 
   .feed-row-title {

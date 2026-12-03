@@ -13,6 +13,7 @@ import (
 
 	"github.com/grodier/rss/internal/psql/psqltest"
 	"github.com/grodier/rss/internal/rss"
+	"github.com/lib/pq"
 )
 
 // Requires a migrated database; see psqltest.NewDB.
@@ -617,4 +618,42 @@ func TestSiteRepositoryMatchForSignup(t *testing.T) {
 			t.Errorf("MatchForSignup(nil) = %v, %v; want none", got, err)
 		}
 	})
+}
+
+func TestSiteRepositoryGetByHosts(t *testing.T) {
+	db := psqltest.NewDB(t)
+	repo := NewSiteRepository(db)
+
+	n := psqltest.Unique()
+	a, b := fmt.Sprintf("a-%d.example.com", n), fmt.Sprintf("medium.com/@b-%d", n)
+	t.Cleanup(func() {
+		if _, err := db.Exec(`DELETE FROM sites WHERE host = ANY($1)`, pq.Array([]string{a, b})); err != nil {
+			t.Errorf("cleanup sites: %v", err)
+		}
+	})
+	ids := map[string]string{}
+	for _, host := range []string{a, b} {
+		id, err := upsertSite(t.Context(), db, rss.Site{Host: host, URL: "https://" + host + "/", Title: "Site " + host}, true)
+		if err != nil {
+			t.Fatalf("upsertSite: %v", err)
+		}
+		ids[host] = id
+	}
+
+	got, err := repo.GetByHosts(t.Context(), []string{a, b, fmt.Sprintf("missing-%d.example.com", n), rss.ClippingsSiteHost, rss.NewsletterSiteHost})
+	if err != nil {
+		t.Fatalf("GetByHosts: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("GetByHosts = %+v, want the two sites only, not the internal ones", got)
+	}
+	for _, host := range []string{a, b} {
+		if s := got[host]; s.ID != ids[host] || s.Title != "Site "+host {
+			t.Errorf("site %q = %+v, want ID %q", host, s, ids[host])
+		}
+	}
+
+	if got, err := repo.GetByHosts(t.Context(), nil); err != nil || len(got) != 0 {
+		t.Errorf("GetByHosts(nil) = %v, %v; want none", got, err)
+	}
 }

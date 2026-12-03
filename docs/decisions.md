@@ -1090,6 +1090,9 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
 - **Clipping isn't saving**: a clipping is something to read, and Saved stays what to keep ("Saved articles" above), so "Add and save" is a second button, not the default (#907).
 - **A clipping goes at the top of the timeline, at the time it was clipped**, whatever the article's own date (#907): the reader just asked for it, and an older article placed by its date would sink out of sight.
 - **A link the reader already has isn't added again** (#907): matched by canonical URL, in their Clippings or in a feed they follow.
+- **`/clip` shows the article as a card, then what to do with it** (#907, the owner's pick of three): the site and title before adding, so the reader knows it's the right page, and the same card after, saying where it is, with Open it and Back to its site.
+  Every state keeps one layout, so the page doesn't jump between steps.
+  Rejected: a form only (nothing confirms the article, and the "already" states would need a layout of their own), and adding as the page opens with an Undo (a GET mustn't write, and the bookmarklet can't carry the session's CSRF token, so it would need this page anyway).
 - **Clippings lives in My feeds, at the top, outside its kinds** (#908): it's a feed the reader has, not something to discover, and it isn't a nav item, since most clips start outside the app.
   It can be tagged but not renamed or unfollowed (#907); leaving it out of Home is a timeline filter's job.
 - **A clipping's text is extracted when it's clipped, automatically** (#909, the owner's call): a clipping that showed only its description would send the reader to the site, which is what clipping is for avoiding.

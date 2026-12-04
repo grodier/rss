@@ -231,11 +231,23 @@ func (r *Runner) attempt(ctx context.Context, job rss.EnrichJob) result {
 		return result{outcome: outcomeGaveUp, err: fmt.Errorf("not HTML: %q", resp.Header.Get("Content-Type"))}
 	}
 
-	page := PageOf(discovery.ParsePage(resp.URL, resp.Body))
+	body := discovery.DecodePage(resp.Body, resp.Header.Get("Content-Type"))
+	page := PageOf(discovery.ParsePage(resp.URL, body))
 	if job.Clipping {
-		page.Content, _ = Extract(resp.URL, resp.Body)
+		page.Content, _ = Extract(resp.URL, body)
+		page.Excerpt = clippingExcerpt(page)
 	}
 	return result{outcome: outcomeSaved, page: page}
+}
+
+// clippingExcerpt returns a clipping's excerpt by ingest.Excerpt's rule,
+// summary else content: the page's description, which its author wrote as
+// its summary, else the text the extracted article starts with.
+func clippingExcerpt(p rss.ArticlePage) string {
+	if p.Description != "" {
+		return p.Description
+	}
+	return ingest.Excerpt("", p.Content)
 }
 
 // PageOf returns what enrichment stores from a page's metadata.

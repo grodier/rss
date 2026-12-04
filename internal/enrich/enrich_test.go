@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/grodier/rss/internal/discovery"
 	"github.com/grodier/rss/internal/fetch"
@@ -364,6 +365,33 @@ func TestRunnerExtractsClippings(t *testing.T) {
 		if c.page.Title != "Why we moved our garden to raised beds" {
 			t.Errorf("title = %q; want the page's metadata as well", c.page.Title)
 		}
+		// The page has no description, so the excerpt is the article's start.
+		if want := "For six seasons we grew everything straight in the ground"; !strings.HasPrefix(c.page.Excerpt, want) {
+			t.Errorf("excerpt = %q; want the article's start, %q…", c.page.Excerpt, want)
+		}
+	})
+
+	t.Run("a clipping's excerpt is the page's description when it has one", func(t *testing.T) {
+		page := strings.Replace(string(post), "<head>", `<head><meta name="description" content="Clay lost.">`, 1)
+		c := run(t, servePage(t, page), true)
+		if c.page.Content == "" || c.page.Excerpt != "Clay lost." {
+			t.Errorf("content %d bytes, excerpt = %q; want the article and the description", len(c.page.Content), c.page.Excerpt)
+		}
+	})
+
+	t.Run("a clipping's page in a legacy encoding is decoded", func(t *testing.T) {
+		// "café" in ISO-8859-1, which the Content-Type alone states.
+		page := strings.ReplaceAll(string(post), "raised beds", "caf\xe9 beds")
+		c := run(t, serve(t, http.StatusOK, "text/html; charset=iso-8859-1", page, nil), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Title != "Why we moved our garden to café beds" {
+			t.Errorf("title = %q; want it decoded", c.page.Title)
+		}
+		if !strings.Contains(c.page.Content, "For six seasons") || !utf8.ValidString(c.page.Content) {
+			t.Errorf("content = %q; want the post's body, valid UTF-8", c.page.Content)
+		}
 	})
 
 	t.Run("a web feed's article's job with the same page stores no content", func(t *testing.T) {
@@ -371,8 +399,8 @@ func TestRunnerExtractsClippings(t *testing.T) {
 		if c.method != "SavePage" {
 			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
 		}
-		if c.page.Content != "" {
-			t.Errorf("content = %q; want none", c.page.Content)
+		if c.page.Content != "" || c.page.Excerpt != "" {
+			t.Errorf("content, excerpt = %q, %q; want none", c.page.Content, c.page.Excerpt)
 		}
 	})
 
@@ -381,8 +409,8 @@ func TestRunnerExtractsClippings(t *testing.T) {
 		if c.method != "SavePage" {
 			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
 		}
-		if c.page.Content != "" || c.page.Title != "Sign in" {
-			t.Errorf("page = %+v; want its title and no content", c.page)
+		if c.page.Content != "" || c.page.Excerpt != "" || c.page.Title != "Sign in" {
+			t.Errorf("page = %+v; want its title, and no content or excerpt", c.page)
 		}
 	})
 

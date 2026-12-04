@@ -269,6 +269,7 @@ type ArticlePage struct {
 	Title       string
 	Description string
 	Content     string // a clipping's article, extracted from the page (raw HTML); "" for a feed's article, or a page with no article
+	Excerpt     string // a clipping's excerpt, from the description else Content; "" for a feed's article
 }
 
 // EnrichJob is an article whose web page is to be fetched.

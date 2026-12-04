@@ -931,7 +931,7 @@ func (s *Server) articlePageInspectHandler(w http.ResponseWriter, r *http.Reques
 		view.Enrich = "Enrichment would give up: not HTML"
 	default:
 		view.Response = newInspectResponse(resp, elapsed)
-		insp := discovery.InspectPage(resp.URL, resp.Body)
+		insp := discovery.InspectPage(resp.URL, discovery.DecodePage(resp.Body, resp.Header.Get("Content-Type")))
 		page := enrich.PageOf(insp.Info)
 		view.Page = []inspectMetaRow{
 			{Name: "page_image_url", Fetched: page.ImageURL, Stored: article.PageImageURL},

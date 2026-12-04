@@ -515,17 +515,27 @@ func TestSavePageClippingContent(t *testing.T) {
 
 	t.Run("a clipping takes the article's content and excerpt", func(t *testing.T) {
 		id := clip(t)
-		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D", Content: article}); err != nil {
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D", Content: article, Excerpt: "X"}); err != nil {
 			t.Fatalf("SavePage: %v", err)
 		}
-		if content, excerpt := body(t, id); content != article || excerpt != "The whole article." {
-			t.Errorf("content, excerpt = %q, %q; want %q, %q", content, excerpt, article, "The whole article.")
+		if content, excerpt := body(t, id); content != article || excerpt != "X" {
+			t.Errorf("content, excerpt = %q, %q; want %q, %q", content, excerpt, article, "X")
 		}
 	})
 
-	t.Run("a clipping's page with no article leaves them empty", func(t *testing.T) {
+	t.Run("a clipping's page with no article takes the excerpt alone", func(t *testing.T) {
 		id := clip(t)
-		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D"}); err != nil {
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D", Excerpt: "D"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if content, excerpt := body(t, id); content != "" || excerpt != "D" {
+			t.Errorf("content, excerpt = %q, %q; want \"\", \"D\"", content, excerpt)
+		}
+	})
+
+	t.Run("a clipping's page with neither leaves them empty", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Title: "T"}); err != nil {
 			t.Fatalf("SavePage: %v", err)
 		}
 		if content, excerpt := body(t, id); content != "" || excerpt != "" {
@@ -536,7 +546,7 @@ func TestSavePageClippingContent(t *testing.T) {
 	t.Run("a web feed's article never takes them", func(t *testing.T) {
 		feed := newSubscribedFeed(t, db, newTestUser(t, db))
 		a := newEnrichJob(t, db, feed, "1", enrichPriorityNew, time.Now())
-		if err := repo.SavePage(t.Context(), a.ID, rss.ArticlePage{Content: article}); err != nil {
+		if err := repo.SavePage(t.Context(), a.ID, rss.ArticlePage{Content: article, Excerpt: "X"}); err != nil {
 			t.Fatalf("SavePage: %v", err)
 		}
 		if content, excerpt := body(t, a.ID); content != "" || excerpt != "E" {

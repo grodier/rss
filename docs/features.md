@@ -443,7 +443,7 @@ It matches the link by canonical URL (`ingest.CanonicalURL`) against what the re
 `clipCreateHandler` checks the address again and the reader's `clipLimiter` (30 per 10 minutes, a 429 that keeps the card), then `ClippingRepository.Add`, saves the article for Add and save (the existing `SaveStore`), and redirects to `/clip?url=…` with "Added to Clippings." (or "… and saved."), which now shows the clipping; a link the reader already has adds nothing and redirects without a flash.
 `Add`, in one transaction: makes the reader's Clippings feed and its subscription on their first clip (`clippingsFeed`: kind `clippings`, owned, on the internal site `clippings`, URL `clippings:<owner id>`, one per reader by `feeds_owner_clippings`) and locks it; checks `Find` again; then saves the article through `savePlacedArticles` with `placeAsNews` and no published date, so it's placed at now, at the top of the timeline (with each looking follower's position raised as for any news), and its `external_id` is its canonical URL; a copy of an article in another feed is flagged `has_copies` as usual.
 Its title is the `title` given, else the address without its scheme (`rss.ClipTitle`), so it never reads as untitled; its page is queued for enrichment at priority -1 (`enrichPriorityClipping`), before new arrivals, and `SavePage` replaces the title with the page's (see "Article enrichment").
-Enrichment also extracts the page's article for a clipping (#909): `enrich.Extract` runs readability on the body it fetched for the meta tags, and `SavePage` stores the article as the clipping's `content`, with its `excerpt` from it (`ingest.Excerpt`), so the article page renders it like a full-text feed's, through `sanitize.HTML`.
+Enrichment also extracts the page's article for a clipping (#909): `enrich.Extract` runs readability on the body it fetched for the meta tags, and `SavePage` stores the article as the clipping's `content`, so the article page renders it like a full-text feed's, through `sanitize.HTML`, and its `excerpt`: the page's description, else the article's start (`clippingExcerpt`, by `ingest.Excerpt`'s rule).
 A page with no article (readability finds none, or under 200 characters of text: a paywall, a login wall, a page built by scripts) stores no content, and the clipping keeps its description and the link to the site.
 A clipping is then an ordinary article of an owned feed: private like a newsletter's (see "Owned feeds are private" in architecture.md), in Home, timelines, Saved and Starred, with read state, Share and tags.
 Clippings has one page, `/clippings` (#908, `clippingsHandler`), and `/feeds/{id}` of the reader's Clippings feed redirects there (303), so links built from a feed ID (Edit subscription's return, "Also in") arrive at it.
@@ -768,7 +768,8 @@ There is no service worker, install button or banner, and no pull-to-refresh: ta
    - **network error, 429 or 5xx:** retried after 1 hour, then 6 hours (or a later `Retry-After`, capped at 24 h), and given up after the third attempt;
    - **any other non-2xx, a body that isn't HTML, or a fetch the client refuses:** given up at once;
    - **an HTML page:** `discovery.ParsePage` reads its `og:image` (else `twitter:image`), `og:title` (else `<title>`) and description, `PageOf` turns them into an `rss.ArticlePage`, and `SavePage` stores them in `page_image_url`, `page_title` and `page_description` and deletes the job, in one transaction.
-     For a clipping only, `Extract` also finds the article in the same body (`ArticlePage.Content`, see "Clippings"); a feed's article's page is never extracted.
+     The body is decoded to UTF-8 first (`discovery.DecodePage`), so a page in a legacy encoding is read correctly and gives nothing Postgres refuses.
+     For a clipping only, `Extract` also finds the article in the same body (`ArticlePage.Content`, and `Excerpt`, see "Clippings"); a feed's article's page is never extracted.
 5. Outcomes are recorded with a fresh short context; on shutdown nothing is recorded and the lease retries the job.
 
 The `page_*` columns are never the feed's values: `saveArticles` overwrites `image_url`, `title` and `excerpt` on every changed fetch and leaves `page_*` alone.
@@ -781,7 +782,7 @@ Pages read them only through the card-value accessors (see "Card values" under "
 2. `internal/psql/enrich.go` (`enrichWanted`, `queueEnrichBacklog`, `dropUnwantedEnrichJobs`, `ClaimNext`), and their callers in `subscriptions.go`, `users.go` and `admin_feeds.go`.
 3. `internal/enrich/enrich.go` (`Runner`, `attempt`, `PageOf`) and `extract.go` (`Extract`).
 
-**Tests:** `internal/psql/articles_test.go`, `enrich_test.go`, `enrich_wanted_test.go`; `internal/enrich` (an `httptest` server); `internal/server/articles_test.go` (`TestArticleImageFailedHandler`); `web/app/features/image-fallback.test.ts`; `cmd/www/config_test.go`.
+**Tests:** `internal/psql/articles_test.go`, `enrich_test.go`, `enrich_wanted_test.go`; `internal/enrich` (an `httptest` server); `internal/discovery/decode_test.go` (`TestDecodePage`); `internal/server/articles_test.go` (`TestArticleImageFailedHandler`); `web/app/features/image-fallback.test.ts`; `cmd/www/config_test.go`.
 
 **Why:** "Enrichment" in decisions.md.
 

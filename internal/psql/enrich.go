@@ -8,7 +8,6 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/grodier/rss/internal/ingest"
 	"github.com/grodier/rss/internal/rss"
 	"github.com/grodier/rss/internal/textcut"
 )
@@ -132,10 +131,10 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 
 // SavePage stores p in article articleID's page_* columns and deletes its
 // job, in one transaction. A clipping's title becomes the page's too, when
-// the page has one, and its content and excerpt the article extracted from
-// the page (p.Content, #909), when it has one: a clipping has no feed
-// values to protect, only the stand-in it was clipped with (#907). A feed's
-// article's title, content and excerpt are never touched.
+// the page has one, and its content and excerpt p's (#909), when it has
+// them: a clipping has no feed values to protect, only the stand-in it was
+// clipped with (#907). A feed's article's title, content and excerpt are
+// never touched.
 // rss.ErrNoRecord if the article doesn't exist.
 func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss.ArticlePage) error {
 	tx, err := r.DB.BeginTx(ctx, nil)
@@ -148,11 +147,10 @@ func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss
 	stmt := `UPDATE articles a SET page_image_url = $2, page_title = $3, page_description = $4,
 			title = CASE WHEN f.kind = 'clippings' AND $3 <> '' THEN $3 ELSE a.title END,
 			content = CASE WHEN f.kind = 'clippings' AND $5 <> '' THEN $5 ELSE a.content END,
-			excerpt = CASE WHEN f.kind = 'clippings' AND $5 <> '' THEN $6 ELSE a.excerpt END
+			excerpt = CASE WHEN f.kind = 'clippings' AND $6 <> '' THEN $6 ELSE a.excerpt END
 		FROM feeds f
 		WHERE a.id = $1 AND f.id = a.feed_id`
-	err = execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description, p.Content, ingest.Excerpt("", p.Content))
-	if err != nil {
+	if err := execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description, p.Content, p.Excerpt); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM enrich_jobs WHERE article_id = $1`, articleID); err != nil {

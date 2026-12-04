@@ -147,6 +147,9 @@ The decisions are under "Admin" and "Observability" in decisions.md.
 
 ## Feed discovery
 
+- [ ] **Decode site pages before reading them.**
+  Lookups (`discovery`'s `discover.go`), site icons (`siteicon`) and the site inspector pass `ParsePage` the raw body, so a home page in a legacy encoding gives a garbled title and description, and invalid UTF-8, which Postgres refuses when the site is saved.
+  #909 decodes pages for enrichment with `discovery.DecodePage`; these callers would do the same, each with a test of a Latin-1 page.
 - [ ] **`appLinkMessage` to `lookups.go`.**
   It's defined in `internal/server/discover.go` but only `lookups.go` uses it; move it in the next PR that touches either.
   Found by the second refactor review (#807–#810).
@@ -284,6 +287,10 @@ Each with when it pays off:
 - [ ] **A Paper Round blog, followed by new accounts by default.**
   From #450: its welcome post replaces the pinned Getting started guide (#641), and occasional round-ups ("Five sites worth following this week") bring discovery into the timeline in the app's own medium.
   Needs someone to write it regularly, and a host outside the app's own site key, since discovery refuses links to the app (#471).
+- [ ] **Give up a job whose outcome can't be recorded.**
+  When `enrich.Runner.process` panics, or recording the outcome fails, nothing is recorded and the lease hands the job out again every 2 minutes, with no `MaxAttempts` limit, so a page that always fails that way is fetched forever.
+  #909 removed the two causes found (undecoded pages Postgres refused, and a panic in extraction, which `Extract` now recovers from), but any other would loop.
+  `ClaimNext` could delete a job already claimed `MaxAttempts` + 2 times, and log it; the other queues' runners (lookups, imports, site icons) should be checked for the same gap.
 - [ ] **Enrich older articles (low priority).** #306 only enriches a feed's 20 newest articles on its first save, then new arrivals.
   A second, lowest-priority queue could work back through older articles that are missing an image, title or excerpt, when nothing else is waiting.
   Worth it once something reads the old archive: searching all articles, related articles, or saved articles from far back that look bare.
@@ -409,6 +416,8 @@ Each with when it pays off:
   A new codebase to build, review and publish in three stores.
 - [ ] **A clipping's byline, date and images.**
   #909 stores only a clipping's text; readability also finds its byline and date, which could fill `authors` and show in the dateline (its position stays the time clipped), and Feedbin keeps copies of a clipping's images so it survives the site changing them.
+- [ ] **Show a clipping's extraction in debug mode.**
+  The article page inspector shows what enrichment would store from a page's tags, but not what `enrich.Extract` would make of a clipping's page (found or not, and its text's length), and the article panel says a clipping's excerpt comes from its feed's summary or content, where it came from the page.
 - [ ] **Clip from a feed's copy.**
   When a clipped link is a copy of a feed's article the reader doesn't follow, its feed content could stand in for extraction, which helps where the page is paywalled; #907 adds the copy and #909 extracts as for any clipping.
 - [ ] **Public owned feeds.**

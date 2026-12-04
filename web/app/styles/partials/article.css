@@ -173,11 +173,11 @@
     }
 
     /* The section being read: firm, with a sunrise edge on the rule, like
-       the nav's current section. */
+       the nav's current section. Its weight stays as it is: a bolder title
+       is wider, so it could wrap onto another line and move the list. */
     .reader-contents-list a[aria-current] {
       border-inline-start-color: var(--brand);
       color: var(--text);
-      font-weight: 650;
     }
 
     .reader-contents[data-tracking] li:not([data-open]) > ol {

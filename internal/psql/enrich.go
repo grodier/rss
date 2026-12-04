@@ -98,7 +98,8 @@ func dropUnwantedEnrichJobs(ctx context.Context, q querier, feedIDs []string) er
 // is wanted, lowest priority then earliest next_attempt_at first: it
 // moves the job's next_attempt_at to now() + lease and counts the attempt.
 // If the claimer records nothing, the job is due again when the lease runs
-// out. rss.ErrNoRecord when no job is due.
+// out. The job's Clipping says whether its article is a clipping, whose
+// page's article is extracted too. rss.ErrNoRecord when no job is due.
 func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (rss.EnrichJob, error) {
 	stmt := `WITH claimed AS (
 			UPDATE enrich_jobs SET next_attempt_at = now() + make_interval(secs => $1), attempts = attempts + 1
@@ -112,12 +113,13 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 			)
 			RETURNING article_id, attempts
 		)
-		SELECT c.article_id, a.url, c.attempts
+		SELECT c.article_id, a.url, c.attempts, f.kind = 'clippings'
 		FROM claimed c
-		JOIN articles a ON a.id = c.article_id`
+		JOIN articles a ON a.id = c.article_id
+		JOIN feeds f ON f.id = a.feed_id`
 
 	var job rss.EnrichJob
-	err := r.DB.QueryRowContext(ctx, stmt, lease.Seconds()).Scan(&job.ArticleID, &job.URL, &job.Attempts)
+	err := r.DB.QueryRowContext(ctx, stmt, lease.Seconds()).Scan(&job.ArticleID, &job.URL, &job.Attempts, &job.Clipping)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return rss.EnrichJob{}, rss.ErrNoRecord
@@ -129,8 +131,10 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 
 // SavePage stores p in article articleID's page_* columns and deletes its
 // job, in one transaction. A clipping's title becomes the page's too, when
-// the page has one: it has no feed values to protect, only the stand-in it
-// was clipped with (#907); a feed's article's title is never touched.
+// the page has one, and its content and excerpt p's (#909), when it has
+// them: a clipping has no feed values to protect, only the stand-in it was
+// clipped with (#907). A feed's article's title, content and excerpt are
+// never touched.
 // rss.ErrNoRecord if the article doesn't exist.
 func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss.ArticlePage) error {
 	tx, err := r.DB.BeginTx(ctx, nil)
@@ -140,11 +144,13 @@ func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss
 	// The error after a successful Commit is expected and ignored.
 	defer tx.Rollback()
 
-	stmt := `UPDATE articles SET page_image_url = $2, page_title = $3, page_description = $4,
-			title = CASE WHEN $3 <> '' AND EXISTS (SELECT 1 FROM feeds f WHERE f.id = articles.feed_id AND f.kind = 'clippings')
-				THEN $3 ELSE title END
-		WHERE id = $1`
-	if err := execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description); err != nil {
+	stmt := `UPDATE articles a SET page_image_url = $2, page_title = $3, page_description = $4,
+			title = CASE WHEN f.kind = 'clippings' AND $3 <> '' THEN $3 ELSE a.title END,
+			content = CASE WHEN f.kind = 'clippings' AND $5 <> '' THEN $5 ELSE a.content END,
+			excerpt = CASE WHEN f.kind = 'clippings' AND $6 <> '' THEN $6 ELSE a.excerpt END
+		FROM feeds f
+		WHERE a.id = $1 AND f.id = a.feed_id`
+	if err := execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description, p.Content, p.Excerpt); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM enrich_jobs WHERE article_id = $1`, articleID); err != nil {

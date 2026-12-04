@@ -443,6 +443,8 @@ It matches the link by canonical URL (`ingest.CanonicalURL`) against what the re
 `clipCreateHandler` checks the address again and the reader's `clipLimiter` (30 per 10 minutes, a 429 that keeps the card), then `ClippingRepository.Add`, saves the article for Add and save (the existing `SaveStore`), and redirects to `/clip?url=…` with "Added to Clippings." (or "… and saved."), which now shows the clipping; a link the reader already has adds nothing and redirects without a flash.
 `Add`, in one transaction: makes the reader's Clippings feed and its subscription on their first clip (`clippingsFeed`: kind `clippings`, owned, on the internal site `clippings`, URL `clippings:<owner id>`, one per reader by `feeds_owner_clippings`) and locks it; checks `Find` again; then saves the article through `savePlacedArticles` with `placeAsNews` and no published date, so it's placed at now, at the top of the timeline (with each looking follower's position raised as for any news), and its `external_id` is its canonical URL; a copy of an article in another feed is flagged `has_copies` as usual.
 Its title is the `title` given, else the address without its scheme (`rss.ClipTitle`), so it never reads as untitled; its page is queued for enrichment at priority -1 (`enrichPriorityClipping`), before new arrivals, and `SavePage` replaces the title with the page's (see "Article enrichment").
+Enrichment also extracts the page's article for a clipping (#909): `enrich.Extract` runs readability on the body it fetched for the meta tags, and `SavePage` stores the article as the clipping's `content`, so the article page renders it like a full-text feed's, through `sanitize.HTML`, and its `excerpt`: the page's description, else the article's start (`clippingExcerpt`, by `ingest.Excerpt`'s rule).
+A page with no article (readability finds none, or under 200 characters of text: a paywall, a login wall, a page built by scripts) stores no content, and the clipping keeps its description and the link to the site.
 A clipping is then an ordinary article of an owned feed: private like a newsletter's (see "Owned feeds are private" in architecture.md), in Home, timelines, Saved and Starred, with read state, Share and tags.
 Clippings has one page, `/clippings` (#908, `clippingsHandler`), and `/feeds/{id}` of the reader's Clippings feed redirects there (303), so links built from a feed ID (Edit subscription's return, "Also in") arrive at it.
 It has a feed page's head with Edit (its tags) once the feed exists, then Add a link, which posts to `POST /clippings` with `return_to=/clippings`: `clipCreateHandler` comes back to that local path (`httpserve.SafeReturnPath`) with its flash, while a refused address or a link the reader already has goes to `/clip`, which explains it.
@@ -459,11 +461,11 @@ A clipping with no text and no description says "Getting this article from …" 
 
 1. `internal/server/clippings.go` (`clipHandler`, `clipCreateHandler`, `parseClipURL`, `clippingsHandler`), `clip.html` and `clippings.html`.
 2. `internal/psql/clippings.go` (`ClippingRepository.Add`, `Find`, `clippingsFeed`), and `savePlacedArticles` (`articles.go`).
-3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`).
+3. `enrichPriorityClipping` and `SavePage` (`internal/psql/enrich.go`), and `Extract` (`internal/enrich/extract.go`).
 4. `feedHandler`'s redirect, `feedsHandler`'s `clippingsRow` and `feeds.html`, `IsClippings` in `subscription_edit.html`, and `feedUnsubscribeHandler`, `feedUnfollowHandler` and `subscriptionEditPostHandler` (`internal/server/feeds.go`).
 5. A clipping's source: `clipSource` and `fillSources` (`internal/server/rows.go`), `partials/article_row.html` and `article.html`, with `clip-fetching.ts` (`web/app/features`).
 
-**Tests:** `internal/server/clippings_test.go`; `web/app/features/clip-fetching.test.ts`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`).
+**Tests:** `internal/server/clippings_test.go`; `web/app/features/clip-fetching.test.ts`; `internal/psql/clippings_test.go`, `sites_test.go` (`TestSiteRepositoryGetByHosts`), `enrich_test.go` (`TestSavePageClipping`, `TestSavePageClippingContent`) and `newsletter_feeds_test.go` (`TestClippingsArePrivate`); `internal/enrich/extract_test.go` (`TestExtract`, with pages in `testdata`) and `enrich_test.go` (`TestRunnerExtractsClippings`).
 
 **Why:** "Clippings" in decisions.md.
 
@@ -761,24 +763,26 @@ There is no service worker, install button or banner, and no pull-to-refresh: ta
    A new clipping is queued at priority -1, before everything else, since its reader is waiting for it (`ClippingRepository.Add`; see "Clippings").
 2. **Becoming wanted or not.** The places that change follows and the catalog keep the rule, each in its own transaction: `SubscriptionRepository.Subscribe`, for a feed's first follower while it isn't in the catalog, and `AdminFeedRepository.SetDiscoverSection`, for a feed entering the catalog while nobody follows it, queue its backlog (`queueEnrichBacklog`: its 20 newest that need it, or whose feed image was reported broken while it wasn't wanted, and have no `page_*` values yet, at priority 1); `Unsubscribe`, `UserRepository.Delete` (the feeds the account followed) and `SetDiscoverSection` taking a feed out drop the pending jobs of those no longer wanted (`dropUnwantedEnrichJobs`).
    So a looked-up or seeded site nobody follows costs no page fetches, and no job is left that nobody would claim.
-3. **Claiming.** The enrich runner (`enrich.Runner`, `-enrich-workers`) claims a due job whose article's feed is wanted, lowest priority first, with a 2-minute lease, and counts the attempt.
+3. **Claiming.** The enrich runner (`enrich.Runner`, `-enrich-workers`) claims a due job whose article's feed is wanted, lowest priority first, with a 2-minute lease, and counts the attempt; the job says whether its article is a clipping (`EnrichJob.Clipping`, from the feed's kind).
 4. **Fetching** (20 s per job):
    - **network error, 429 or 5xx:** retried after 1 hour, then 6 hours (or a later `Retry-After`, capped at 24 h), and given up after the third attempt;
    - **any other non-2xx, a body that isn't HTML, or a fetch the client refuses:** given up at once;
    - **an HTML page:** `discovery.ParsePage` reads its `og:image` (else `twitter:image`), `og:title` (else `<title>`) and description, `PageOf` turns them into an `rss.ArticlePage`, and `SavePage` stores them in `page_image_url`, `page_title` and `page_description` and deletes the job, in one transaction.
+     The body is decoded to UTF-8 first (`discovery.DecodePage`), so a page in a legacy encoding is read correctly and gives nothing Postgres refuses.
+     For a clipping only, `Extract` also finds the article in the same body (`ArticlePage.Content`, and `Excerpt`, see "Clippings"); a feed's article's page is never extracted.
 5. Outcomes are recorded with a fresh short context; on shutdown nothing is recorded and the lease retries the job.
 
 The `page_*` columns are never the feed's values: `saveArticles` overwrites `image_url`, `title` and `excerpt` on every changed fetch and leaves `page_*` alone.
-A clipping has no feed values, so `SavePage` also gives it the page's title, when there is one, in place of the stand-in it was clipped with.
+A clipping has no feed values, so `SavePage` also gives it the page's title, when there is one, in place of the stand-in it was clipped with, and the extracted article as its `content` and `excerpt`, when there is one.
 Pages read them only through the card-value accessors (see "Card values" under "Reading").
 
 **Start at:**
 
 1. `saveArticles`, `needsEnrichment`, `enrichCandidates` and `ReportImageFailed` in `internal/psql/articles.go`, and `articleImageFailedHandler` in `internal/server/articles.go`.
 2. `internal/psql/enrich.go` (`enrichWanted`, `queueEnrichBacklog`, `dropUnwantedEnrichJobs`, `ClaimNext`), and their callers in `subscriptions.go`, `users.go` and `admin_feeds.go`.
-3. `internal/enrich/enrich.go` (`Runner`, `attempt`, `PageOf`).
+3. `internal/enrich/enrich.go` (`Runner`, `attempt`, `PageOf`) and `extract.go` (`Extract`).
 
-**Tests:** `internal/psql/articles_test.go`, `enrich_test.go`, `enrich_wanted_test.go`; `internal/enrich` (an `httptest` server); `internal/server/articles_test.go` (`TestArticleImageFailedHandler`); `web/app/features/image-fallback.test.ts`; `cmd/www/config_test.go`.
+**Tests:** `internal/psql/articles_test.go`, `enrich_test.go`, `enrich_wanted_test.go`; `internal/enrich` (an `httptest` server); `internal/discovery/decode_test.go` (`TestDecodePage`); `internal/server/articles_test.go` (`TestArticleImageFailedHandler`); `web/app/features/image-fallback.test.ts`; `cmd/www/config_test.go`.
 
 **Why:** "Enrichment" in decisions.md.
 

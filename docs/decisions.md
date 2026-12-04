@@ -1106,6 +1106,12 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
   It's one reader's private copy of a page they asked for, as in Instapaper, Pocket and Feedbin, and it's never shown to anyone else (no shared timeline, Atom, Discover, search across readers or the admin).
   Feeds' articles stay as "Enrichment" says: no full text, except on demand (a backlog item).
   When extraction finds no article (paywalls, logins, pages built by scripts), the clipping keeps its description and links to the site.
+- **Extracted with a library, `codeberg.org/readeck/go-readability/v2`** (#909): the maintained fork of `go-shiori/go-readability`, a Go port of Mozilla's Readability.js, by Readeck, a read-later app; MIT.
+  Finding the article in a whole page is a different job from `sanitize`'s clean-up of a feed's article HTML, which is why #718 chose not to use a library there.
+  It runs on the body enrichment already fetched, decoded once (see "Enrichment"); fewer than 200 characters of text is no article.
+- **A clipping's excerpt is its page's description, else the article's start** (#909): `ingest.Excerpt`'s rule, summary else content, with the description as the summary the page's author wrote, as Readability.js and Pocket do.
+  It keeps the row text #907 showed, and puts the description where search looks.
+  Rejected: the article's first 300 characters even when there's a description (the issue's first plan), since datelines, captions and bylines lead many articles.
 - **Only clippings can be removed**, by their owner, after a confirmation when they're saved or starred (#910): a feed's articles are the feed's, but a clipping is the reader's.
 - **A bookmarklet first, and only that, for adding from outside the app** (#911, the owner's call): it works in every browser, Safari on iOS included, with nothing to install.
   Rejected for now: a share target (Android only, since iOS web apps can't be one), adding by email, and a browser extension; an iOS app would need an authenticated way to add a link, planned with it (all in the backlog).
@@ -1306,6 +1312,10 @@ Planned in #309 (issues #298, #306, #307).
   The description is plain text, never HTML: it's escaped, a blank line starts a paragraph and a single line break is a `<br>`, so the excerpt and the article page read it as typed.
   No backfill: `saveArticles` rewrites the summary and excerpt of the articles a feed still lists, so a channel's newest videos get theirs on its next fetch, and older ones keep what they have.
 - **One page parser:** `discovery.ParsePage` reads Open Graph tags and icon links too (#298), for both enrichment and site icons.
+- **A page is decoded to UTF-8 before it's read** (#909, `discovery.DecodePage`): by the encoding its Content-Type or byte order mark states, else as UTF-8 when it's valid UTF-8, else by its `<meta>` charset, else windows-1252, with NUL replaced.
+  Undecoded, a page in a legacy encoding gave invalid UTF-8, which Postgres refuses, so its job's outcome was never recorded and its page was fetched again every lease.
+  Valid UTF-8 wins over a `<meta>` because a mislabeled page is more common than a legacy one whose text happens to be valid UTF-8.
+  The extractor reads the same decoded body, not its library's own guess at the encoding, so the title and the text agree.
 
 ## Design
 

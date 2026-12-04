@@ -5,11 +5,14 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/grodier/rss/internal/discovery"
 	"github.com/grodier/rss/internal/fetch"
@@ -333,4 +336,88 @@ func TestProcessMetrics(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunnerExtractsClippings(t *testing.T) {
+	post, err := os.ReadFile(filepath.Join("testdata", "blog-post.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, pageURL string, clipping bool) call {
+		t.Helper()
+		store := &fakeStore{}
+		job := rss.EnrichJob{ArticleID: "article-1", URL: pageURL, Attempts: 1, Clipping: clipping}
+		newRunner(store).process(t.Context(), job)
+		if len(store.calls) != 1 {
+			t.Fatalf("Store calls = %+v; want exactly one", store.calls)
+		}
+		return store.calls[0]
+	}
+
+	t.Run("a clipping's job stores the article", func(t *testing.T) {
+		c := run(t, servePage(t, string(post)), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if !strings.Contains(c.page.Content, "For six seasons we grew everything") {
+			t.Errorf("content = %q; want the post's body", c.page.Content)
+		}
+		if c.page.Title != "Why we moved our garden to raised beds" {
+			t.Errorf("title = %q; want the page's metadata as well", c.page.Title)
+		}
+		// The page has no description, so the excerpt is the article's start.
+		if want := "For six seasons we grew everything straight in the ground"; !strings.HasPrefix(c.page.Excerpt, want) {
+			t.Errorf("excerpt = %q; want the article's start, %q…", c.page.Excerpt, want)
+		}
+	})
+
+	t.Run("a clipping's excerpt is the page's description when it has one", func(t *testing.T) {
+		page := strings.Replace(string(post), "<head>", `<head><meta name="description" content="Clay lost.">`, 1)
+		c := run(t, servePage(t, page), true)
+		if c.page.Content == "" || c.page.Excerpt != "Clay lost." {
+			t.Errorf("content %d bytes, excerpt = %q; want the article and the description", len(c.page.Content), c.page.Excerpt)
+		}
+	})
+
+	t.Run("a clipping's page in a legacy encoding is decoded", func(t *testing.T) {
+		// "café" in ISO-8859-1, which the Content-Type alone states.
+		page := strings.ReplaceAll(string(post), "raised beds", "caf\xe9 beds")
+		c := run(t, serve(t, http.StatusOK, "text/html; charset=iso-8859-1", page, nil), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Title != "Why we moved our garden to café beds" {
+			t.Errorf("title = %q; want it decoded", c.page.Title)
+		}
+		if !strings.Contains(c.page.Content, "For six seasons") || !utf8.ValidString(c.page.Content) {
+			t.Errorf("content = %q; want the post's body, valid UTF-8", c.page.Content)
+		}
+	})
+
+	t.Run("a web feed's article's job with the same page stores no content", func(t *testing.T) {
+		c := run(t, servePage(t, string(post)), false)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Content != "" || c.page.Excerpt != "" {
+			t.Errorf("content, excerpt = %q, %q; want none", c.page.Content, c.page.Excerpt)
+		}
+	})
+
+	t.Run("a clipping's page with no article stores no content", func(t *testing.T) {
+		c := run(t, servePage(t, `<html><head><title>Sign in</title></head><body><form><input name="email"></form></body></html>`), true)
+		if c.method != "SavePage" {
+			t.Fatalf("method = %s (%s); want SavePage", c.method, c.msg)
+		}
+		if c.page.Content != "" || c.page.Excerpt != "" || c.page.Title != "Sign in" {
+			t.Errorf("page = %+v; want its title, and no content or excerpt", c.page)
+		}
+	})
+
+	t.Run("a non-HTML response stores nothing", func(t *testing.T) {
+		c := run(t, serve(t, http.StatusOK, "application/pdf", string(post), nil), true)
+		if c.method != "GiveUp" {
+			t.Errorf("method = %s; want GiveUp", c.method)
+		}
+	})
 }

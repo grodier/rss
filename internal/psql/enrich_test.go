@@ -107,8 +107,8 @@ func TestEnrichRepositoryClaimNext(t *testing.T) {
 	// claimed like a followed one's; feeds neither followed nor in the
 	// catalog, and jobs not yet due, are skipped.
 	got := claim(t)
-	if got.ArticleID != first.ID || got.URL != first.URL || got.Attempts != 1 {
-		t.Errorf("first claim = %+v; want %s, %s, attempt 1", got, first.ID, first.URL)
+	if got.ArticleID != first.ID || got.URL != first.URL || got.Attempts != 1 || got.Clipping {
+		t.Errorf("first claim = %+v; want %s, %s, attempt 1, not a clipping", got, first.ID, first.URL)
 	}
 	if got := claim(t); got.ArticleID != second.ID {
 		t.Errorf("second claim = %s; want %s (second)", got.ArticleID, second.ID)
@@ -138,6 +138,16 @@ func TestEnrichRepositoryClaimNext(t *testing.T) {
 	setEnrichJob(t, db, first.ID, 0, longAgo)
 	if got := claim(t); got.ArticleID != first.ID || got.Attempts != 2 {
 		t.Errorf("reclaim = %+v; want %s, attempt 2", got, first.ID)
+	}
+
+	// A clipping's job says so.
+	clipID, _, err := NewClippingRepository(db).Add(t.Context(), userID, clipURL(t), "Stand-in")
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	setEnrichJob(t, db, clipID, enrichPriorityClipping, longAgo)
+	if got := claim(t); got.ArticleID != clipID || !got.Clipping {
+		t.Errorf("clipping's claim = %+v; want %s, a clipping", got, clipID)
 	}
 }
 
@@ -478,6 +488,69 @@ func TestSavePageClipping(t *testing.T) {
 		}
 		if got := title(t, a.ID); got != "T" {
 			t.Errorf("title = %q, want the feed's", got)
+		}
+	})
+}
+
+// Requires a migrated database; see psqltest.NewDB.
+func TestSavePageClippingContent(t *testing.T) {
+	db := psqltest.NewDB(t)
+	repo := NewEnrichRepository(db)
+	body := func(t *testing.T, id string) (content, excerpt string) {
+		t.Helper()
+		if err := db.QueryRow(`SELECT content, excerpt FROM articles WHERE id = $1`, id).Scan(&content, &excerpt); err != nil {
+			t.Fatal(err)
+		}
+		return content, excerpt
+	}
+	clip := func(t *testing.T) string {
+		t.Helper()
+		id, _, err := NewClippingRepository(db).Add(t.Context(), newTestUser(t, db), clipURL(t), "Stand-in")
+		if err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		return id
+	}
+	const article = "<div><p>The <em>whole</em> article.</p></div>"
+
+	t.Run("a clipping takes the article's content and excerpt", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D", Content: article, Excerpt: "X"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if content, excerpt := body(t, id); content != article || excerpt != "X" {
+			t.Errorf("content, excerpt = %q, %q; want %q, %q", content, excerpt, article, "X")
+		}
+	})
+
+	t.Run("a clipping's page with no article takes the excerpt alone", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Description: "D", Excerpt: "D"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if content, excerpt := body(t, id); content != "" || excerpt != "D" {
+			t.Errorf("content, excerpt = %q, %q; want \"\", \"D\"", content, excerpt)
+		}
+	})
+
+	t.Run("a clipping's page with neither leaves them empty", func(t *testing.T) {
+		id := clip(t)
+		if err := repo.SavePage(t.Context(), id, rss.ArticlePage{Title: "T"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if content, excerpt := body(t, id); content != "" || excerpt != "" {
+			t.Errorf("content, excerpt = %q, %q; want both empty", content, excerpt)
+		}
+	})
+
+	t.Run("a web feed's article never takes them", func(t *testing.T) {
+		feed := newSubscribedFeed(t, db, newTestUser(t, db))
+		a := newEnrichJob(t, db, feed, "1", enrichPriorityNew, time.Now())
+		if err := repo.SavePage(t.Context(), a.ID, rss.ArticlePage{Content: article, Excerpt: "X"}); err != nil {
+			t.Fatalf("SavePage: %v", err)
+		}
+		if content, excerpt := body(t, a.ID); content != "" || excerpt != "E" {
+			t.Errorf("content, excerpt = %q, %q; want the feed's: \"\", \"E\"", content, excerpt)
 		}
 	})
 }

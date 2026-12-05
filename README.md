@@ -231,7 +231,7 @@ CI sets it and fails if it is missing.
 
 ## Documentation
 
-- [`docs/architecture.md`](docs/architecture.md): how the app fits together: the process, packages, routes, data model, background workers and security measures.
+- [`docs/architecture.md`](docs/architecture.md): how the app fits together: the process, data invariants, background workers and security measures.
   Start here.
 - [`docs/features.md`](docs/features.md): how each feature works and where to start reading its code.
 - [`docs/decisions.md`](docs/decisions.md): decisions made while planning, and why.

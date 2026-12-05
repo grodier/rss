@@ -308,7 +308,9 @@ func toggleForms(t *testing.T, body, verb string) map[string]toggleFormMarkup {
 // slow form is form[data-busy], and its submit button has the busy label in
 // data-busy-label and its own label in a [data-busy-text] span, so the
 // script swaps only the text and keeps any icon, and each page loads
-// the app entry. Fast forms aren't marked.
+// the app entry. Fast forms aren't marked. Look up's button is too narrow
+// for its busy label, so it's data-busy-spinner-only, and its row holds
+// the label as a hidden line that search.css shows while it's busy.
 func TestBusyFormsMarkup(t *testing.T) {
 	get := func(t *testing.T, s *Server, target string) string {
 		t.Helper()
@@ -380,16 +382,17 @@ func TestBusyFormsMarkup(t *testing.T) {
 		page, action string
 		group        string // the page's group, whose entry sets up busy forms
 		label, busy  string // the button's label and busy label; "" for a form that isn't busy
+		spinnerOnly  bool   // the button shows only its spinner, and its row the busy label
 	}{
-		{"discover", "/lookups", "discover", "Look up", "Looking up example.com…"},
-		{"site", "/lookups", "reading", "Check example.com for new feeds", "Checking example.com for new feeds…"},
-		{"feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…"},
-		{"subscribed feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…"},
-		{"import", "/settings/import", "account", "Import", "Importing…"},
-		{"login", "/login", "login", "Log in", "Logging in…"},
-		{"signup", "/signup", "login", "Sign up", "Signing up…"},
-		{"feed", "/feeds/" + testFeedID + "/subscribe", "reading", "", ""},
-		{"subscribed feed", "/feeds/" + testFeedID + "/unsubscribe", "reading", "", ""},
+		{"discover", "/lookups", "discover", "Look up", "Looking up its feeds…", true},
+		{"site", "/lookups", "reading", "Check example.com for new feeds", "Checking example.com for new feeds…", false},
+		{"feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…", false},
+		{"subscribed feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…", false},
+		{"import", "/settings/import", "account", "Import", "Importing…", false},
+		{"login", "/login", "login", "Log in", "Logging in…", false},
+		{"signup", "/signup", "login", "Sign up", "Signing up…", false},
+		{"feed", "/feeds/" + testFeedID + "/subscribe", "reading", "", "", false},
+		{"subscribed feed", "/feeds/" + testFeedID + "/unsubscribe", "reading", "", "", false},
 	} {
 		t.Run(tt.page+" "+tt.action, func(t *testing.T) {
 			body := page(tt.page)(t)
@@ -427,6 +430,29 @@ func TestBusyFormsMarkup(t *testing.T) {
 			}
 			if got := textContent(texts[0]); got != tt.label {
 				t.Errorf("[data-busy-text] = %q, want %q", got, tt.label)
+			}
+			if got := hasAttr(buttons[0], "data-busy-spinner-only"); got != tt.spinnerOnly {
+				t.Errorf("data-busy-spinner-only = %t, want %t", got, tt.spinnerOnly)
+			}
+			if !tt.spinnerOnly {
+				return
+			}
+			rows := findAll(doc, func(n *html.Node) bool { return hasClass(n, "search-lookup") })
+			if len(rows) != 1 {
+				t.Fatalf("found %d .search-lookup rows, want 1", len(rows))
+			}
+			busyLines := findAll(rows[0], func(n *html.Node) bool { return hasClass(n, "search-lookup-busy") })
+			if len(busyLines) != 1 {
+				t.Fatalf("found %d .search-lookup-busy lines, want 1", len(busyLines))
+			}
+			if !hasAttr(busyLines[0], "hidden") {
+				t.Error(".search-lookup-busy isn't hidden")
+			}
+			if got := textContent(busyLines[0]); got != tt.busy {
+				t.Errorf(".search-lookup-busy = %q, want the busy label %q", got, tt.busy)
+			}
+			if idle := findAll(rows[0], func(n *html.Node) bool { return hasClass(n, "search-lookup-idle") }); len(idle) != 1 {
+				t.Errorf("found %d .search-lookup-idle lines, want 1", len(idle))
 			}
 		})
 	}

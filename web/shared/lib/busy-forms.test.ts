@@ -54,6 +54,25 @@ describe("busy-forms", () => {
     expect(liveRegion()).toBe("Logging in…");
   });
 
+  it("keeps a spinner-only button's own label, and announces its busy label", async () => {
+    button().setAttribute("aria-label", "Log in to the app");
+    button().dataset.busySpinnerOnly = "";
+    await start();
+    submit(form(), button());
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    expect(text()).toBe("Log in");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(button().querySelector(".btn-spinner")).not.toBeNull();
+    expect(text()).toBe("Log in");
+    await vi.advanceTimersByTimeAsync(50);
+    expect(liveRegion()).toBe("Logging in…");
+
+    pageTransition("pageshow", true);
+    expect(button().hasAttribute("aria-disabled")).toBe(false);
+    expect(button().querySelector(".btn-spinner")).toBeNull();
+    expect(text()).toBe("Log in");
+  });
+
   it("restores the button on pageshow from the back/forward cache", async () => {
     await start();
     submit(form(), button());

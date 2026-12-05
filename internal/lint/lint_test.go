@@ -303,7 +303,7 @@ func TestNoSessionLinks(t *testing.T) {
 }
 
 var (
-	issueOrDocRef = regexp.MustCompile(`#[1-9]\d{1,3}\b|\b(?:decisions|features|architecture|error-states|backlog|conventions)\.md\b`)
+	issueOrDocRef = regexp.MustCompile(`#[1-9]\d{1,3}\b|\b(?:decisions|features|architecture|backlog|conventions)\.md\b`)
 	lineComment   = regexp.MustCompile(`(?m)^\s*//.*$`)
 	blockComment  = regexp.MustCompile(`(?s)/\*.*?\*/`)
 )

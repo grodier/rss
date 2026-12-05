@@ -590,8 +590,37 @@ The plan, and why, is under "Mobile" in decisions.md; installing the web app is 
 ## Error-state walkthrough (needs planning)
 
 A way to see every error state an end user can hit and judge the experience (wording, what the user can do next, tone, layout) without having to provoke each one by hand.
-The first pass, by hand, was #392: the states and their verdicts are in [error-states.md](error-states.md).
-It catalogued about 135 states in 15 areas and found 28 needing work, two of them broken behaviour (S4, H9).
+The first pass, by hand, was #392: it catalogued about 135 states in 15 areas (the catalog, `docs/error-states.md`, is in git history; it was deleted because it restated the code's messages and every PR had to update it).
+The states it and later passes left open, each with how to reproduce it:
+
+- [ ] **F13 Login: rate limited per IP** (to reproduce: 21 login posts from one IP in 10 minutes): the alert's "Reset it" link repeats the form's "Forgot password?" link just below.
+- [ ] **F14 Login: rate limited per email** (to reproduce: 11 wrong passwords for one email in 15 minutes): as F13.
+- [ ] **F16 Malformed form body** (to reproduce: `curl` a post with body `name=%zz` (with an `Origin` matching the app)): HTTP jargon as the heading (see H1).
+- [ ] **F17 Form body over 64 KiB** (to reproduce: `curl` a post with a 70,000-character field): HTTP jargon as the heading (see H1).
+- [ ] **S1 Login-only page while logged out** (to reproduce: Open `/feeds` in a private window): nothing says the page needs logging in.
+- [ ] **S2 Session ended mid-action** (to reproduce: Open Settings → Account → Name, then `DELETE FROM user_sessions WHERE user_id = '{A}'` (or "Log them out" under Other devices elsewhere), then save): say they were logged out; return to the page the form was on.
+- [ ] **S3 Session idle for 90 days** (to reproduce: `UPDATE user_sessions SET last_seen_at = now() - interval '91 days' WHERE user_id = '{A}'`, open `/`): as S2.
+- [ ] **S4 Save or Star after the session ended (JavaScript)** (to reproduce: Open Home, run S2's `DELETE`, click Save on a row): changed in #775 (was "ok (saying they were logged out is S2's)"), not reviewed.
+- [ ] **S5 Older articles after the session ended (JavaScript)** (to reproduce: Log out in another tab, then scroll down a timeline: infinite scroll gets a redirect): changed in #514 (was a silent stop), not reviewed.
+- [ ] **E13 An email over the outbox's hourly cap** (to reproduce: `INSERT INTO emails (to_address, subject, text_body, html_body) SELECT '{email}', 'x', 'x', 'x' FROM generate_series(1, 20)`, then ask for a reset): pages say an email was sent when the cap dropped it; same for Resend (E6) and the email change (E17).
+- [ ] **E15 Change password: same as current, or empty** (to reproduce: New password = current; or submit empty): two styles of "required" message on one form (see N2).
+- [ ] **E19 Change-email link, address taken since** (to reproduce: Request a change, then give another account that address (`UPDATE users SET email = '{new}' WHERE id = '{B}'`), then confirm): add a way on (Settings).
+- [ ] **E23 Account deleted** (to reproduce: Delete with the right password): says "rss", not "Paper Round" (#419).
+- [ ] **H1 Error page in general** (to reproduce: any error page): tab title doesn't say what failed, headings are HTTP terms ("Bad request", "Method not allowed", "Request too large"), and the 500 doesn't say whether to retry.
+- [ ] **H5 405** (to reproduce: `curl localhost:8080/logout`): see H1.
+- [ ] **H8 500 from a handler** (to reproduce: Code read: any store error): see H1.
+- [ ] **H9 Database down, with a session cookie** (to reproduce: Stop Postgres, reload a logged-in page): scs's default error handler answers before ours; set `sessionManager.ErrorFunc`.
+- [ ] **L4 Lookup fails** (to reproduce: Look up `nonexistent.invalid` (also: a timeout, too many redirects, a blocked or huge or non-HTML response, or a page that answers with an error status, unless it's on a platform whose own feed for the site answers: a Medium author's page that refuses the server succeeds from `/feed/@name`, #849)): one message for every cause, and "later" means an hour.
+- [ ] **O6 Rate limited** (to reproduce: A 6th import in an hour): say how long, like the other limits.
+- [ ] **O10 Malformed upload** (to reproduce: `curl` a post that isn't multipart): see H1.
+- [ ] **P3 Invalid `before` cursor** (to reproduce: `/?before=garbage`, `/feeds/{feed}?before=garbage`, `/saved?before=garbage`): see H1.
+- [ ] **P9 Save or Star fails** (to reproduce: A post for `/articles/{uuid}/save`; with JavaScript, a click on a row whose article was deleted (anything but a 204 puts the button back and submits the form normally)): changed in #775 (was "ok"), not reviewed.
+- [ ] **N1 Flash messages** (to reproduce: Any flash above (S6, E6, D5, U1, …)): `.flash` has no `role="status"`, so screen readers don't announce it, including failures (D6).
+- [ ] **N2 Required-field messages** (to reproduce: F12, E15, E22, T1, G1): two styles, with and without a final period.
+- [ ] **A1 Overview: an empty database** (to reproduce: Open `/` on a database with no accounts, feeds or queued work): changed in #575 and #610 (was #562's "Nothing here yet."), not reviewed.
+- [ ] **A15 Destructive action with an old code** (to reproduce: Open a reader's Delete account page, or submit it, over 10 minutes after the last code): changed in #590 (was code read only), not reviewed.
+- [ ] **A67 A user's page: a failed email** (to reproduce: An email to the reader (their address, or the new one of a change of address) that the outbox gave up on): changed in #590, not reviewed.
+
 
 - [ ] **Walkthrough tool.**
   Something that renders every state in one place so they can be clicked through in a browser, preferably a dev-only route group (e.g. `/dev/states`, mounted only with a flag, never in production) that lists each state and renders it with fake data.

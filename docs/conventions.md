@@ -71,7 +71,6 @@ So most PRs change no docs; update one only when what it says stops being true:
 | `README.md` | A prerequisite, setup step or make target changes |
 | `docs/architecture.md` | How the process, its workers or its security measures fit together changes |
 | `docs/features.md` | A flow across packages changes, or a feature's entry points move |
-| `docs/error-states.md` | A user-visible failure or empty state is added, removed or changed |
 | `docs/decisions.md` | Planning settles a question, a PR makes a choice later work must respect, or a PR deliberately changes a decision (say so in the PR) |
 | `docs/backlog.md` | Work is identified but not filed, an item gets an issue (delete it), or a performance risk is found or fixed |
 | `docs/conventions.md` | A rule changes; if a check can enforce it, write the check instead |

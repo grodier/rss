@@ -41,6 +41,20 @@ test/web: web/node_modules/.package-lock.json
 test/email-worker: infra/email-worker/node_modules/.package-lock.json
 	npm --prefix infra/email-worker test
 
+## lint: check the project's conventions: golangci-lint for Go, oxlint and Stylelint for the frontend
+.PHONY: lint
+lint: lint/go lint/web
+
+## lint/go: run golangci-lint (its version is pinned here and in CI)
+.PHONY: lint/go
+lint/go: assets
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+
+## lint/web: run oxlint on the frontend's TypeScript and Stylelint on its CSS
+.PHONY: lint/web
+lint/web: web/node_modules/.package-lock.json
+	npm --prefix web run lint
+
 ## test/db: run all tests, including database tests, against the local database
 .PHONY: test/db
 test/db: assets db/check

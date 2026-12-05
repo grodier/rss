@@ -1695,7 +1695,8 @@ Planned with #540–#547, from a review of how the app serves its assets: the fo
   - **Node only at build time**: the image stays distroless, and the Node version is pinned in `web/.node-version`.
   - **Stylesheets write standard properties, and the build adds the vendor prefixes** (#543): with the source's `backdrop-filter` and `-webkit-backdrop-filter` both set to `var(--blur)`, Vite's minifier (Lightning CSS) kept only the prefixed one, which Firefox ignores.
     A prefixed property belongs in the source only where there's no standard one (`-webkit-tap-highlight-color`); `TestBuiltCSSKeepsStandardProperties` catches a standard property the build drops.
-- **TypeScript (`strict`) and Prettier** (#544): `tsc --noEmit` checks types and Prettier checks formatting in CI, like gofmt; no linter beyond `tsc`.
+- **TypeScript (`strict`) and Prettier** (#544): `tsc --noEmit` checks types and Prettier checks formatting in CI, like gofmt.
+  Linters came later, each for rules that were prose before (see "Conventions are checks first" under "Planning and docs"): oxlint for `any`, since typescript-eslint doesn't support TypeScript 7, and Stylelint for color and radius tokens, each with only those rules on, not a style guide.
 - **One module per enhancement** (#544), each still hooked onto server-rendered markup, so pages work without JavaScript and nothing is inlined (the CSP).
   Earlier entries here name `app.js` and `main.css`; after #544 their code lives in modules and partials under `web/app` and `web/shared`.
 - **Vitest with happy-dom** (#545), tests next to their modules; where JavaScript mirrors Go (the timeline form's summary), a fixture the Go tests generate keeps both in step, with Go as the spec.
@@ -2010,7 +2011,7 @@ Planned in #218; issues #208–#217.
 Settled when the docs were slimmed and the Roadmap issue started (#385).
 The rules that follow from them are under "Docs" and "Finding work" in [conventions.md](conventions.md).
 
-- **Conventions are checks first, and CLAUDE.md is only what a coding agent needs on every task.** A rule a test can check is a test (`internal/lint`, `TestSiteKeyRulesVersion`), not a sentence; the judgment calls and process that remain are in [conventions.md](conventions.md), read on demand; a package's purpose is its doc comment, not a list.
+- **Conventions are checks first, and CLAUDE.md is only what a coding agent needs on every task.** A rule a check can enforce is a check, not a sentence: a native linter where one fits (golangci-lint's `depguard` and `forbidigo`, staticcheck's ST1000, oxlint, Stylelint), otherwise a test (`internal/lint` for templates and dependency lists, `TestSiteKeyRulesVersion`); the judgment calls and process that remain are in [conventions.md](conventions.md), read on demand; a package's purpose is its doc comment, not a list.
   A blinded ablation (two real past PRs, #853 and #852, replayed three times each with the 34 KB CLAUDE.md plus docs, a 5 KB domain-only CLAUDE.md plus docs, and a 0.5 KB CLAUDE.md with no docs) scored every condition a median 10/10 on the merged PRs' own tests, the checks and a separate judge model, while the larger texts cost 15–26% more per run; the pre-registered rule (keep larger text only if it wins by 2 points) dropped both.
   What it couldn't test: docs upkeep without the docs rule in context (with docs present, runs updated 2.2 docs each), and planning, PR and design-checkpoint process; those stay in conventions.md.
 - **The order of planned work is the Roadmap issue (#385), not a file.** Each planned issue is a sub-issue; a PR's `Closes #N` ticks it off, and implementation PRs never edit it.

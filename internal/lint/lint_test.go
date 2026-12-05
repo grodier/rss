@@ -64,8 +64,7 @@ func read(t *testing.T, rel string) string {
 	return string(b)
 }
 
-func isGo(p string) bool     { return strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") }
-func isGoTest(p string) bool { return strings.HasSuffix(p, "_test.go") }
+func isGo(p string) bool { return strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") }
 
 // goSource parses each non-test Go file under internal and cmd and calls fn
 // with it.
@@ -102,38 +101,6 @@ func calls(fset *token.FileSet, f *ast.File, pkg, name string) []string {
 	return out
 }
 
-// Missing records get the app's 404 page, not net/http's plain text.
-func TestNoHTTPNotFound(t *testing.T) {
-	goSource(t, func(p string, fset *token.FileSet, f *ast.File) {
-		for _, pos := range append(calls(fset, f, "http", "NotFound"), calls(fset, f, "http", "NotFoundHandler")...) {
-			t.Errorf("%s: use s.notFoundResponse(w, r), not http.NotFound", pos)
-		}
-	})
-}
-
-// Only the commands handle OS signals; long-running components take a
-// context and stop when it's canceled.
-func TestSignalsOnlyInCommands(t *testing.T) {
-	goSource(t, func(p string, fset *token.FileSet, f *ast.File) {
-		for _, imp := range f.Imports {
-			if imp.Path.Value == `"os/signal"` && !strings.HasPrefix(p, "cmd/") {
-				t.Errorf("%s imports os/signal: only cmd/www and cmd/admin handle signals; take a context.Context instead", p)
-			}
-		}
-	})
-}
-
-// Logging goes through slog (s.logger), never the log package.
-func TestNoStdLog(t *testing.T) {
-	goSource(t, func(p string, fset *token.FileSet, f *ast.File) {
-		for _, imp := range f.Imports {
-			if imp.Path.Value == `"log"` {
-				t.Errorf("%s imports log: log with slog (s.logger, s.logError)", p)
-			}
-		}
-	})
-}
-
 // templateHTML are the only files allowed to convert a string to
 // template.HTML, each for markup it builds itself. Article HTML is made safe
 // by sanitize.HTML and by nothing else.
@@ -155,30 +122,6 @@ func TestTemplateHTMLConversions(t *testing.T) {
 	})
 }
 
-// JSON is only for the healthcheck and its error path; a future JSON API
-// gets its own subrouter with JSON error handlers.
-func TestJSONOnlyForHealthcheck(t *testing.T) {
-	allowed := []string{"internal/server/healthcheck.go", "internal/server/errors.go", "internal/admin/healthcheck.go", "internal/admin/errors.go"}
-	goSource(t, func(p string, fset *token.FileSet, f *ast.File) {
-		if slices.Contains(allowed, p) {
-			return
-		}
-		for _, pos := range calls(fset, f, "", "writeJSON") {
-			t.Errorf("%s: writeJSON is only for /healthcheck; pages render HTML (s.renderHTML)", pos)
-		}
-	})
-}
-
-// Two parallel tests can read the same clock, so rows are named with
-// psqltest.Unique().
-func TestTestsNameRowsWithUnique(t *testing.T) {
-	for _, p := range files(t, isGoTest, "internal", "cmd", "tools") {
-		if strings.Contains(read(t, p), "Unix"+"Nano()") {
-			t.Errorf("%s: name test rows with psqltest.Unique(), not the clock (two parallel tests can read the same nanosecond)", p)
-		}
-	}
-}
-
 // goDeps are go.mod's direct requirements and tools, each with why it's
 // worth having over the standard library. A new one needs a line here.
 var goDeps = map[string]string{
@@ -197,20 +140,12 @@ var goDeps = map[string]string{
 	"honnef.co/go/tools/cmd/staticcheck":       "the linter CI runs (a tool, not a dependency)",
 }
 
-// forbiddenGoDeps are never added: Go tests use the standard library.
-var forbiddenGoDeps = []string{"github.com/stretchr/testify", "github.com/onsi/gomega", "github.com/onsi/ginkgo", "gopkg.in/check.v1"}
-
 func TestGoDependenciesJustified(t *testing.T) {
 	direct := map[string]bool{}
 	inRequire := false
 	sc := bufio.NewScanner(strings.NewReader(read(t, "go.mod")))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
-		for _, bad := range forbiddenGoDeps {
-			if strings.Contains(line, bad) {
-				t.Errorf("go.mod requires %s: Go tests use the standard library only", bad)
-			}
-		}
 		switch {
 		case line == "require (":
 			inRequire = true
@@ -240,13 +175,16 @@ func TestGoDependenciesJustified(t *testing.T) {
 var npmDevDeps = map[string]map[string]string{
 	"web/package.json": {
 		"happy-dom":  "a DOM for Vitest",
+		"oxlint":     "linting TypeScript (no any); typescript-eslint doesn't support TypeScript 7",
 		"prettier":   "formatting",
+		"stylelint":  "linting CSS (color and radius tokens)",
 		"typescript": "type checking",
 		"vite":       "the build",
 		"vitest":     "tests",
 	},
 	"infra/email-worker/package.json": {
 		"@cloudflare/workers-types": "the Workers runtime's types",
+		"oxlint":                    "linting TypeScript (no any), as in web/",
 		"prettier":                  "formatting",
 		"typescript":                "type checking",
 		"vitest":                    "tests",
@@ -346,62 +284,6 @@ func TestSearchBoxesUsePartial(t *testing.T) {
 	}
 }
 
-var (
-	radiusDecl  = regexp.MustCompile(`border(?:-[a-z]+)*-radius\s*:\s*([^;}]+)`)
-	cssComments = regexp.MustCompile(`(?s)/\*.*?\*/`)
-)
-
-// literalRadii counts the literal radii already in each stylesheet, which
-// predate this check. Don't add one: the count must match, so fixing one
-// means lowering it here.
-var literalRadii = map[string]int{
-	"web/app/styles/partials/article.css":    3,
-	"web/app/styles/partials/search.css":     5,
-	"web/admin/styles/partials/chart.css":    1,
-	"web/admin/styles/partials/page.css":     1,
-	"web/admin/styles/partials/shell.css":    2,
-	"web/admin/styles/partials/table.css":    2,
-	"web/admin/styles/partials/waitlist.css": 1,
-	"web/admin/styles/partials/webperf.css":  2,
-	"web/shared/styles/base.css":             1,
-}
-
-// Corners use the radius tokens: --radius, --radius-sm or --radius-control.
-// 0 and 50% (a circle) aren't corners to choose.
-func TestRadiiUseTokens(t *testing.T) {
-	got := map[string]int{}
-	var where []string
-	for _, p := range files(t, func(p string) bool { return strings.HasSuffix(p, ".css") }, "web/app", "web/admin", "web/shared") {
-		for _, m := range radiusDecl.FindAllStringSubmatch(cssComments.ReplaceAllString(read(t, p), ""), -1) {
-			v := strings.TrimSpace(m[1])
-			if strings.Contains(v, "var(--radius") || v == "0" || v == "50%" || v == "inherit" {
-				continue
-			}
-			got[p]++
-			where = append(where, p+": "+strings.TrimSpace(m[0]))
-		}
-	}
-	if !maps.Equal(got, literalRadii) {
-		t.Errorf("literal radii per file = %v, want %v: use var(--radius), var(--radius-sm) or var(--radius-control) from web/shared/styles/tokens.css (and lower literalRadii when you remove one):\n%s", got, literalRadii, strings.Join(where, "\n"))
-	}
-}
-
-var tsAny = regexp.MustCompile(`(:\s*any\b|<any>|\bas any\b|\bany\[\])`)
-
-// TypeScript is strict: an API the DOM types lack gets a declaration in
-// web/shared/types/dom.d.ts, never any.
-func TestTypeScriptHasNoAny(t *testing.T) {
-	for _, p := range files(t, func(p string) bool { return strings.HasSuffix(p, ".ts") }, "web/app", "web/admin", "web/shared", "infra/email-worker") {
-		sc := bufio.NewScanner(strings.NewReader(read(t, p)))
-		for n := 1; sc.Scan(); n++ {
-			line := sc.Text()
-			if code, _, _ := strings.Cut(line, "//"); tsAny.MatchString(code) {
-				t.Errorf("%s:%d: any; declare the missing API in web/shared/types/dom.d.ts", p, n)
-			}
-		}
-	}
-}
-
 // This is a public repository: no links to Claude sessions in it. (Commit
 // messages are checked by CI.)
 func TestNoSessionLinks(t *testing.T) {
@@ -416,45 +298,6 @@ func TestNoSessionLinks(t *testing.T) {
 	for _, p := range files(t, text, ".") {
 		if link.MatchString(read(t, p)) {
 			t.Errorf("%s links a Claude session; this repository is public", p)
-		}
-	}
-}
-
-// Every package says what it's for in its doc comment, which is where a
-// reader (or go doc) finds the layout.
-func TestPackagesHaveDocComments(t *testing.T) {
-	documented := map[string]bool{}
-	for _, p := range files(t, isGo, "internal", "cmd", "tools", "migrations", "web") {
-		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, p), nil, parser.ParseComments|parser.PackageClauseOnly)
-		if err != nil {
-			t.Fatal(err)
-		}
-		dir := filepath.Dir(p)
-		documented[dir] = documented[dir] || f.Doc != nil
-	}
-	for _, dir := range slices.Sorted(maps.Keys(documented)) {
-		if !documented[dir] {
-			t.Errorf("%s has no package doc comment: say what it's for in a doc.go", dir)
-		}
-	}
-}
-
-var literalColor = regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(`)
-
-// Colors come from the custom properties in tokens.css, which gives each a
-// Light and a Dark value; a literal color anywhere else misses the Dark
-// theme. (color-mix over tokens is fine: it's written in tokens.css too.)
-func TestColorsUseTokens(t *testing.T) {
-	for _, p := range files(t, func(p string) bool { return strings.HasSuffix(p, ".css") }, "web/app", "web/admin", "web/shared") {
-		if p == "web/shared/styles/tokens.css" {
-			continue
-		}
-		css := cssComments.ReplaceAllString(read(t, p), "")
-		for _, m := range literalColor.FindAllString(css, -1) {
-			if m == "color-mix(" {
-				continue
-			}
-			t.Errorf("%s: literal color %s; use a color token from web/shared/styles/tokens.css (a new one needs a dark value)", p, m)
 		}
 	}
 }

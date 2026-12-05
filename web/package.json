@@ -8,11 +8,14 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings && stylelint \"{app,admin,shared}/**/*.css\""
   },
   "devDependencies": {
     "happy-dom": "^21.0.4",
+    "oxlint": "^1.96.0",
     "prettier": "^3.10.1",
+    "stylelint": "^18.2.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

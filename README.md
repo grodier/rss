@@ -195,7 +195,8 @@ Among them: `make run` (the app), `make run/admin` (the admin site, locally), `m
 `make assets` builds the frontend (`web/`) into `web/dist`, which package `web` embeds: it runs `npm ci` when `web/package-lock.json` changes and `npm run build` (the reader's build into `web/dist/app`, then the admin's into `web/dist/admin`) when a file under `web/app`, `web/admin` or `web/shared` (or a Vite config) does, so it's instant when nothing changed.
 `make run`, `make run/admin`, `make build`, `make test`, `make test/db` and the database targets that run the app depend on it.
 `make assets/watch` rebuilds on every change; restart `go run` to pick up a build, since it's embedded.
-In `web/`, `npm run typecheck` checks the TypeScript (`tsc --noEmit`) and `npm run format:check` the formatting ([Prettier](https://prettier.io); `npm run format` fixes it); CI's `web` job runs both and the tests, then the build.
+In `web/`, `npm run typecheck` checks the TypeScript (`tsc --noEmit`) and `npm run format:check` the formatting ([Prettier](https://prettier.io); `npm run format` fixes it); `npm run lint` runs oxlint on the TypeScript and Stylelint on the CSS; CI's `web` job runs all three and the tests, then the build.
+`make lint` runs that and golangci-lint (`make lint/go`, a pinned version through `go run`, with `.golangci.yml`'s project rules).
 
 `make db/seed` creates your local account from `RSS_DEV_EMAIL`, `RSS_DEV_PASSWORD` and (optionally, default `Dev`) `RSS_DEV_NAME` in `.env` (see `.env.example`), with [`admin create-user`](#admin-create-user).
 `make db/reset` runs it at the end when `RSS_DEV_EMAIL` is set.

@@ -1,7 +1,7 @@
 # Conventions
 
 The rules for changing Paper Round that no check enforces, for people and coding agents.
-Rules a check can enforce are tests instead, mostly in `internal/lint` (each failure says what to do); this file has only judgment calls and process.
+Rules a check can enforce are checks instead (`.golangci.yml`, `staticcheck.conf`, the oxlint and Stylelint configs in `web/`, and `internal/lint`'s tests), each failure saying what to do; this file has only judgment calls and process.
 Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](architecture.md) and [features.md](features.md); each package's doc comment says what it's for.
 
 ## Product
@@ -55,8 +55,9 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 gofmt -l $(git ls-files '*.go')   # prints nothing
 go mod tidy -diff                 # prints nothing
 go vet ./... && go tool staticcheck ./... && go test ./...
+make lint/go                      # golangci-lint, pinned
 # after changing web/ or infra/email-worker/, in that directory:
-npm run typecheck && npm run format:check && npm test
+npm run typecheck && npm run format:check && npm run lint && npm test
 ```
 
 ## Docs

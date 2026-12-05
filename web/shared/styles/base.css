@@ -34,6 +34,7 @@
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 4px;
   }
 

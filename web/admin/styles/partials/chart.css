@@ -42,6 +42,7 @@
   .chart-key {
     inline-size: 0.875rem;
     block-size: 2px;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 1px;
     background: var(--series);
   }

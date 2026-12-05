@@ -443,6 +443,7 @@
   .swatch {
     inline-size: 0.625rem;
     block-size: 0.625rem;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 2px;
   }
 }

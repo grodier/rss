@@ -58,18 +58,23 @@
 {{/* search-lookup is a pasted address's row at the top of Discover's
      search results; its data is a discoverResults: the address, what Look
      up does, and Look up, or why a link to the app itself isn't looked up.
-     Nothing when the query isn't an address, or a result has it (knownAddress). */}}
+     Nothing when the query isn't an address, or a result has it (knownAddress).
+     While Look up is busy (busy-forms.ts), the button keeps its width and
+     shows only its spinner, and the hidden line takes the place of what
+     Look up does (search.css), since the button has no room for the words;
+     the busy label, never shown, is announced, so it names the site. */}}
 {{define "search-lookup"}}
 {{with .LookupQ}}
 <li class="search-result search-lookup">
   <span class="avatar search-lookup-icon" aria-hidden="true">{{template "icon-link"}}</span>
   <div class="search-result-main">
     <p class="search-result-title">{{.}}</p>
-    <p class="search-result-facts">Find the feeds this site publishes</p>
+    <p class="search-result-facts search-lookup-idle">Find the feeds this site publishes</p>
+    <p class="search-result-facts search-lookup-busy" hidden>Looking up its feeds…</p>
   </div>
   <form action="/lookups" method="post" data-busy>
     <input type="hidden" name="q" value="{{.}}">
-    <button class="btn-sm btn-primary" type="submit" aria-label="Look up {{.}}" data-busy-label="Looking up {{.}}…"><span data-busy-text>Look up</span></button>
+    <button class="btn-sm btn-primary" type="submit" aria-label="Look up {{.}}" data-busy-label="Looking up {{.}}…" data-busy-spinner-only><span data-busy-text>Look up</span></button>
   </form>
 </li>
 {{end}}

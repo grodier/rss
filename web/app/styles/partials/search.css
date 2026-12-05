@@ -165,6 +165,64 @@
     white-space: normal;
   }
 
+  /* While Look up's spinner turns (busy-forms.ts), the row says what's
+     happening in place of what Look up does, as the button keeps its width
+     and has no room for the words. Both lines share one cell, so the row
+     keeps the taller one's height (at 320px what Look up does wraps), and
+     they cross-fade with the button's label and spinner. The busy line is
+     [hidden] for readers without CSS, and visibility: hidden keeps it from
+     screen readers until it shows; the busy label is announced. */
+  .search-lookup :is(.search-lookup-idle, .search-lookup-busy) {
+    grid-area: 2 / 1;
+  }
+
+  /* Look up's button (data-busy-spinner-only, busy-forms.ts) keeps its own
+     label in place, unseen, so its width never changes, and its spinner
+     turns in the middle, fading in as the label fades out. Only Look up
+     needs this, so it's here rather than with the slow forms' styles in
+     the shared base.css, which every page loads. */
+  .search-lookup button[data-busy-spinner-only] {
+    position: relative;
+  }
+
+  .search-lookup button[data-busy-spinner-only] .btn-spinner {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+  }
+
+  .search-lookup button[data-busy-spinner-only]:has(.btn-spinner) [data-busy-text] {
+    opacity: 0;
+  }
+
+  .search-lookup .search-lookup-busy[hidden] {
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .search-lookup:has(.btn-spinner) .search-lookup-idle {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .search-lookup:has(.btn-spinner) .search-lookup-busy {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .search-lookup :is(.search-lookup-idle, .search-lookup-busy) {
+      transition:
+        opacity var(--duration-quick) var(--ease-out),
+        visibility var(--duration-quick);
+    }
+
+    .search-lookup button[data-busy-spinner-only] [data-busy-text] {
+      transition: opacity var(--duration-quick) var(--ease-out);
+    }
+  }
+
   .search-lookup-icon {
     color: var(--accent);
   }

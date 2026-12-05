@@ -8,7 +8,11 @@ import { busyDelay } from "./busy-delay";
 // data-busy-label, and further submits of the form are ignored. Once the
 // post has taken --delay-busy a spinner (.btn-spinner) appears and the
 // label is announced, since a changed label isn't read out by itself. A
-// page restored from the back/forward cache (Back after Log in) gets its
+// button too narrow for its busy label (data-busy-spinner-only, Look up)
+// keeps its own label and its busy label is only announced; its page's
+// styles put the spinner over the label and the words where there's room
+// (search.css, for Look up's row). A page
+// restored from the back/forward cache (Back after Log in) gets its
 // buttons back.
 const busyText = new WeakMap<HTMLElement, string>();
 const busyTimers = new WeakMap<HTMLFormElement, number>();
@@ -29,7 +33,7 @@ export function init(): void {
     button.style.minInlineSize = `${button.getBoundingClientRect().width}px`;
     button.setAttribute("aria-disabled", "true");
     button.dataset.busy = "";
-    if (text && label) {
+    if (text && label && !("busySpinnerOnly" in button.dataset)) {
       busyText.set(button, text.textContent);
       text.textContent = label;
     }

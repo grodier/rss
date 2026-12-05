@@ -438,3 +438,23 @@ func TestPackagesHaveDocComments(t *testing.T) {
 		}
 	}
 }
+
+var literalColor = regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(`)
+
+// Colors come from the custom properties in tokens.css, which gives each a
+// Light and a Dark value; a literal color anywhere else misses the Dark
+// theme. (color-mix over tokens is fine: it's written in tokens.css too.)
+func TestColorsUseTokens(t *testing.T) {
+	for _, p := range files(t, func(p string) bool { return strings.HasSuffix(p, ".css") }, "web/app", "web/admin", "web/shared") {
+		if p == "web/shared/styles/tokens.css" {
+			continue
+		}
+		css := cssComments.ReplaceAllString(read(t, p), "")
+		for _, m := range literalColor.FindAllString(css, -1) {
+			if m == "color-mix(" {
+				continue
+			}
+			t.Errorf("%s: literal color %s; use a color token from web/shared/styles/tokens.css (a new one needs a dark value)", p, m)
+		}
+	}
+}

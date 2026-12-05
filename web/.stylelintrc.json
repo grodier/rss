@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "color-no-hex": [
+      true,
+      {
+        "message": "Use a color token from shared/styles/tokens.css (a new one needs a dark value too)"
+      }
+    ],
+    "function-disallowed-list": [
+      ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch"],
+      {
+        "message": "Use a color token from shared/styles/tokens.css (a new one needs a dark value too)"
+      }
+    ],
+    "declaration-property-value-allowed-list": [
+      {
+        "/^border(-[a-z]+)*-radius$/": ["/var\\(--radius/", "0", "50%", "inherit"]
+      },
+      {
+        "message": "Use var(--radius), var(--radius-sm) or var(--radius-control) from shared/styles/tokens.css"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["shared/styles/tokens.css"],
+      "rules": { "color-no-hex": null, "function-disallowed-list": null }
+    }
+  ]
+}

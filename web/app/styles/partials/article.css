@@ -19,6 +19,7 @@
     inline-size: 1.5rem;
     block-size: 1.5rem;
     font-size: 0.6875rem;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 6px;
   }
 
@@ -380,6 +381,7 @@
   /* Inline code; code blocks are styled by pre. */
   .article-body :not(pre) > code {
     padding: 0.1em 0.35em;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 0.3em;
     background: var(--surface);
     font-size: 0.875em;
@@ -508,6 +510,7 @@
   .article-body .embed span {
     position: relative;
     padding: 0.2rem 0.6rem;
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a literal radius from before the radius tokens */
     border-radius: 999px;
     background: var(--embed-play);
   }

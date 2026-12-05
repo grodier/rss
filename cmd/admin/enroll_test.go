@@ -70,7 +70,7 @@ var recoveryCodeRX = regexp.MustCompile(`(?m)^  [a-z2-7]{4}-[a-z2-7]{4}$`)
 func TestEnroll(t *testing.T) {
 	db := psqltest.NewDB(t)
 	admins := psql.NewAdminRepository(db)
-	email := fmt.Sprintf("enroll-%d@example.com", time.Now().UnixNano())
+	email := fmt.Sprintf("enroll-%d@example.com", psqltest.Unique())
 	t.Cleanup(func() {
 		if _, err := db.Exec(`DELETE FROM admins WHERE email = $1`, email); err != nil {
 			t.Errorf("cleanup admin: %v", err)

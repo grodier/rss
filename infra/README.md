@@ -129,7 +129,7 @@ A failed deploy shows up as a failed `deploy` job in CI, and Render emails you.
 Run **Actions → Deploy → Run workflow** with an earlier commit's full SHA.
 Its image is still in GHCR.
 Rolling back doesn't undo migrations: the older image runs against the newer schema, and its `migrate` has nothing to apply.
-Every migration works with the version before it (see "Prototype stage" in [`CLAUDE.md`](../CLAUDE.md)), so rolling back one deploy is safe; going further back past a migration that dropped something the older code uses is not.
+Every migration works with the version before it (see "Schema changes" in [`docs/conventions.md`](../docs/conventions.md)), so rolling back one deploy is safe; going further back past a migration that dropped something the older code uses is not.
 Commits from before #573 have no `rss-admin` image, so rolling back to one fails at the last step, after `rss` and the backup job have been rolled back; the admin keeps running its newer image.
 
 ### Approving infrastructure applies

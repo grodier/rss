@@ -7,7 +7,7 @@ Unlike the other docs, it quotes user-facing text, since judging that text is th
 **Last pass:** 2026-10-30, the first one (#392), at 1280 px and 375 px in Chromium.
 States marked "code read" couldn't be reproduced locally and were checked by reading the code.
 
-Keep it up to date: a PR that adds, removes or changes a user-visible failure or empty state updates its row in the same PR (see "Docs" in CLAUDE.md).
+Keep it up to date: a PR that adds, removes or changes a user-visible failure or empty state updates its row in the same PR (see "Docs" in [conventions.md](conventions.md)).
 A pass repeats every row and moves the date above; the fixes it finds become issues (see "Error-state walkthrough" in [backlog.md](backlog.md)).
 
 ## Running a pass

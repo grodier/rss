@@ -1,7 +1,7 @@
 # Architecture
 
 How the app fits together.
-[features.md](features.md) walks through each feature's code, [decisions.md](decisions.md) has the reasons behind it, and CLAUDE.md has the conventions to follow when changing it.
+[features.md](features.md) walks through each feature's code, [decisions.md](decisions.md) has the reasons behind it, and [conventions.md](conventions.md) has the conventions to follow when changing it.
 
 ## What the app does
 
@@ -102,6 +102,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/metrics` | Count requests and background jobs and sample the runtime once a minute; keep recent server errors; roll up and delete old metrics and real-user views (`RUMBounds`); the real-user thresholds (`RUMThresholds`) and percentiles from histogram buckets (`Percentile`) | `rss` |
 | `internal/sanitize` | Make article HTML safe to render (bluemonday), and read its outline; clean email HTML into article content first for newsletters (`Email`), and read an email's preheader and tell its tracking pixels (`Preheader`, `IsTrackingPixel`) | `textcut` |
 | `internal/password` | Argon2id hashing, after NFKC normalization | — |
+| `internal/lint` | Tests only: the conventions no linter can check (no inline styles or scripts in templates and one page group per page, `template.HTML` only where markup is built, justified Go and npm dependencies, no session links), each failure saying what to do; the rest are linters (below) | — |
 | `internal/textcut` | Cut untrusted text to a size in bytes as valid UTF-8 without NUL bytes, which Postgres text refuses (`Bytes`) | — |
 | `internal/token` | Random tokens for share links (`Random`) and email links (`New`, `Hash`) | — |
 | `internal/rss` | Domain types (`Feed`, `Article`, `Site`, …) and sentinel errors | — |
@@ -119,7 +120,7 @@ The server's store interfaces (`FeedStore`, `ArticleStore`, …) and the `Servic
 `lookup`, `importer`, `refresh`, `siteicon`, `enrich`, `ingest` and `discovery` each declare their own small interfaces (`Store`, `Fetcher`, `Saver`, …).
 That's what lets every package be tested with fakes (see Testing).
 
-Third-party modules and what they're for (CLAUDE.md asks for a justification before adding another):
+Third-party modules and what they're for (adding another needs a one-line reason in `internal/lint`'s `goDeps`, which `TestGoDependenciesJustified` checks):
 
 | Module | Used for |
 | --- | --- |
@@ -134,9 +135,11 @@ Third-party modules and what they're for (CLAUDE.md asks for a justification bef
 | `golang.org/x/net/html` | Reading HTML pages and rewriting article HTML; its `charset` package decodes OPML files in legacy encodings |
 | `golang.org/x/crypto/argon2` | Password hashing |
 | `golang.org/x/text/unicode/norm` | NFKC-normalizing passwords |
-| `honnef.co/go/tools` | `staticcheck`, as a `go tool` |
+| `honnef.co/go/tools` | `staticcheck`, as a `go tool`; `staticcheck.conf` adds ST1000, a doc comment on every package |
 
-The frontend's npm devDependencies (`web/package.json`) are Vite, which builds the JavaScript and CSS, TypeScript, which checks the modules' types (`tsc --noEmit`; Vite strips the types when it builds), Prettier, which formats the sources, and Vitest with happy-dom, which tests the modules; they run only at build time and in CI.
+golangci-lint isn't a module dependency: `make lint/go` and CI run a pinned version with `go run …@v2.15.0`, with only `depguard` and `forbidigo` enabled (`.golangci.yml`), for the project's own rules on imports and calls (signals only in `cmd/`, slog, no `http.NotFound`, `writeJSON` only for the healthcheck, no clock-named test rows, no testify).
+
+The frontend's npm devDependencies (`web/package.json`) are Vite, which builds the JavaScript and CSS, TypeScript, which checks the modules' types (`tsc --noEmit`; Vite strips the types when it builds), Prettier, which formats the sources, oxlint, which refuses `any` in the TypeScript (typescript-eslint doesn't support TypeScript 7), Stylelint, which keeps colors and radii on the tokens in `tokens.css`, and Vitest with happy-dom, which tests the modules; they run only at build time and in CI.
 Its one dependency, pinned to an exact version, is the only npm code that reaches the browser: `web-vitals`, which measures the real-user metrics' Core Web Vitals (`rum.ts`, below; why under "Observability" in decisions.md).
 
 ## HTTP
@@ -240,7 +243,7 @@ Inspectors are the exception: `extendWriteDeadline` moves their response's write
 
 ## Data model
 
-The schema is `migrations/*.sql` applied in order (`00001_init.sql`, then one migration per change; see CLAUDE.md), and their comments describe the columns.
+The schema is `migrations/*.sql` applied in order (`00001_init.sql`, then one migration per change; see "Schema changes" in [conventions.md](conventions.md)), and their comments describe the columns.
 This section covers what the comments don't: how tables are used together.
 
 ```
@@ -450,7 +453,7 @@ The admin's pinger requests `www`'s `/healthcheck` at `-app-internal-url`, also 
 ## Security measures
 
 Where each protection lives.
-The reasons are in [decisions.md](decisions.md); the rules for writing code that keeps them (GET handlers, article HTML, inline scripts) are in CLAUDE.md.
+The reasons are in [decisions.md](decisions.md); the rules for writing code that keeps them (GET handlers, article HTML) are in [conventions.md](conventions.md), and `internal/lint` checks the ones a test can (inline scripts, `template.HTML`).
 
 - **Cross-site requests:** `CrossOriginProtection` in the middleware (see HTTP); there are no CSRF tokens.
 - **HTTPS and one host:** in production, `redirectToCanonicalHost` sends every other host (the old `rss.georgerodier.com`, the `onrender.com` URL) to `-base-url`'s, and `commonHeaders` sends `Strict-Transport-Security: max-age=31536000` on the canonical host's responses only, without `includeSubDomains` or preload.
@@ -559,7 +562,7 @@ The reasons are in [decisions.md](decisions.md); the rules for writing code that
 
 ## Frontend
 
-Templates, CSS and JavaScript follow the conventions in CLAUDE.md.
+Templates, CSS and JavaScript follow [conventions.md](conventions.md); oxlint, Stylelint, `internal/lint` and `web/*_test.go` check the mechanical ones.
 Beyond those:
 
 - **Static files** are built by Vite from the npm project in `web/` (`make assets`; `web/vite.config.ts`) into `web/dist/app`, embedded by package `web` and served at `/static/`.
@@ -631,7 +634,7 @@ Beyond those:
 
 ## Testing
 
-Server and DB test conventions are in CLAUDE.md.
+Server and DB test conventions are in [conventions.md](conventions.md).
 The other packages test against fakes of their own interfaces, and use `httptest` servers with `fetch.Options{AllowPrivate: true}` where real HTTP matters (`fetch`, `discovery`, `ingest`).
 The frontend's modules are tested with Vitest in happy-dom (`make test/web`), each in a `*.test.ts` next to it, through the markup hooks the server renders, with `fetch`, timers and the browser APIs happy-dom lacks (`sendBeacon`, the Clipboard API) faked; `isolate()` in `web/shared/test/setup.ts` gives each test fresh modules and removes the listeners it added.
 happy-dom has no layout, view transitions, Navigation API or Web Animations, so the tab underline's move, dragging and the page transitions are checked by hand, and only their springs (`spring`, `at`) are tested.

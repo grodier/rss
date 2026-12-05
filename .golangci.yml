@@ -1,0 +1,54 @@
+version: "2"
+
+# Only the project's own conventions: vet and staticcheck run on their own
+# (go vet, go tool staticcheck), so no default linters here.
+linters:
+  default: none
+  enable:
+    - depguard
+    - forbidigo
+  settings:
+    depguard:
+      rules:
+        signals:
+          files: ["$all", "!**/cmd/**"]
+          deny:
+            - pkg: os/signal
+              desc: only cmd/www and cmd/admin handle signals; take a context.Context and stop when it's canceled
+        logging:
+          deny:
+            - pkg: log$
+              desc: log with slog (s.logger, s.logError)
+        tests:
+          files: ["$test"]
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: Go tests use the standard library only
+            - pkg: github.com/onsi
+              desc: Go tests use the standard library only
+            - pkg: gopkg.in/check.v1
+              desc: Go tests use the standard library only
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.NotFound(Handler)?$
+          pkg: ^net/http$
+          msg: use s.notFoundResponse(w, r), the app's 404 page
+        - pattern: \.writeJSON$
+          msg: writeJSON is only for /healthcheck and its error path; pages render HTML (s.renderHTML)
+        - pattern: ^time\.Time\.UnixNano$
+          msg: name test rows with psqltest.Unique(); two parallel tests can read the same nanosecond
+  exclusions:
+    rules:
+      # writeJSON's definition and its two callers.
+      - path: internal/(server|admin)/(helpers|healthcheck|errors)\.go
+        linters: [forbidigo]
+        text: writeJSON
+      # The clock rule is for tests; psqltest.Unique itself reads the clock.
+      - path-except: _test\.go
+        linters: [forbidigo]
+        text: UnixNano
+      # Tests' fake upstream servers answer 404 the plain way.
+      - path: _test\.go
+        linters: [forbidigo]
+        text: http\.NotFound

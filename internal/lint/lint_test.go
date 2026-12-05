@@ -423,20 +423,18 @@ func TestNoSessionLinks(t *testing.T) {
 // Every package says what it's for in its doc comment, which is where a
 // reader (or go doc) finds the layout.
 func TestPackagesHaveDocComments(t *testing.T) {
-	dirs := map[string]bool{}
+	documented := map[string]bool{}
 	for _, p := range files(t, isGo, "internal", "cmd", "tools", "migrations", "web") {
-		dirs[filepath.Dir(p)] = true
-	}
-	for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-		fset := token.NewFileSet()
-		pkgs, err := parser.ParseDir(fset, filepath.Join(root, dir), func(fi fs.FileInfo) bool { return isGo(fi.Name()) }, parser.ParseComments|parser.PackageClauseOnly)
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(root, p), nil, parser.ParseComments|parser.PackageClauseOnly)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for name, pkg := range pkgs {
-			if !slices.ContainsFunc(slices.Collect(maps.Values(pkg.Files)), func(f *ast.File) bool { return f.Doc != nil }) {
-				t.Errorf("%s (package %s) has no doc comment: say what it's for in a doc.go", dir, name)
-			}
+		dir := filepath.Dir(p)
+		documented[dir] = documented[dir] || f.Doc != nil
+	}
+	for _, dir := range slices.Sorted(maps.Keys(documented)) {
+		if !documented[dir] {
+			t.Errorf("%s has no package doc comment: say what it's for in a doc.go", dir)
 		}
 	}
 }

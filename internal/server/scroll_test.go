@@ -310,7 +310,7 @@ func toggleForms(t *testing.T, body, verb string) map[string]toggleFormMarkup {
 // script swaps only the text and keeps any icon, and each page loads
 // the app entry. Fast forms aren't marked. Look up's button is too narrow
 // for its busy label, so it's data-busy-spinner-only, and its row holds
-// the label as a hidden line that search.css shows while it's busy.
+// a hidden line that search.css shows while it's busy.
 func TestBusyFormsMarkup(t *testing.T) {
 	get := func(t *testing.T, s *Server, target string) string {
 		t.Helper()
@@ -384,7 +384,7 @@ func TestBusyFormsMarkup(t *testing.T) {
 		label, busy  string // the button's label and busy label; "" for a form that isn't busy
 		spinnerOnly  bool   // the button shows only its spinner, and its row the busy label
 	}{
-		{"discover", "/lookups", "discover", "Look up", "Looking up its feeds…", true},
+		{"discover", "/lookups", "discover", "Look up", "Looking up example.com…", true},
 		{"site", "/lookups", "reading", "Check example.com for new feeds", "Checking example.com for new feeds…", false},
 		{"feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…", false},
 		{"subscribed feed", "/feeds/" + testFeedID + "/refresh", "reading", "Refresh", "Refreshing…", false},
@@ -448,8 +448,8 @@ func TestBusyFormsMarkup(t *testing.T) {
 			if !hasAttr(busyLines[0], "hidden") {
 				t.Error(".search-lookup-busy isn't hidden")
 			}
-			if got := textContent(busyLines[0]); got != tt.busy {
-				t.Errorf(".search-lookup-busy = %q, want the busy label %q", got, tt.busy)
+			if got, want := textContent(busyLines[0]), "Looking up its feeds…"; got != want {
+				t.Errorf(".search-lookup-busy = %q, want %q", got, want)
 			}
 			if idle := findAll(rows[0], func(n *html.Node) bool { return hasClass(n, "search-lookup-idle") }); len(idle) != 1 {
 				t.Errorf("found %d .search-lookup-idle lines, want 1", len(idle))

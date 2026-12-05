@@ -15,8 +15,8 @@ import (
 
 // The Sites list: every site with its lookup, its icon, its feeds and its
 // subscribers (a count, never who), leading to a site's page, which is
-// otherwise reached only through one of its feeds (#706). Icons are shown
-// as images, served by the admin itself (siteIconImageHandler), since its
+// otherwise reached only through one of its feeds. Icons are shown as
+// images, served by the admin itself (siteIconImageHandler), since its
 // CSP allows only its own images.
 
 // sitesPageSize is how many sites the Sites page lists at once.

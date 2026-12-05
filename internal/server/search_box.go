@@ -16,7 +16,7 @@ type searchBox struct {
 	ClearURL string
 	// Prose keeps spellcheck, autocorrect and auto-capitalization on, for
 	// a box that searches article text (Saved) rather than names and
-	// addresses (see "Search" in docs/decisions.md).
+	// addresses.
 	Prose bool
 	// InPlace says the page updates as the reader types (live search, My
 	// feeds' filter), so clearing the box needs no request of its own.

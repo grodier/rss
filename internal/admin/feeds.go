@@ -15,9 +15,9 @@ import (
 )
 
 // Feeds and sites: finding the feeds that fail, went quiet or answered
-// 410, and fixing their fetching. Subscribers are counts, never who
-// ("Admin" in docs/decisions.md). The reader's debug inspectors stay in
-// www; these pages link to the reader's pages for them.
+// 410, and fixing their fetching. Subscribers are counts, never who.
+// The reader's debug inspectors stay in www; these pages link to the
+// reader's pages for them.
 
 // feedsPageSize is how many feeds the feeds page lists at once.
 const feedsPageSize = 100

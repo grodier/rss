@@ -11,7 +11,7 @@ import (
 )
 
 // ClippingRepository adds the articles readers clip to their Clippings,
-// one private feed per reader (#907; "Clippings" in docs/decisions.md).
+// one private feed per reader.
 type ClippingRepository struct {
 	DB *sql.DB
 }
@@ -42,7 +42,7 @@ func (r *ClippingRepository) Feed(ctx context.Context, userID string) (rss.Feed,
 // fetched for the first time: its enrichment job is waiting, or running,
 // and hasn't failed yet. A job that failed and waits to retry, or none at
 // all (the page was saved, or enrichment gave up), isn't fetching, so the
-// article page doesn't promise text that may never come (#908).
+// article page doesn't promise text that may never come.
 func (r *ClippingRepository) Fetching(ctx context.Context, articleID string) (bool, error) {
 	var fetching bool
 	err := r.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM enrich_jobs WHERE article_id = $1 AND last_error = '')`, articleID).Scan(&fetching)

@@ -4,6 +4,6 @@
      always shown next to it. */}}
 {{define "avatar"}}{{if .IconURL}}<span class="avatar avatar-icon" aria-hidden="true"><img src="{{.IconURL}}" alt="" width="40" height="40" loading="lazy"></span>{{else}}<span class="avatar tone-{{.Tone}}" aria-hidden="true">{{.Letter}}</span>{{end}}{{end}}
 
-{{/* clippings-avatar is Clippings' avatar (#908): the scissors, on the
+{{/* clippings-avatar is Clippings' avatar: the scissors, on the
      tint the name "clippings" picks, so it's the same for every reader. */}}
 {{define "clippings-avatar"}}<span class="avatar avatar-clippings tone-{{avatarTone "clippings"}}" aria-hidden="true">{{template "icon-clip"}}</span>{{end}}

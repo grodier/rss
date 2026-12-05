@@ -51,7 +51,7 @@ describe("live-search", () => {
   });
 
   // The fetch has q alone, never the form's hidden scope, which only a
-  // submit sends: Discover answers it with suggestions (#666).
+  // submit sends: Discover answers it with suggestions.
   it("fetches once, about 250 ms after the last keystroke", async () => {
     type("lo");
     await vi.advanceTimersByTimeAsync(200);

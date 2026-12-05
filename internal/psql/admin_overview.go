@@ -21,8 +21,7 @@ func NewAdminOverviewRepository(db *sql.DB) *AdminOverviewRepository {
 // estimatedRows is the planner's estimate of a table's rows, from its last
 // ANALYZE: counting the big tables (articles, reads, timeline_entries)
 // exactly would read them whole. A table never analyzed reports -1, so it
-// counts as 0 until autovacuum gets to it. See "The admin's overview counts
-// big tables" in docs/backlog.md.
+// counts as 0 until autovacuum gets to it.
 func estimatedRows(table string) string {
 	return `(SELECT greatest(reltuples, 0)::bigint FROM pg_class WHERE oid = '` + table + `'::regclass)`
 }

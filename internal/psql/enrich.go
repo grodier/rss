@@ -15,15 +15,13 @@ import (
 // EnrichRepository hands out enrich_jobs and records what enrichment read
 // from articles' web pages.
 //
-// Jobs exist only for wanted feeds (enrichWanted): a feed someone follows
-// or one in Discover's catalog (#708), never a newsletter (#840); a
-// reader's Clippings is wanted, since its owner follows it, and a new
-// clipping's job goes first (enrichPriorityClipping). saveArticles queues a wanted feed's
-// new arrivals; a feed becoming wanted gets its backlog queued
-// (queueEnrichBacklog: a first follower, or entering the catalog), and one
-// becoming unwanted has its pending jobs dropped (dropUnwantedEnrichJobs:
-// its last follower leaving, or leaving the catalog), so no job is left
-// that ClaimNext would never claim.
+// Jobs exist only for wanted feeds (enrichWanted): a feed someone follows or one in
+// Discover's catalog, never a newsletter; a reader's Clippings is wanted, since its owner
+// follows it, and a new clipping's job goes first (enrichPriorityClipping). saveArticles
+// queues a wanted feed's new arrivals; a feed becoming wanted gets its backlog queued
+// (queueEnrichBacklog: a first follower, or entering the catalog), and one becoming
+// unwanted has its pending jobs dropped (dropUnwantedEnrichJobs: its last follower
+// leaving, or leaving the catalog), so no job is left that ClaimNext would never claim.
 type EnrichRepository struct {
 	DB *sql.DB
 }
@@ -131,10 +129,9 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 
 // SavePage stores p in article articleID's page_* columns and deletes its
 // job, in one transaction. A clipping's title becomes the page's too, when
-// the page has one, and its content and excerpt p's (#909), when it has
-// them: a clipping has no feed values to protect, only the stand-in it was
-// clipped with (#907). A feed's article's title, content and excerpt are
-// never touched.
+// the page has one, and its content and excerpt p's, when it has them: a
+// clipping has no feed values to protect, only the stand-in it was clipped
+// with. A feed's article's title, content and excerpt are never touched.
 // rss.ErrNoRecord if the article doesn't exist.
 func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss.ArticlePage) error {
 	tx, err := r.DB.BeginTx(ctx, nil)

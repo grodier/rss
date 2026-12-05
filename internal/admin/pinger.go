@@ -36,11 +36,10 @@ type AvailabilityStore interface {
 }
 
 // Pinger checks www's /healthcheck over the private network every minute and
-// records each outcome, the inside view of www's availability (see
-// "Observability" in docs/decisions.md). URL is a fixed host from the
-// configuration, which no user influences, so it doesn't go through
-// internal/fetch. The admin runs one instance, so the checks aren't
-// coordinated.
+// records each outcome, the inside view of www's availability. URL is a
+// fixed host from the configuration, which no user influences, so it doesn't
+// go through internal/fetch. The admin runs one instance, so the checks
+// aren't coordinated.
 type Pinger struct {
 	// URL is www's URL on the private network, without a trailing slash.
 	URL    string

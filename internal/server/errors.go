@@ -87,8 +87,7 @@ type panicError struct {
 func (e panicError) Error() string { return fmt.Sprint(e.value) }
 
 // recordError keeps err in the error log for the admin, by its request's chi
-// route pattern, never its URL (see "Observability" in docs/decisions.md).
-// It doesn't wait for the write.
+// route pattern, never its URL. It doesn't wait for the write.
 func (s *Server) recordError(r *http.Request, err error) {
 	route := ""
 	if rctx := chi.RouteContext(r.Context()); rctx != nil {

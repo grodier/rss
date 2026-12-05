@@ -15,8 +15,7 @@ import (
 )
 
 // Invites go out in waves: pick people on the waitlist (checkboxes, or "the
-// oldest N"), review the wave against the email limits, send (see "Waitlist
-// and invites" in docs/decisions.md).
+// oldest N"), review the wave against the email limits, send.
 
 // waitlistPageSize is how many entries the waitlist's page shows at once.
 const waitlistPageSize = 100

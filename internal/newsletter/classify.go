@@ -67,8 +67,8 @@ func fromApp(from string) bool {
 // block in the body naming someone else. PassVia isn't enough: on a domain
 // without a DMARC policy anyone can sign mail From the reader's address with
 // DKIM of their own, and a forward is keyed by the sender it names, so it
-// could put mail in a real newsletter's feed (#886's review). A forward
-// naming the reader themselves or the app's domain isn't one either.
+// could put mail in a real newsletter's feed. A forward naming the reader
+// themselves or the app's domain isn't one either.
 func manualForward(e rss.Email, v Verdict, readerEmail string) bool {
 	reader := strings.ToLower(readerEmail)
 	return v == Pass && e.ForwardedFrom != "" && reader != "" && e.From == reader &&
@@ -133,11 +133,10 @@ func untagged(addr string) string {
 }
 
 // ConfirmLink returns the link the reader opens to confirm: for Gmail's
-// forwarding confirmation, which has a link and no code (#869), its first
-// https link to google.com; for a confirmation, the first https link whose
-// text or URL looks like confirming. It's "" for other kinds, or when
-// there's none. Links are never opened for the reader ("Newsletters" in
-// docs/decisions.md).
+// forwarding confirmation, which has a link and no code, its first https
+// link to google.com; for a confirmation, the first https link whose text
+// or URL looks like confirming. It's "" for other kinds, or when there's
+// none. Links are never opened for the reader.
 func ConfirmLink(e rss.Email, k Kind) string {
 	var match func(l link) bool
 	switch k {

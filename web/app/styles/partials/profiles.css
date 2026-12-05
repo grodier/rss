@@ -81,14 +81,13 @@
   }
 
   /* A newsletter's sender address, without Inter's contextual alternates,
-     which draw the x in a random part like k7x2m9 as a multiplication sign
-     (see "Newsletters" in docs/decisions.md). */
+     which draw the x in a random part like k7x2m9 as a multiplication sign. */
   .sender-address {
     overflow-wrap: anywhere;
     font-variant-ligatures: no-contextual;
   }
 
-  /* A site's newsletter (#836): a row under the site's header, with the
+  /* A site's newsletter: a row under the site's header, with the
      feed rows' padding and rule. The name and its sentence sit together,
      and the actions get a line of their own below them at every width, so
      a button never sits beside text that wraps. */

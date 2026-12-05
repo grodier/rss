@@ -8,10 +8,9 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// What waits for the reader (#847; "Newsletters" in docs/decisions.md):
-// Home's notice, which holds the request to confirm their email address
-// and their waiting newsletter confirmations, and ✕, which hides the
-// confirmations from it.
+// What waits for the reader: Home's notice, which holds the request to
+// confirm their email address and their waiting newsletter
+// confirmations, and ✕, which hides the confirmations from it.
 
 // waitingNotice is the notice above the first article on Home, and the
 // email part of it on Settings: a labeled frame holding a request per
@@ -91,11 +90,11 @@ func (s *Server) hideConfirmationNoticeHandler(w http.ResponseWriter, r *http.Re
 	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, "/"), http.StatusSeeOther)
 }
 
-// markExpected marks each of held the reader expects (#902): a
-// confirmation for a site whose Sign up they pressed within
-// rss.NewsletterSignupFor (rss.ConfirmationMatchesSignup), as of their
-// latest such press. One query, only when something waits; a failure to
-// read the sign-ups is logged and leaves them all unexpected.
+// markExpected marks each of held the reader expects: a confirmation
+// for a site whose Sign up they pressed within rss.NewsletterSignupFor
+// (rss.ConfirmationMatchesSignup), as of their latest such press. One
+// query, only when something waits; a failure to read the sign-ups is
+// logged and leaves them all unexpected.
 func (s *Server) markExpected(r *http.Request, held []rss.HeldEmail) {
 	if len(held) == 0 {
 		return
@@ -132,7 +131,7 @@ type waitingRowView struct {
 }
 
 // confirmButtonView is a confirmation's Confirm, primary (until pressed)
-// for a confirmation the reader expects and on its site's page (#902).
+// for a confirmation the reader expects and on its site's page.
 type confirmButtonView struct {
 	Held    rss.HeldEmail
 	Primary bool

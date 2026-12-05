@@ -15,11 +15,10 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// The web performance page shows the real-user beacons (#565): how fast
-// pages load and respond for real people, at a percentile chosen on the
-// page, with the share of views rated good, needs improvement and poor by
-// Google's thresholds. Page views only: no visitors or sessions
-// ("Observability" in docs/decisions.md).
+// The web performance page shows the real-user beacons: how fast pages
+// load and respond for real people, at a percentile chosen on the page,
+// with the share of views rated good, needs improvement and poor by
+// Google's thresholds. Page views only: no visitors or sessions.
 
 // webPeriod is one of the page's periods: its window ends now, or for
 // rollups at today's midnight, so it holds whole UTC days.

@@ -41,7 +41,7 @@ type discoverData struct {
 	// submit sends (discover_search.go).
 	Results discoverResults
 	// Suggesting says the page has a query but no ?scope=: live search's
-	// fetch as the reader types, which gets Suggestions instead (#666).
+	// fetch as the reader types, which gets Suggestions instead.
 	Suggesting  bool
 	Suggestions discoverSuggestions
 	Flash       string

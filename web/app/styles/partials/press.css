@@ -3,7 +3,7 @@
   /* Press states: feedback while a finger or button is down, on touch where
      nothing hovers and on every device for keyboards (Enter and Space press
      buttons too). Colors apply under reduced motion; the scales are in the
-     motion block below. See "Motion and feedback" in docs/decisions.md. */
+     motion block below. */
   a,
   button,
   summary,

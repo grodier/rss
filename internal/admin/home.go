@@ -13,10 +13,9 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// The Overview answers "is everything all right, and how is it growing?":
-// a section per group of figures, each linking to the page where one digs
-// in, once that page exists. Cross-user data only as aggregates ("Admin" in
-// docs/decisions.md).
+// The Overview answers "is everything all right, and how is it growing?": a
+// section per group of figures, each linking to the page where one digs in,
+// once that page exists. Cross-user data only as aggregates.
 
 // statTile is one figure in a stat row: a label, a number, an optional
 // short second line, and the page it links to ("" for none yet).

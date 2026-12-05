@@ -182,7 +182,7 @@ type NewsletterDecision struct {
 }
 
 // NewsletterHold is how the store holds an email for the reader instead of
-// their timeline (a held_emails row, #833): the row's fields that aren't the
+// their timeline (a held_emails row): the row's fields that aren't the
 // article's.
 type NewsletterHold struct {
 	Kind        HeldKind
@@ -249,7 +249,7 @@ type HeldEmail struct {
 	ReceivedAt   time.Time
 	// OpenedAt is when the reader last pressed Confirm (zero before): we
 	// only know they opened the link, not that they finished, so it waits
-	// until its newsletter arrives (#847).
+	// until its newsletter arrives.
 	OpenedAt time.Time
 	// NoticeHiddenAt is when the reader hid it from Home's notice (zero
 	// before); it still waits in My feeds and Settings › Newsletters.
@@ -269,7 +269,7 @@ type HeldEmail struct {
 }
 
 // Expected reports whether the reader opened the sign-up page this
-// confirmation follows (#902), so it says so and Confirm is primary.
+// confirmation follows, so it says so and Confirm is primary.
 func (h HeldEmail) Expected() bool { return !h.SignedUpAt.IsZero() }
 
 // Name is who the email is from: From's display name, else its address.
@@ -310,9 +310,9 @@ func (h HeldEmail) CanBlock() bool {
 }
 
 // NewsletterSignupFor is how long a press of Sign up on a site's newsletter
-// row counts (#902): a confirmation that matches it is expected, and the
-// row says where the sign-up stands, for this long. The newsletter runner
-// deletes older rows when it processes the reader's next email.
+// row counts: a confirmation that matches it is expected, and the row says
+// where the sign-up stands, for this long. The newsletter runner deletes
+// older rows when it processes the reader's next email.
 const NewsletterSignupFor = 24 * time.Hour
 
 // NewsletterSignup is a reader's recent press of Sign up on a site's
@@ -339,7 +339,7 @@ func SignupHost(signupURL string) string {
 }
 
 // ConfirmationMatchesSignup reports whether the confirmation h is for the
-// newsletter whose sign-up page is on signupHost (#902): its link's host
+// newsletter whose sign-up page is on signupHost: its link's host
 // (ActionHost) is signupHost, or its link or its sender is on signupHost's
 // organizational domain, unless that domain is a shared sending domain,
 // where a domain says nothing about which newsletter it's for (as for
@@ -409,12 +409,12 @@ var sharedSendingDomains = map[string]bool{
 	"yahoo.com": true, "icloud.com": true, "me.com": true, "proton.me": true, "protonmail.com": true, "fastmail.com": true,
 }
 
-// ConfirmKey returns what matches a confirmation from addr with a newsletter
-// (#833): its organizational domain (OrgDomain), since a platform's
-// confirmation and its newsletter usually come from different addresses;
-// but addr itself, lowercased, on a shared sending domain, where the domain
-// would match every newsletter on the platform. "" for an address without
-// a domain.
+// ConfirmKey returns what matches a confirmation from addr with a
+// newsletter: its organizational domain (OrgDomain), since a platform's
+// confirmation and its newsletter usually come from different addresses; but
+// addr itself, lowercased, on a shared sending domain, where the domain
+// would match every newsletter on the platform. "" for an address without a
+// domain.
 func ConfirmKey(addr string) string {
 	d := OrgDomain(addr)
 	if sharedSendingDomains[d] {

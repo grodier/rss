@@ -25,8 +25,7 @@ import (
 // notPublic reports that the address was taken from the header and isn't
 // public: that is what an extra proxy hop inside the host's network looks
 // like, so the servers log a warning once. An extra public hop, such as a CDN,
-// can't be told apart from a client. Fallbacks never report it. See "Client
-// IP" under Deployment in docs/decisions.md.
+// can't be told apart from a client. Fallbacks never report it.
 func FromRequest(r *http.Request, proxyHops int) (ip string, notPublic bool) {
 	remote := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(remote); err == nil {

@@ -19,9 +19,8 @@ import (
 )
 
 // The service page shows the service as a whole: www's availability from
-// the admin's pinger (#588), its instances' CPU and memory and its deploys
-// from Render's API, its Go runtime (#563) and its version (see
-// "Observability" in docs/decisions.md).
+// the admin's pinger, its instances' CPU and memory and its deploys from
+// Render's API, its Go runtime and its version.
 
 // servicePeriod is one of the page's periods, for the incidents and the
 // runtime charts; the uptime figures always show all four.

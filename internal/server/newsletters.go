@@ -63,8 +63,8 @@ var transliterations = map[rune]string{
 // newsletterLocalPartMax, or "reader" if none are left; a dot; and
 // newsletterRandomLen characters of newsletterAlphabet read from random.
 // The name makes it recognizable in a sign-up form, and the random part
-// unguessable. It never has a hyphen, so the admin's canary address (#844)
-// can't be a reader's.
+// unguessable. It never has a hyphen, so the admin's canary address can't
+// be a reader's.
 func newsletterLocalPart(name string, random io.Reader) (string, error) {
 	var b strings.Builder
 	for _, r := range norm.NFKD.String(strings.ToLower(name)) {
@@ -114,15 +114,14 @@ type newsletterPage struct {
 	// Error is a refusal of Get a new address.
 	Error string
 	// Waiting is the confirmations (and Gmail's forwarding confirmation)
-	// waiting for the reader, and Other their other mail, newest first
-	// (#833).
+	// waiting for the reader, and Other their other mail, newest first.
 	Waiting []rss.HeldEmail
 	Other   []rss.HeldEmail
 }
 
 // settingsNewslettersHandler shows Settings › Newsletters: the reader's
 // address, or Get your address before they have one, then the mail waiting
-// for them (#833).
+// for them.
 func (s *Server) settingsNewslettersHandler(w http.ResponseWriter, r *http.Request) {
 	s.renderSettingsNewsletters(w, r, http.StatusOK, "")
 }
@@ -180,7 +179,7 @@ func (s *Server) newNewsletterAddress(ctx context.Context, user rss.User) error 
 
 // newsletterAddressForm is Get your address (no New) and Get a new address
 // (New). ReturnTo is where to go after, checked with SafeReturnPath, so My
-// feeds' Newsletters view (#832) can post here too.
+// feeds' Newsletters view can post here too.
 type newsletterAddressForm struct {
 	New      bool   `form:"new"`
 	ReturnTo string `form:"return_to"`
@@ -227,11 +226,11 @@ func (s *Server) settingsNewsletterAddressHandler(w http.ResponseWriter, r *http
 	}
 }
 
-// replyURL is Reply by email's mailto: link for a newsletter's article
-// (#832): to the feed's Reply-To (rss.Feed.ReplyTo, which is From when the
-// email had none), with the subject "Re: <title>". Only the address's
-// addr-spec is used, escaped, so a Reply-To like a@x?bcc=y can't add
-// fields; one that doesn't parse gives "", for no link.
+// replyURL is Reply by email's mailto: link for a newsletter's article: to
+// the feed's Reply-To (rss.Feed.ReplyTo, which is From when the email had
+// none), with the subject "Re: <title>". Only the address's addr-spec is
+// used, escaped, so a Reply-To like a@x?bcc=y can't add fields; one that
+// doesn't parse gives "", for no link.
 func replyURL(replyTo, title string) string {
 	addr, err := mail.ParseAddress(replyTo)
 	if err != nil {

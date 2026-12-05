@@ -316,7 +316,7 @@ func tidTime(key string) time.Time {
 }
 
 // socialCard returns the markup for post, a framed card in the shape of the
-// network's own embed ("Posts from other networks" in docs/decisions.md):
+// network's own embed:
 //
 //	<figure class="social-post" data-social="x">
 //	  <figcaption>

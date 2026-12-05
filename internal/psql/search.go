@@ -35,17 +35,13 @@ func matchOrder(name string, n int) string {
 // the sites whose name (title, else host) matches best (matchOrder), then by
 // title. It returns at most limit sites, each with all of its feeds.
 //
-// Sites on a shared host (a key with a path, "bsky.app/profile/alice")
-// that matched only through their key, description or feeds are grouped by
-// host and counted instead (#739), so searching a platform's name doesn't
-// list every profile on it: a site is grouped unless it is siteKey or its
-// title, which is its own name without its platform (discovery.OwnName,
-// #728), matches q at its start or a word's start. A host with one such site keeps it as a site: there are no groups
-// of one. Groups come largest first. With host set, only the sites whose
-// key's host is host come back, none grouped. An internal site
-// (rss.IsInternalSite) never matches, and owned feeds (an owner_id) are
-// never matched or listed, wherever they are, so no one can probe for
-// another reader's newsletter by its title.
+// Sites on a shared host (a key with a path, "bsky.app/profile/alice") that matched only through their key,
+// description or feeds are grouped by host and counted instead, so searching a platform's name doesn't list every
+// profile on it: a site is grouped unless it is siteKey or its title, which is its own name without its platform
+// (discovery.OwnName), matches q at its start or a word's start. A host with one such site keeps it as a site: there
+// are no groups of one. Groups come largest first. With host set, only the sites whose key's host is host come back,
+// none grouped. An internal site (rss.IsInternalSite) never matches, and owned feeds (an owner_id) are never matched
+// or listed, wherever they are, so no one can probe for another reader's newsletter by its title.
 func (r *SearchRepository) Search(ctx context.Context, q, siteKey, host string, limit int) ([]rss.SiteWithFeeds, []rss.SiteGroup, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {

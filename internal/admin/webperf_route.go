@@ -14,8 +14,8 @@ import (
 )
 
 // A route's web performance page digs into one of the web performance
-// page's routes (#589): how its metrics are spread, whether the time goes
-// to the server or the network, and what's slow on it. It has the web
+// page's routes: how its metrics are spread, whether the time goes to the
+// server or the network, and what's slow on it. It has the web
 // performance page's filters, and reads the same sources.
 
 // webPerfRouteHref is route's page's URL with p's filters, so the way back

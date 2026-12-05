@@ -13,7 +13,7 @@ import (
 
 // The tests in this file touch only their own readers' rows, so they're
 // parallel. Like newsletter_save_test.go, they give SaveNewsletter
-// decisions as newsletter.Decide makes them (tested on #845's fixtures in
+// decisions as newsletter.Decide makes them (tested on the fixtures in
 // internal/newsletter).
 
 // held returns a decision held as kind: from sender at address, unable to
@@ -254,7 +254,7 @@ func TestHeldReceiptIsOther(t *testing.T) {
 	userID := newTestUser(t, db)
 
 	// A receipt from a newsletter the reader follows is an article of its
-	// feed (#829); one from a shop with no feed is held as other mail.
+	// feed; one from a shop with no feed is held as other mail.
 	receipt := held(rss.HeldOther, "orders@shop.example", "orders@shop.example", "r1")
 	if got := save(t, db, userID, time.Now(), receipt); got != rss.OutcomeHeld {
 		t.Errorf("outcome %q, want held", got)
@@ -464,7 +464,7 @@ func TestHeldExpiry(t *testing.T) {
 
 	// The reader's next email deletes the expired and done rows, except a
 	// confirmation done within rss.NewsletterSignupFor, which SignupFeed
-	// still matches (#902).
+	// still matches.
 	var rows int
 	db.QueryRow(`SELECT count(*) FROM held_emails WHERE user_id = $1`, userID).Scan(&rows)
 	if rows != 5 {
@@ -497,10 +497,10 @@ func TestHeldExpiry(t *testing.T) {
 }
 
 // TestHeldConfirmationStates covers how a waiting confirmation reaches the
-// reader (#847): WaitingConfirmations lists only confirmations; Confirm
-// records it as opened and leaves it waiting until its newsletter
-// arrives; ✕ hides the ones not yet opened from Home's notice, and one
-// that arrives later isn't hidden.
+// reader: WaitingConfirmations lists only confirmations; Confirm records
+// it as opened and leaves it waiting until its newsletter arrives; ✕ hides
+// the ones not yet opened from Home's notice, and one that arrives later
+// isn't hidden.
 func TestHeldConfirmationStates(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)

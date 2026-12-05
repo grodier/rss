@@ -102,7 +102,7 @@ It refuses to start in production without `-secret-key`, the key admins' TOTP se
 | `internal/metrics` | Count requests and background jobs and sample the runtime once a minute; keep recent server errors; roll up and delete old metrics and real-user views (`RUMBounds`); the real-user thresholds (`RUMThresholds`) and percentiles from histogram buckets (`Percentile`) | `rss` |
 | `internal/sanitize` | Make article HTML safe to render (bluemonday), and read its outline; clean email HTML into article content first for newsletters (`Email`), and read an email's preheader and tell its tracking pixels (`Preheader`, `IsTrackingPixel`) | `textcut` |
 | `internal/password` | Argon2id hashing, after NFKC normalization | — |
-| `internal/lint` | Tests only: the conventions no linter can check (no inline styles or scripts in templates and one page group per page, `template.HTML` only where markup is built, justified Go and npm dependencies, no session links), each failure saying what to do; the rest are linters (below) | — |
+| `internal/lint` | Tests only: the conventions no linter can check (no inline styles or scripts in templates and one page group per page, `template.HTML` only where markup is built, justified Go and npm dependencies, no session links, no issue numbers or doc pointers in comments), each failure saying what to do; the rest are linters (below) | — |
 | `internal/textcut` | Cut untrusted text to a size in bytes as valid UTF-8 without NUL bytes, which Postgres text refuses (`Bytes`) | — |
 | `internal/token` | Random tokens for share links (`Random`) and email links (`New`, `Hash`) | — |
 | `internal/rss` | Domain types (`Feed`, `Article`, `Site`, …) and sentinel errors | — |

@@ -14,11 +14,11 @@ import (
 	"github.com/grodier/rss/internal/validator"
 )
 
-// The audit log records every admin action and login (see "Admin" in
-// docs/decisions.md). An action that changes something passes who did it
-// (actor) to the repository method that makes the change, which records the
-// change in the same transaction, so it's never made without its record;
-// audit records what changes nothing, the logins.
+// The audit log records every admin action and login. An action that
+// changes something passes who did it (actor) to the repository method that
+// makes the change, which records the change in the same transaction, so
+// it's never made without its record; audit records what changes nothing,
+// the logins.
 
 // auditPageSize is how many entries the audit log's page shows at once.
 const auditPageSize = 100

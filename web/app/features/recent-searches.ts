@@ -1,14 +1,14 @@
 // Recent searches: Discover's last few queries, kept in this browser's
-// localStorage only and never sent to the server (see "Discover's search" in
-// docs/features.md). A page of results records its query, which the server
-// puts on the results container as data-recent-query. While
-// form[data-live-search]'s q is focused and empty, the list, cloned from
-// <template data-recent-template>, takes the place of [data-search-results]'
-// contents; they come back on a press outside the form and the list, on
-// focus moving outside them, on Escape, or when the reader types (live search
-// then swaps in its own). Not on blur: it fires before a tap on a recent
-// search lands, and Safari doesn't focus links on click. Clear empties the
-// list. Storage that's blocked or throws just means no recent searches.
+// localStorage only and never sent to the server. A page of results records
+// its query, which the server puts on the results container as
+// data-recent-query. While form[data-live-search]'s q is focused and empty,
+// the list, cloned from <template data-recent-template>, takes the place of
+// [data-search-results]' contents; they come back on a press outside the form
+// and the list, on focus moving outside them, on Escape, or when the reader
+// types (live search then swaps in its own). Not on blur: it fires before a
+// tap on a recent search lands, and Safari doesn't focus links on click.
+// Clear empties the list. Storage that's blocked or throws just means no
+// recent searches.
 
 const storageKey = "paperround.recentSearches";
 const limit = 5;

@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// platform is what discovery knows about a host shared by many sites
-// (#725): how an address names a site there, the platform's name and the
-// kind of site its keys name. Later platform work adds fields here rather
-// than lists of its own keyed by host (#848).
+// platform is what discovery knows about a host shared by many sites: how
+// an address names a site there, the platform's name and the kind of site
+// its keys name. Later platform work adds fields here rather than lists
+// of its own keyed by host.
 type platform struct {
 	host string // keyHost form: lowercase, no "www." ("medium.com")
 	name string // shown after a site's own name ("Alice · Medium"); see Platform
@@ -33,11 +33,11 @@ type platform struct {
 	// the site whose root is root and key is key, in the order to try them;
 	// nil when it publishes none or the key is the platform's own page.
 	// Discovery tries them when the site's page lists no feed or answers
-	// with an error status (#849).
+	// with an error status.
 	feeds func(root *url.URL, key string) []string
 
 	// aliases are other hosts (keyHost form) serving the same sites at the
-	// same paths; addresses on them are rewritten to mainHost (#851).
+	// same paths; addresses on them are rewritten to mainHost.
 	aliases []string
 	// mainHost is the host addresses are rewritten to, "www." included
 	// where the platform uses it ("www.youtube.com").

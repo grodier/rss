@@ -7,9 +7,9 @@ import (
 	"github.com/alexedwards/scs/v2"
 )
 
-// Admin sessions are short (see "Admin" in docs/decisions.md): they end after
-// 30 minutes idle and 12 hours at most, and a destructive action asks for a
-// code again when the last one is older than recentCodeWindow.
+// Admin sessions are short: they end after 30 minutes idle and 12 hours at
+// most, and a destructive action asks for a code again when the last one is
+// older than recentCodeWindow.
 const (
 	sessionIdleTimeout = 30 * time.Minute
 	sessionLifetime    = 12 * time.Hour

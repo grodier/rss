@@ -2164,8 +2164,8 @@ func TestSaveFetchQueuesEnrichment(t *testing.T) {
 		}
 	})
 
-	// A lookup's or import's save: jobs wait until the feed is wanted
-	// (#708), which queues its backlog.
+	// A lookup's or import's save: jobs wait until the feed is
+	// wanted, which queues its backlog.
 	t.Run("first save of a feed nobody follows", func(t *testing.T) {
 		feed := newTestFeed(t, db)
 		items := []rss.Article{{ExternalID: "a", URL: "https://example.com/a", Title: "A"}}

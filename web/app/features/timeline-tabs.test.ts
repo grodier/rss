@@ -3,7 +3,7 @@ import { LEAD, MAX_OVERSHOOT, REST, spring, TRAIL } from "./timeline-tabs";
 
 // The underline's move itself needs view transitions and the Web Animations
 // API, which happy-dom doesn't have, so it's checked by hand; its springs are
-// tested here. The times are those "Tab to tab" in docs/decisions.md records.
+// tested here.
 const NEIGHBOUR = 60; // px: the distance to the next tab
 const ACROSS = 500; // px: to a tab across the row
 

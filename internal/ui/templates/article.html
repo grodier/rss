@@ -19,7 +19,7 @@
       <article class="reader">
         {{- /* A clipping names its site as its row does (article_row.html):
              a known site's name links to its page, a host is plain text,
-             and the clip mark links to /clippings (#908). */}}
+             and the clip mark links to /clippings. */}}
         <p class="reader-meta">
           {{with .Clip}}
           {{template "avatar" (avatar .AvatarID .Name .Icon)}}
@@ -33,8 +33,7 @@
         {{- /* A post (the feed gave no title) has no headline of its own: its
              heading names it for the outline without repeating its text. */}}
         {{if .Article.Untitled}}<h1 class="visually-hidden">Post by {{with .Clip}}{{.Name}}{{else}}{{or .Feed.Title .Feed.Url}}{{end}}</h1>{{else}}<h1>{{.Article.DisplayTitle}}</h1>{{end}}
-        {{- /* A clipping without a date of its own says when it was clipped
-             (#908), as its row does. */}}
+        {{- /* A clipping without a date of its own says when it was clipped, as its row does. */}}
         {{$clipped := and .Clip .Article.PublishedAt.IsZero}}
         {{if or .Article.Authors (not .Article.PublishedAt.IsZero) $clipped}}<p class="reader-dateline">
           {{- with .Article.Byline}}<span class="reader-byline">By {{.}}</span>{{end}}
@@ -109,7 +108,7 @@
         {{else if .Article.PageDescription}}
         <div class="article-body"><p>{{.Article.PageDescription}}</p></div>
         {{else if .ClipFetching}}
-        {{- /* A clipping whose page is still being fetched (#908):
+        {{- /* A clipping whose page is still being fetched:
              clip-fetching.ts reloads the page once it has something to
              show (a meta refresh without JavaScript), and after about half
              a minute stops, and says so. In the reading column, at its
@@ -125,7 +124,7 @@
         </div>
         {{else if .Clip}}
         {{- /* A clipping whose page gave no description: the site is where
-             to read it, so its button is the primary one (#908). */}}
+             to read it, so its button is the primary one. */}}
         <p class="empty">We couldn't get this article's text from its page, so read it on {{.ReadOn}}.</p>
         {{else}}
         <p class="empty">This article has no text in its feed.</p>

@@ -113,7 +113,7 @@ func TestClipHandler(t *testing.T) {
 		body := rr.Body.String()
 		assertContains(t, body,
 			"<title>Paper Round - Clip a link</title>",
-			// The way up, above the heading (#908).
+			// The way up, above the heading.
 			`<a class="head-kicker" href="/clippings">Clippings</a>`,
 			`<label for="url">Address</label>`,
 			`<p class="hint" id="url-hint">The article's web address. It goes to the top of your timeline, in Clippings.</p>`,

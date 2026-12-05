@@ -71,9 +71,8 @@ func (r *AdminFeedRepository) CountPick(ctx context.Context) (map[string]int, er
 // with its seed entry's source and section hint, else the section of its
 // feed already in the catalog, and up to adminPickFeeds of its candidate
 // (or skipped) feeds, most recently posting first and comments feeds last,
-// with how many more it has. An unknown filter is an error. Each view
-// looks for candidates across all feeds (see "The picking page looks for
-// candidate feeds across all feeds" in docs/backlog.md).
+// with how many more it has. An unknown filter is an error. Each view looks
+// for candidates across all feeds.
 func (r *AdminFeedRepository) PickSites(ctx context.Context, q rss.AdminPickQuery) ([]rss.AdminPickSite, error) {
 	feedCond := adminPickCandidate
 	var from, order, cursor string

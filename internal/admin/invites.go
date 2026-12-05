@@ -14,9 +14,8 @@ import (
 )
 
 // The invites: every invite with each wave's summary, revoking and
-// resending one, and inviting someone by hand (see "Waitlist and invites"
-// in docs/decisions.md). Every email they send is checked against the
-// limits, like a wave.
+// resending one, and inviting someone by hand. Every email they send is
+// checked against the limits, like a wave.
 
 // invitesPageSize is how many invites the invites page shows at once.
 const invitesPageSize = 100

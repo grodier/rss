@@ -7,9 +7,8 @@ import (
 )
 
 // AuthServID is the authserv-id of the Authentication-Results header
-// Cloudflare Email Routing adds, recorded from real mail (#869; "What real
-// mail showed" in docs/decisions.md). Cloudflare's header is the topmost:
-// senders' own come below it.
+// Cloudflare Email Routing adds, recorded from real mail. Cloudflare's
+// header is the topmost: senders' own come below it.
 const AuthServID = "mx.cloudflare.net"
 
 // trustedSealers are the domains whose ARC seal Authenticate trusts to

@@ -9,11 +9,10 @@ import (
 
 // Decide decides what e, an email received at receivedAt for the reader
 // whose account address is readerEmail at their newsletter address address,
-// becomes, as far as it can without looking anything up (#886, #833;
-// "Newsletters" in docs/decisions.md). The store (psql's SaveNewsletter)
-// carries it out: it checks the reader's blocks first, then finds the
-// reader's feed for the decision's Sender, starts one, or holds the email
-// as Hold says.
+// becomes, as far as it can without looking anything up. The store (psql's
+// SaveNewsletter) carries it out: it checks the reader's blocks first, then
+// finds the reader's feed for the decision's Sender, starts one, or holds
+// the email as Hold says.
 //
 // The first that applies:
 //

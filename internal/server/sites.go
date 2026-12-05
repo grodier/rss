@@ -159,7 +159,7 @@ type siteNewsletterView struct {
 	// one, when the row offers Get your address instead.
 	Address string
 
-	// State is where the reader's sign-up stands (#902).
+	// State is where the reader's sign-up stands.
 	State signupState
 	// SignedUpAt is when the reader last pressed Sign up here, within
 	// rss.NewsletterSignupFor; zero when they didn't.
@@ -172,8 +172,8 @@ type siteNewsletterView struct {
 }
 
 // signupState is where a reader's sign-up to a site's newsletter stands,
-// as its row on the site's page says (#902). Each state lasts until the
-// next, or until rss.NewsletterSignupFor after the reader pressed Sign up
+// as its row on the site's page says. Each state lasts until the next, or
+// until rss.NewsletterSignupFor after the reader pressed Sign up
 // (rss.HeldOpenedFor after Confirm, for signupFinish).
 type signupState string
 
@@ -272,10 +272,10 @@ func (s *Server) signupState(r *http.Request, userID string, view *siteNewslette
 	return nil
 }
 
-// newsletterSignupHandler is Sign up on a site's newsletter row (#902): it records
-// the press, so the confirmation that follows is expected, and goes on to
-// the site's stored sign-up page, never a URL from the form, without a
-// Referer. The form opens it in a new tab.
+// newsletterSignupHandler is Sign up on a site's newsletter row: it records the
+// press, so the confirmation that follows is expected, and goes on to the site's
+// stored sign-up page, never a URL from the form, without a Referer. The form
+// opens it in a new tab.
 func (s *Server) newsletterSignupHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.uuidParam(w, r, "id")
 	if !ok {

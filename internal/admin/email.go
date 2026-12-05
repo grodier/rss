@@ -16,7 +16,7 @@ import (
 // of the provider's limits is used. It never shows an email's bodies,
 // which can carry one-time links. Its actions, retrying or canceling a
 // pending email and queuing a test email, are audited by their repository
-// methods ("Admin" in docs/decisions.md).
+// methods.
 
 // emailPageSize is how many emails the email page shows at once.
 const emailPageSize = 100

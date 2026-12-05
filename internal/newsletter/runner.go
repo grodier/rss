@@ -38,7 +38,7 @@ type Store interface {
 	FailInbound(ctx context.Context, id, msg string, retryAt time.Time, keepFor time.Duration) (int64, error)
 	// DeleteInbound deletes a processed email.
 	DeleteInbound(ctx context.Context, id string) error
-	// SaveNewsletter carries out a decision for the reader (#886).
+	// SaveNewsletter carries out a decision for the reader.
 	SaveNewsletter(ctx context.Context, userID string, d rss.NewsletterDecision) (rss.Outcome, error)
 }
 

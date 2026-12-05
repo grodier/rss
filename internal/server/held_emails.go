@@ -10,9 +10,8 @@ import (
 	"github.com/grodier/rss/internal/sanitize"
 )
 
-// Mail held for the reader on Settings › Newsletters (#833; "Newsletters" in
-// docs/decisions.md): a held email's page, Confirm and Dismiss,
-// Follow sender, Block, and the Blocked senders page.
+// Mail held for the reader on Settings › Newsletters: a held email's page,
+// Confirm and Dismiss, Follow sender, Block, and the Blocked senders page.
 
 // heldEmailPage is a held email's page.
 type heldEmailPage struct {
@@ -103,13 +102,12 @@ func (s *Server) heldDoneHandler(w http.ResponseWriter, r *http.Request) {
 // heldConfirmHandler is Confirm, a form posted to a new tab: it records the
 // press and sends the tab on to the email's link, the stored ActionURL,
 // never one from the form, without a Referer (as the link's noreferrer
-// did). We never open the link ourselves. A newsletter confirmation is
-// only recorded as opened, since the reader may not finish on the
-// publisher's page: it waits until its newsletter arrives, or for
-// rss.HeldOpenedFor (#847). Gmail's forwarding confirmation is done once
-// opened, as nothing arrives to show it worked; pressed again, from a tab
-// left open, it still goes to the link. It replaces the link's ping, which
-// Firefox never sent.
+// did). We never open the link ourselves. A newsletter confirmation is only
+// recorded as opened, since the reader may not finish on the publisher's
+// page: it waits until its newsletter arrives, or for rss.HeldOpenedFor.
+// Gmail's forwarding confirmation is done once opened, as nothing arrives
+// to show it worked; pressed again, from a tab left open, it still goes to
+// the link. It replaces the link's ping, which Firefox never sent.
 func (s *Server) heldConfirmHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.uuidParam(w, r, "id")
 	if !ok {

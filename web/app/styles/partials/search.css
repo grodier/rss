@@ -1,7 +1,7 @@
 /* Discover: the import card, its sections of catalog feeds, and its
    search's suggestions and results. */
 @layer components {
-  /* Discover's search (#645): the tabs' counts, an empty tab dimmed so the
+  /* Discover's search: the tabs' counts, an empty tab dimmed so the
      row never moves; under 360 px the counts go, so the three tabs fit. */
   .search-tabs .search-tab-count {
     margin-inline-start: 0.125rem;
@@ -19,7 +19,7 @@
     }
   }
 
-  /* Recent searches (#667), in place of Discover's contents while the box
+  /* Recent searches, in place of Discover's contents while the box
      is focused and empty: a row per query, its clock quiet, then a note
      under them. */
   .recent-searches .list-head .link-button {
@@ -237,7 +237,7 @@
     font-size: 0.875rem;
   }
 
-  /* Discover's suggestions while typing (#666): compact rows, with a
+  /* Discover's suggestions while typing: compact rows, with a
      2 rem avatar, the name on one line and one line of facts. */
   .search-suggestions .search-result {
     grid-template-columns: 2rem minmax(0, 1fr) auto;

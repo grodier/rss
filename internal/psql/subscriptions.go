@@ -62,7 +62,7 @@ func (r *SubscriptionRepository) Subscribe(ctx context.Context, userID, feedID s
 	}
 
 	// The feed becomes wanted when this is its first follower and it isn't
-	// in Discover's catalog: queue its enrichment backlog (#708). Two first
+	// in Discover's catalog: queue its enrichment backlog. Two first
 	// followers at once may both queue, which queueEnrichBacklog allows.
 	var becameWanted bool
 	err = tx.QueryRowContext(ctx, `SELECT
@@ -197,7 +197,7 @@ func (r *SubscriptionRepository) Unsubscribe(ctx context.Context, userID, feedID
 		return err
 	}
 	// Its last follower leaving makes a feed outside the catalog unwanted:
-	// drop its pending enrichment jobs (#708).
+	// drop its pending enrichment jobs.
 	if err := dropUnwantedEnrichJobs(ctx, tx, []string{feedID}); err != nil {
 		return err
 	}
@@ -319,7 +319,7 @@ func (r *SubscriptionRepository) ListByUser(ctx context.Context, userID string) 
 
 // subscriptionSourceOrder orders subscriptions by their source as the reader
 // knows it: a web feed by its site's name, and an owned feed by its own,
-// since its internal site isn't one they know (#832).
+// since its internal site isn't one they know.
 const subscriptionSourceOrder = `lower(CASE WHEN f.owner_id IS NULL THEN COALESCE(NULLIF(s.title, ''), s.host)
 			ELSE COALESCE(NULLIF(sub.title, ''), f.title) END)`
 
@@ -347,7 +347,7 @@ func (r *SubscriptionRepository) Search(ctx context.Context, userID, q string, l
 		return nil, nil
 	}
 	// A scan of the reader's subscriptions, filtered with ILIKE: they're a
-	// few hundred at most (see the Performance watchlist in docs/backlog.md).
+	// few hundred at most.
 	stmt := `SELECT ` + qualifiedFeedColumns + `, ` + subscriptionColumns + `, latest.at
 		` + subscriptionsFrom + `
 		WHERE sub.user_id = $1

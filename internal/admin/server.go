@@ -1,8 +1,7 @@
 // Package admin is the admin site: owner-only tools for support, the
-// waitlist and invites, feeds and queues, and observability (see "Admin" in
-// docs/decisions.md). Its web pages, served by Server, and cmd/admin's
-// subcommands share it, so each action is written once. It runs none of
-// www's background workers.
+// waitlist and invites, feeds and queues, and observability. Its web pages,
+// served by Server, and cmd/admin's subcommands share it, so each action is
+// written once. It runs none of www's background workers.
 package admin
 
 import (

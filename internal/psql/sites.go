@@ -143,8 +143,8 @@ func (r *SiteRepository) IconHashes(ctx context.Context, siteIDs []string) (map[
 
 // GetByHosts returns the sites whose hosts (discovery.SiteKey's keys) are
 // among hosts, by host, leaving out the internal sites: a clipping's
-// address names a site this way (#908). One statement on the sites_host_key
-// index, whatever the number of hosts.
+// address names a site this way. One statement on the sites_host_key index,
+// whatever the number of hosts.
 func (r *SiteRepository) GetByHosts(ctx context.Context, hosts []string) (map[string]rss.Site, error) {
 	sites := map[string]rss.Site{}
 	if len(hosts) == 0 {
@@ -168,7 +168,7 @@ func (r *SiteRepository) GetByHosts(ctx context.Context, hosts []string) (map[st
 }
 
 // MatchForSignup matches the sites a person named on the waitlist, at
-// signup (#640): one result per candidate, in order. A candidate
+// signup: one result per candidate, in order. A candidate
 // discovery.ParseInput accepts matches the site whose host is its
 // discovery.SiteKey; any other matches the site whose title equals it,
 // ignoring case and surrounding space, if exactly one does. Only a

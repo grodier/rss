@@ -13,7 +13,7 @@ import (
 )
 
 // The fixtures in testdata are made up, never real newsletters. Their
-// Cloudflare headers follow what real mail showed (#869).
+// Cloudflare headers follow what real mail showed.
 const (
 	testReader     = "reader@inbox.example"         // the reader's account address
 	testNewsletter = "reader.k7x2m9@in.example.com" // the reader's newsletter address

@@ -1,5 +1,4 @@
-/* A page with nothing to show yet (partials/empty_state.html, #757, after
-   #639's empty Home): base.css's .empty with its icon, then a lead in the
+/* A page with nothing to show yet (partials/empty_state.html): base.css's .empty with its icon, then a lead in the
    text color over the muted line, and up to two actions, side by side on
    wide screens and wrapping onto their own lines on phones. */
 @layer components {

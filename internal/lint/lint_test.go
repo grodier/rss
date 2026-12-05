@@ -301,3 +301,34 @@ func TestNoSessionLinks(t *testing.T) {
 		}
 	}
 }
+
+var (
+	issueOrDocRef = regexp.MustCompile(`#[1-9]\d{1,3}\b|\b(?:decisions|features|architecture|error-states|backlog|conventions)\.md\b`)
+	lineComment   = regexp.MustCompile(`(?m)^\s*//.*$`)
+	blockComment  = regexp.MustCompile(`(?s)/\*.*?\*/`)
+)
+
+// Comments say why, not when: an issue number is history git blame already
+// has, and a pointer to a doc section breaks when the doc changes, so either
+// makes PRs edit comments that weren't wrong.
+func TestCommentsHaveNoIssueOrDocRefs(t *testing.T) {
+	keep := func(p string) bool {
+		switch {
+		case strings.Contains(p, "/testdata/"), strings.HasPrefix(p, "migrations/"), strings.HasPrefix(p, "internal/lint/"):
+			return false
+		}
+		return strings.HasSuffix(p, ".go") || strings.HasSuffix(p, ".ts") || strings.HasSuffix(p, ".css") || strings.HasSuffix(p, ".html")
+	}
+	for _, p := range files(t, keep, "cmd", "internal", "tools", "web", "infra/email-worker") {
+		src := read(t, p)
+		comments := blockComment.FindAllString(src, -1)
+		if strings.HasSuffix(p, ".go") || strings.HasSuffix(p, ".ts") {
+			comments = append(comments, lineComment.FindAllString(src, -1)...)
+		}
+		for _, c := range comments {
+			if m := issueOrDocRef.FindString(c); m != "" {
+				t.Errorf("%s: a comment cites %s; say why in the comment itself (git blame has the history)", p, m)
+			}
+		}
+	}
+}

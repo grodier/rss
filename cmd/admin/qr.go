@@ -9,8 +9,7 @@ import (
 // A QR code encoder, just enough for admin enroll to draw a provisioning URI
 // in the terminal: byte mode, error correction level L, versions 1 to 10 (up
 // to 271 bytes), following ISO/IEC 18004 as Project Nayuki's reference
-// implementation does. Written here rather than added as a dependency (see
-// "Admin" in docs/decisions.md).
+// implementation does. Written here rather than added as a dependency.
 
 // qrMaxVersion is the largest version encodeQR makes.
 const qrMaxVersion = 10

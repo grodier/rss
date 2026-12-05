@@ -91,8 +91,7 @@ func feedsURL(kind discovery.Kind, sort, q string) string {
 	return "/feeds?" + v.Encode()
 }
 
-// feedKind is one of My feeds' kinds (#862), in the order its filter lists
-// them.
+// feedKind is one of My feeds' kinds, in the order its filter lists them.
 type feedKind struct {
 	Kind  discovery.Kind
 	Label string
@@ -102,11 +101,11 @@ type feedKind struct {
 
 // waitingShown is how many waiting confirmations My feeds lists before
 // "Show N more", so a reader who signed up to several at once still sees
-// their feeds (#847).
+// their feeds.
 const waitingShown = 3
 
-// kindNewsletters is My feeds' Newsletters kind (#832): the reader's
-// newsletter feeds, which no other kind lists. It's only for readers with
+// kindNewsletters is My feeds' Newsletters kind: the reader's newsletter
+// feeds, which no other kind lists. It's only for readers with
 // rss.FeatureNewsletters, who always get the choice.
 const kindNewsletters discovery.Kind = "newsletters"
 
@@ -143,8 +142,8 @@ type kindLink struct {
 	Current    bool
 }
 
-// clippingsRow is My feeds' first row, Clippings (#908), in every kind
-// and sort: before the reader's first clip too, since that's where they
+// clippingsRow is My feeds' first row, Clippings, in every kind and
+// sort: before the reader's first clip too, since that's where they
 // learn they can.
 type clippingsRow struct {
 	Sub *rss.Subscription // the reader's Clippings; nil before their first clip
@@ -190,8 +189,8 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	// Clippings is the row above the page's kinds and lists (#908), not
-	// one of its feeds: it's in no kind or site group, and not counted.
+	// Clippings is the row above the page's kinds and lists, not one of
+	// its feeds: it's in no kind or site group, and not counted.
 	clippings := clippingsRow{}
 	subs = slices.DeleteFunc(subs, func(sub rss.Subscription) bool {
 		if sub.Feed.IsClippings() {
@@ -253,8 +252,8 @@ func (s *Server) feedsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// All and Newsletters start with the confirmations waiting for the
-	// reader (#847), the first waitingShown and the rest behind a
-	// disclosure. A failure to read them is logged and leaves them out.
+	// reader, the first waitingShown and the rest behind a disclosure.
+	// A failure to read them is logged and leaves them out.
 	var waiting, waitingMore []rss.HeldEmail
 	if newsletters && (kind.Kind == "" || kind.Kind == kindNewsletters) {
 		held, err := s.services.NewsletterService.WaitingConfirmations(r.Context(), userID)
@@ -424,9 +423,9 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// The reader's Clippings has one page, /clippings (#908), so links
-	// built from its ID arrive there too. visibleFeed has already answered
-	// 404 for another reader's.
+	// The reader's Clippings has one page, /clippings, so links built from
+	// its ID arrive there too. visibleFeed has already answered 404 for
+	// another reader's.
 	if feed.IsClippings() {
 		http.Redirect(w, r, "/clippings", http.StatusSeeOther)
 		return
@@ -876,8 +875,8 @@ func (s *Server) subscriptionEditPostHandler(w http.ResponseWriter, r *http.Requ
 	newNames := splitTagNames(form.NewTags)
 
 	form.Title = strings.TrimSpace(form.Title)
-	// Clippings keeps its name, which the add flow calls it (#907): a
-	// posted one is ignored.
+	// Clippings keeps its name, which the add flow calls it: a posted
+	// one is ignored.
 	if sub.Feed.IsClippings() {
 		form.Title = ""
 	}

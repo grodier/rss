@@ -1,7 +1,6 @@
 // Package seed reads the lists of sites the admin pastes into the seed
 // list, the sites the app looks up before anyone searches for them; the
-// list itself is the seed_sites table. See "Feed discovery" and "Admin" in
-// docs/decisions.md.
+// list itself is the seed_sites table.
 package seed
 
 import (

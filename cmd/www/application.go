@@ -64,8 +64,7 @@ func (app *Application) Run() error {
 	discoverer := &discovery.Discoverer{Fetcher: fetcher, AppSiteKey: discovery.SiteKey(baseURL)}
 
 	// Request, background job and runtime metrics, recent server errors and real-user beacons,
-	// for the admin (see "Observability" in docs/decisions.md). Metric rows name their instance
-	// by host name.
+	// for the admin. Metric rows name their instance by host name.
 	instance, err := os.Hostname()
 	if err != nil {
 		return fmt.Errorf("host name for metrics: %w", err)
@@ -279,15 +278,15 @@ func named(name string, run func(context.Context) error) func(context.Context) e
 }
 
 // sessionLifetime is the most a login lasts, however often it's used; the
-// server ends idle ones sooner. See "Accounts" in docs/decisions.md.
+// server ends idle ones sooner.
 const sessionLifetime = 365 * 24 * time.Hour
 
 // newSessionManager returns the session manager, storing sessions in db.
 func newSessionManager(db *sql.DB, env string) *scs.SessionManager {
 	// The session cookie is the only cookie the app sets, and it's essential,
-	// so there's no cookie banner (see "Accounts" in docs/decisions.md).
-	// Adding a non-essential cookie, analytics or third-party scripts means
-	// revisiting that, and the privacy policy (privacy.html).
+	// so there's no cookie banner. Adding a non-essential cookie, analytics
+	// or third-party scripts means revisiting that, and the privacy policy
+	// (privacy.html).
 	sessionManager := scs.New()
 	sessionManager.Store = postgresstore.New(db)
 	sessionManager.Lifetime = sessionLifetime

@@ -120,7 +120,7 @@ type AuditFilter struct {
 }
 
 // AdminOverview is the admin's Overview: aggregates across every reader,
-// never one reader's reading ("Admin" in docs/decisions.md).
+// never one reader's reading.
 type AdminOverview struct {
 	People  OverviewPeople
 	Content OverviewContent
@@ -219,9 +219,8 @@ type QueueFailure struct {
 }
 
 // JobOutcomes are one runner's finished jobs in a window, by outcome, as
-// job_metrics counts them (see "Background work" in docs/architecture.md):
-// Runner is lookup, import, refresh, icon, enrich or mail, and Total the
-// sum of its Outcomes.
+// job_metrics counts them: Runner is lookup, import, refresh, icon, enrich
+// or mail, and Total the sum of its Outcomes.
 type JobOutcomes struct {
 	Runner   string
 	Total    int
@@ -371,7 +370,7 @@ type AdminUserCursor struct {
 }
 
 // AdminUserRow is a reader as the admin lists them: account facts only,
-// never their reading ("Admin" in docs/decisions.md).
+// never their reading.
 type AdminUserRow struct {
 	ID               string
 	Name             string

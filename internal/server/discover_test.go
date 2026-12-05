@@ -810,7 +810,7 @@ func TestDiscoverSectionOrderNote(t *testing.T) {
 }
 
 // TestSearchBoxSubmit checks Discover's and Saved's search boxes submit from
-// the field's magnifier, with no text Search button beside it (#665).
+// the field's magnifier, with no text Search button beside it.
 func TestSearchBoxSubmit(t *testing.T) {
 	ts, err := parseTemplates()
 	if err != nil {

@@ -33,8 +33,7 @@ const (
 // the raw RFC 5322 message as the body, the recipient in X-Inbound-To, and
 // X-Inbound-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of t + "\n" + to
 // + "\n" + body>, keyed with Config.InboundSecret. It stores the message for
-// the newsletter runner and answers with a status only (the contract is in
-// "Inbound email" in docs/architecture.md): 202 stored, or a replay of an
+// the newsletter runner and answers with a status only: 202 stored, or a replay of an
 // email still waiting; 404 no such recipient, or the endpoint off; 413 too
 // big; 429 over a limit; 401 a bad or stale signature.
 //

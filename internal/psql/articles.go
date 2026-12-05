@@ -408,7 +408,7 @@ func sharedWhere(shared bool, a string) string {
 // subscriptions alias sub, outside timelineStmt's per-subscription LATERAL:
 // no owned feed. Filtering there keeps each feed's walk of
 // articles_feed_timeline_idx under its LIMIT; a condition on the articles
-// inside it doesn't (#846).
+// inside it doesn't.
 const sharedSubscriptions = `
 		  AND NOT EXISTS (SELECT 1 FROM feeds o WHERE o.id = sub.feed_id AND o.owner_id IS NOT NULL)`
 
@@ -852,12 +852,12 @@ func (r *ArticleRepository) ReportImageFailed(ctx context.Context, id string) er
 
 // enrichCandidates returns which of articles may get an enrichment job when
 // newly inserted, and at what priority. None may unless the feed is wanted
-// (enrichWanted): jobs exist only for wanted feeds (#708). A wanted feed's
-// save placed as a first save (prevFetched zero: never fetched, or not
-// attempted for staleFeedAfter, such as a feed followed before its first
-// fetch) may queue only the enrichFirstWanted articles with the latest
-// positions, at enrichPriorityBacklog, like a feed becoming wanted; its
-// later saves every article, at enrichPriorityNew.
+// (enrichWanted): jobs exist only for wanted feeds. A wanted feed's save
+// placed as a first save (prevFetched zero: never fetched, or not attempted
+// for staleFeedAfter, such as a feed followed before its first fetch) may
+// queue only the enrichFirstWanted articles with the latest positions, at
+// enrichPriorityBacklog, like a feed becoming wanted; its later saves every
+// article, at enrichPriorityNew.
 func enrichCandidates(articles []rss.Article, positions []time.Time, prevFetched time.Time, wanted bool) (eligible []bool, priority int) {
 	eligible = make([]bool, len(articles))
 	if !wanted {
@@ -923,7 +923,7 @@ const (
 	placeByFetch articlePlacement = iota
 	// placeAsNews places each at its PublishedAt (no later than now, and at
 	// now when it has none), as news, never backlog: a newsletter's issue
-	// arrives when it's sent, however long since the last one (#886).
+	// arrives when it's sent, however long since the last one.
 	placeAsNews
 )
 

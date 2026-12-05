@@ -2,8 +2,7 @@
 // runs for every message to the paperround.app zone. It signs the raw message
 // and posts it to rss's POST /inbound/email, then turns the answer into the
 // SMTP answer while the sender is still connected, so we never send bounces.
-// The contract is "Inbound email" under "Security measures" in
-// docs/architecture.md; the secret is "Inbound email" in infra/README.md.
+// The secret is "Inbound email" in infra/README.md.
 //
 // Logs carry statuses only, never addresses.
 //
@@ -24,8 +23,8 @@ interface Env {
 const MAX_BYTES = 5 * 1024 * 1024;
 
 // The texts of setReject's refusals. Cloudflare answers the sender with its
-// own code, "555 5.7.1", followed by the text ("Newsletters" in
-// docs/decisions.md), so they carry no codes of their own.
+// own code, "555 5.7.1", followed by the text, so they carry no codes of
+// their own.
 const NO_SUCH_RECIPIENT = "No such recipient";
 const TOO_BIG = "Message too big";
 const REFUSED = "Message refused";
@@ -39,9 +38,8 @@ export default {
       message.setReject(NO_SUCH_RECIPIENT);
       return;
     }
-    // The app never mails a reader's address ("Newsletters" in
-    // docs/decisions.md), so mail claiming to come from its domains is
-    // forged or a loop.
+    // The app never mails a reader's address, so mail claiming to come
+    // from its domains is forged or a loop.
     if (fromDomain(message.from, env.APP_DOMAIN)) {
       console.log("inbound: rejected, from our own domain");
       message.setReject(REFUSED);

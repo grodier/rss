@@ -15,17 +15,16 @@ var (
 	handleSuffix = regexp.MustCompile(`\s*\(@[^()]*\)$`)
 )
 
-// OwnName is a site's title as the site names itself (#728), for a key with
-// a path; the platform is shown apart from the name (Platform). A title
-// first loses its platform's own affixes (the entry's ownName: Medium's
-// "Stories by … on Medium", GitHub's "GitHub - " and a repository's
-// description after "owner/repo:"). A title from the platform's page
-// (fromFeed false) then loses the platform's suffix and a trailing handle,
-// so "Alice – Medium" -> "Alice". A title from a feed is the feed's own
-// name, so nothing else goes: "Kurzgesagt – In a Nutshell" keeps its dash.
-// A title that
-// would end up empty, and any title of a key without a path, is returned
-// as it is.
+// OwnName is a site's title as the site names itself, for a key with a
+// path; the platform is shown apart from the name (Platform). A title first
+// loses its platform's own affixes (the entry's ownName: Medium's "Stories
+// by … on Medium", GitHub's "GitHub - " and a repository's description
+// after "owner/repo:"). A title from the platform's page (fromFeed false)
+// then loses the platform's suffix and a trailing handle, so "Alice –
+// Medium" -> "Alice". A title from a feed is the feed's own name, so
+// nothing else goes: "Kurzgesagt – In a Nutshell" keeps its dash. A title
+// that would end up empty, and any title of a key without a path, is
+// returned as it is.
 func OwnName(key, title string, fromFeed bool) string {
 	if !hasPath(key) {
 		return title
@@ -45,8 +44,8 @@ func OwnName(key, title string, fromFeed bool) string {
 }
 
 // Platform names the platform a site key's site is on, shown next to its
-// name wherever it's named (#728): "" for a key without a path, the
-// platform's name for a host with its own rule ("Medium"), else the host
+// name wherever it's named: "" for a key without a path, the platform's
+// name for a host with its own rule ("Medium"), else the host
 // ("mastodon.social"), since the software behind an @name host isn't known.
 func Platform(key string) string {
 	if !hasPath(key) {
@@ -59,8 +58,8 @@ func Platform(key string) string {
 	return host
 }
 
-// Kind is what sort of site a site key names, for My feeds' filter (#862).
-// Kinds are named by medium, not platform, so a new platform joins a kind.
+// Kind is what sort of site a site key names, for My feeds' filter. Kinds
+// are named by medium, not platform, so a new platform joins a kind.
 type Kind string
 
 const (

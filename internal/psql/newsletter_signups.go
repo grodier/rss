@@ -7,10 +7,10 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// A reader's presses of Sign up on sites' newsletter rows (#902;
-// "Newsletters" in docs/decisions.md): newsletter_signups rows, which make
-// a confirmation that follows expected and let the site's row say where
-// the sign-up stands, for rss.NewsletterSignupFor.
+// A reader's presses of Sign up on sites' newsletter rows:
+// newsletter_signups rows, which make a confirmation that follows expected
+// and let the site's row say where the sign-up stands, for
+// rss.NewsletterSignupFor.
 
 // signupFor is rss.NewsletterSignupFor in seconds, for make_interval.
 var signupFor = strconv.Itoa(int(rss.NewsletterSignupFor.Seconds()))

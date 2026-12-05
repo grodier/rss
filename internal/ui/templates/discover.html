@@ -22,7 +22,7 @@
         {{template "search-box" .Box}}
         {{/* Only a submit sends this, so live search, which fetches the
              form's action with q alone, gets suggestions, and Enter the
-             results, in the tab shown (#666). */}}
+             results, in the tab shown. */}}
         <input type="hidden" name="scope" value="{{.Scope}}" />
       </form>
 

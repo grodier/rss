@@ -643,7 +643,7 @@ func rssWithImage(image string) []byte {
 }
 
 // The page of a site on a shared host declares the platform's icon; the
-// site's own picture comes first (#744).
+// site's own picture comes first.
 func TestCheckSharedHostOwnPicture(t *testing.T) {
 	const shared = "medium.example/@alice"
 	const declared = `<link rel="apple-touch-icon" sizes="180x180" href="/platform.png">`

@@ -3,7 +3,7 @@
 // belong to and what kind of mail they are. Judging is pure: nothing here
 // touches the database or the network, except Runner, which takes waiting
 // emails from a Store, judges them with Decide and has the Store save the
-// result. See "Newsletters" in docs/decisions.md.
+// result.
 package newsletter
 
 import (
@@ -322,7 +322,7 @@ var bareAddress = regexp.MustCompile(`[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[^\s<>"'(
 // forwardedSender returns the sender's address in a forwarded block in a
 // body's text: after Gmail's "---------- Forwarded message ---------" or
 // Apple Mail's "Begin forwarded message:", or Outlook's "From:" line
-// followed by "Sent:". #834 adds more formats.
+// followed by "Sent:".
 func forwardedSender(text string) string {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i := range lines {

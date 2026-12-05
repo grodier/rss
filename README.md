@@ -237,4 +237,4 @@ CI sets it and fails if it is missing.
 - [Roadmap 2 (#770)](https://github.com/grodier/rss/issues/770): the planned issues, in order, continuing the full [Roadmap (#385)](https://github.com/grodier/rss/issues/385).
 - [`docs/backlog.md`](docs/backlog.md): work that has no issue yet, and the performance watchlist.
 - [`infra/README.md`](infra/README.md): production infrastructure on Render (Terraform) and how to run it.
-- [`CLAUDE.md`](CLAUDE.md): code, testing and PR conventions (for people and coding agents), and which docs to update when.
+- [`docs/conventions.md`](docs/conventions.md): the code, testing and PR conventions no check enforces, and which docs to update when; [`CLAUDE.md`](CLAUDE.md) is only what a coding agent needs on every task, and `internal/lint` holds the conventions a test can check.

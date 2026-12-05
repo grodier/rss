@@ -4,7 +4,7 @@ Work that has no GitHub issue yet, and the Performance watchlist.
 What's planned, and in which order, is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770), which continues the full [Roadmap (#385)](https://github.com/grodier/rss/issues/385): their sub-issues are the filed work.
 When an item here gets an issue, the planning work deletes it from this file and adds the issue to the Roadmap.
 Items marked "needs planning" are too large or open-ended to hand to an agent as-is; plan them first and split them into issues.
-How to keep this file up to date is under "Docs" in CLAUDE.md; decisions already made are in [decisions.md](decisions.md).
+How to keep this file up to date is under "Docs" in [conventions.md](conventions.md); decisions already made are in [decisions.md](decisions.md).
 
 ## Pre-alpha testing
 
@@ -329,7 +329,7 @@ Each with when it pays off:
   Here it would be a `<dialog>` the script adds over `.article-body img`, needing a design checkpoint; without JavaScript nothing changes.
 - [ ] **Syntax highlighting in code blocks.**
   The sanitizer already names a block's language in `data-lang` on its `<pre>` (#722), from a fixed list, which a highlighter would map to its own names.
-  obsidian-clipper highlights in the browser with highlight.js, a runtime library we'd have to justify ("Code conventions" in CLAUDE.md); on the server (`alecthomas/chroma`) it adds to the cost of sanitizing on every view (see the watchlist).
+  obsidian-clipper highlights in the browser with highlight.js, a runtime library we'd have to justify (`npmDevDeps` and the runtime-dependency check in `internal/lint`); on the server (`alecthomas/chroma`) it adds to the cost of sanitizing on every view (see the watchlist).
   Worth it only if code-heavy feeds turn out to be common.
 - [ ] **Contents: a setting to hide it.**
   #723's contents list sits beside the column on wide screens and takes some attention from the text; if readers want it gone, a Settings → Reading choice ("Contents beside articles: Show / Hide"), stored and rendered by the server like the theme and the layout, is preferred over a button on the list itself, which would need storage and its own design.
@@ -651,7 +651,7 @@ Worth doing before production, or once there are a few thousand feeds.
 ## Performance watchlist
 
 Things that are fine at today's scale but could become performance problems as feeds, articles, users or instances grow: what each is, the issue that introduced it, the signal that it has become a problem, and the planned fix.
-Don't fix these early: watch the signal, and use the load tests above to measure (see "Writing issues" in CLAUDE.md).
+Don't fix these early: watch the signal, and use the load tests above to measure (see "Writing issues" in [conventions.md](conventions.md)).
 Add a new entry next to related ones, not at the end, so parallel PRs don't conflict.
 
 Admin and observability:

@@ -16,7 +16,7 @@ Planned work is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770)
   `lookups` has a status column; `feeds` is claimed with a lease on `next_fetch_at` instead of a status column.
   (#50, #126)
 - **Server-rendered HTML; JavaScript is progressive enhancement.** Every page works without it.
-  The rules that follow are in CLAUDE.md.
+  The rules that follow are in [conventions.md](conventions.md).
   (#50, #163; #543 reverses their "one plain file, no build step": see "Frontend assets")
 - **Not a single-page app: the browser's own features first, then small enhancements of our own** (planned with #773–#776, Roadmap 2's wave 18, #770).
   Back restoring a page is the back/forward cache's job (#773), not ours; what a script still adds is a module per enhancement on server-rendered markup, sized to its one job, like live search or infinite scroll.
@@ -37,7 +37,7 @@ Planned work is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770)
 ## Pre-alpha testing
 
 - **Testers' data isn't kept**: schema changes keep editing the initial migration and wipe the database, and testers are told so.
-  The rule and its scope are under "Prototype stage" in CLAUDE.md.
+  The rule and its scope are under "Prototype stage" in [conventions.md](conventions.md).
   (#180; ended by #561, below)
 - **A planned batch lands its schema in one change**, so production is reset once per batch rather than once per feature: the account tables (#255), then the reading features' tables (#293), then subscription names and the filtering batch's (#348).
   A prototype that may be dropped adds its own table instead, so dropping it leaves nothing behind.
@@ -47,7 +47,7 @@ Planned work is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770)
   The app is still pre-alpha in every other way.
   Rejected: keep resetting and carry the waitlist across each reset with an export and import in the admin, a compatibility path that loses everyone the one time it's forgotten.
   (#583)
-- **Data is kept, old code isn't.** A schema change migrates the rows that exist in its own migration, so code still never handles rows or flows the old code produced, and the "no compatibility shims" rule in CLAUDE.md stands.
+- **Data is kept, old code isn't.** A schema change migrates the rows that exist in its own migration, so code still never handles rows or flows the old code produced, and the "no compatibility shims" rule in [conventions.md](conventions.md) stands.
   (#583)
 - **A migration must work with the version still running during a deploy**, which overlaps the new one for a few seconds ("Deploys switch with no downtime" under "Deployment"): add before the code uses it, drop only after the code has stopped using it.
   (#583, from "Leaving pre-alpha" in the backlog)
@@ -2008,8 +2008,11 @@ Planned in #218; issues #208–#217.
 ## Planning and docs
 
 Settled when the docs were slimmed and the Roadmap issue started (#385).
-The rules that follow from them are under "Docs" and "Finding work" in CLAUDE.md.
+The rules that follow from them are under "Docs" and "Finding work" in [conventions.md](conventions.md).
 
+- **Conventions are checks first, and CLAUDE.md is only what a coding agent needs on every task.** A rule a test can check is a test (`internal/lint`, `TestSiteKeyRulesVersion`), not a sentence; the judgment calls and process that remain are in [conventions.md](conventions.md), read on demand; a package's purpose is its doc comment, not a list.
+  A blinded ablation (two real past PRs, #853 and #852, replayed three times each with the 34 KB CLAUDE.md plus docs, a 5 KB domain-only CLAUDE.md plus docs, and a 0.5 KB CLAUDE.md with no docs) scored every condition a median 10/10 on the merged PRs' own tests, the checks and a separate judge model, while the larger texts cost 15–26% more per run; the pre-registered rule (keep larger text only if it wins by 2 points) dropped both.
+  What it couldn't test: docs upkeep without the docs rule in context (with docs present, runs updated 2.2 docs each), and planning, PR and design-checkpoint process; those stay in conventions.md.
 - **The order of planned work is the Roadmap issue (#385), not a file.** Each planned issue is a sub-issue; a PR's `Closes #N` ticks it off, and implementation PRs never edit it.
   "Next up" in `todo.md` changed in 27 of 30 commits, almost always on the same few lines, so PRs built in parallel conflicted there.
 - **Work without an issue stays in a file, `docs/backlog.md`**, with the Performance watchlist.

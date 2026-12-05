@@ -1,12 +1,12 @@
 ---
 name: Planned work
-about: An issue for one PR, written for an implementer with no context from planning (see "Writing issues" in CLAUDE.md)
+about: An issue for one PR, written for an implementer with no context from planning (see "Writing issues" in docs/conventions.md)
 title: "<Area>: <what the reader, admin or app gets>"
 ---
 
 <!--
 Delete these comments as you fill the template in.
-The rules are under "Writing issues" in CLAUDE.md; the reasons for this layout are under "Planning and docs" in docs/decisions.md.
+The rules are under "Writing issues" in docs/conventions.md; the reasons for this layout are under "Planning and docs" in docs/decisions.md.
 One sentence per line, no hard wrapping.
 -->
 
@@ -71,7 +71,7 @@ and the pages and states the screenshots must show (both article layouts for any
 ## Verification
 
 <!-- How to see it working, then: -->
-Then run the checks in CLAUDE.md's "Before pushing".
+Then run the checks under "Before pushing" in docs/conventions.md.
 
 ## Notes for parallel work
 

@@ -32,7 +32,7 @@ A missing row, or one unused for 90 days (`rss.SessionIdleTimeout`; the row is d
 Logging out deletes the row and renews the token.
 A login lasts at most a year (scs's `Lifetime`).
 
-Both forms follow the field pattern in CLAUDE.md, and signup shows the name and password hints all the time.
+Both forms follow the field pattern in [conventions.md](conventions.md), and signup shows the name and password hints all the time.
 With JavaScript, their buttons show they're working while the password is hashed ("Logging in…", "Signing up…"; busy forms (`form[data-busy]`, `busy-forms.ts`)).
 The other way to make an account is `admin create-user` (`runCreateUser` in `cmd/admin`), for your local account: it reads the password from stdin and uses the same checks and `Create`; `make db/seed` runs it from `.env`, and `make db/reset` runs `db/seed` when `RSS_DEV_EMAIL` is set.
 
@@ -1184,13 +1184,13 @@ Every admin action and login is recorded in `admin_audit` (see "The admin's audi
 
 ## Adding a feature
 
-The usual path for a new page or action, following the conventions in CLAUDE.md:
+The usual path for a new page or action, following [conventions.md](conventions.md):
 
 1. **Schema:** a new migration (`make db/migrations/new name=<name>`), applied with `go run ./cmd/www migrate`.
 2. **Domain type:** add or extend a type in `internal/rss`, and a sentinel error in `errors.go` if handlers need to tell a case apart.
 3. **Repository:** a method in `internal/psql` with a DB test.
 4. **Interface:** add the method to the store interface in `internal/server/server.go` (or a new interface, a `Services` field, the compile-time check, and the wiring in `cmd/www/application.go`), and a function field to the fake in `fakes_test.go`.
-5. **Handler and route:** a method on `*Server`, registered in `router.go` (see "Code conventions" in CLAUDE.md for forms, flash messages and error pages).
+5. **Handler and route:** a method on `*Server`, registered in `router.go` (see "Code conventions" in [conventions.md](conventions.md) for forms).
 6. **Template:** a page in `internal/ui/templates`, with shared parts in `partials/`.
 7. **Tests:** handler tests with fakes for the new behavior, and DB tests for the repository method.
-8. **Docs:** see "Docs" in CLAUDE.md for which files to update.
+8. **Docs:** see "Docs" in [conventions.md](conventions.md) for which files to update.

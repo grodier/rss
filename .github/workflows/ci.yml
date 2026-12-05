@@ -66,7 +66,7 @@ jobs:
       # goose refuses two migrations with one version, which happens when two
       # PRs each add the next number and both merge. Checked on PRs and on
       # main, before anything else, so the failure says why. A PR passes only
-      # against the main it was tested with: see "Schema changes" in CLAUDE.md.
+      # against the main it was tested with: see "Schema changes" in docs/conventions.md.
       - name: migration versions unique
         run: |
           dups=$(ls migrations/*.sql | sed -E 's#^migrations/0*([0-9]+)_.*#\1#' | sort | uniq -d)

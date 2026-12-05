@@ -52,6 +52,17 @@ jobs:
             exit 1
           fi
 
+      # A public repository: commit messages carry no Claude session links
+      # (internal/lint's TestNoSessionLinks checks the files).
+      - name: no session links in commits
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags origin main
+          if git log --format=%B FETCH_HEAD..HEAD | grep -nE 'claude\.ai/code/session_|^Claude-Session:'; then
+            echo "::error::Commit messages link a Claude session; this repository is public. Reword them."
+            exit 1
+          fi
+
       # goose refuses two migrations with one version, which happens when two
       # PRs each add the next number and both merge. Checked on PRs and on
       # main, before anything else, so the failure says why. A PR passes only

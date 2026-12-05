@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/grodier/rss/internal/psql"
 	"github.com/grodier/rss/internal/psql/psqltest"
@@ -17,7 +16,7 @@ import (
 
 func TestRunCreateUser(t *testing.T) {
 	db := psqltest.NewDB(t)
-	email := fmt.Sprintf("create-user-%d@example.com", time.Now().UnixNano())
+	email := fmt.Sprintf("create-user-%d@example.com", psqltest.Unique())
 	t.Cleanup(func() {
 		if _, err := db.Exec(`DELETE FROM users WHERE email = $1`, email); err != nil {
 			t.Errorf("cleanup user: %v", err)

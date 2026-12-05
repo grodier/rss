@@ -43,7 +43,7 @@ const (
 	rareWordShare         = 0.01 // articles whose title has one of rareWords
 	// readerEntries is how many of the newest articles of the last
 	// readerEntriesWindow each seeded user has their own position for: the
-	// most a reader keeps (the trim's limit, #495).
+	// most a reader keeps (the trim's limit).
 	readerEntries       = 500
 	readerEntriesWindow = 7 * 24 * time.Hour
 	markAge             = 10 * time.Minute // how long ago each seeded user's mark was reported

@@ -432,7 +432,7 @@ type NewsletterStore interface {
 	UnfollowedNewsletters(ctx context.Context, userID string) ([]rss.Feed, error)
 
 	// RecordSignup records that the user pressed Sign up on the site's
-	// newsletter row (#902).
+	// newsletter row.
 	RecordSignup(ctx context.Context, userID, siteID string) error
 	// RecentSignups returns the user's presses of Sign up within
 	// rss.NewsletterSignupFor on sites that still have a newsletter,

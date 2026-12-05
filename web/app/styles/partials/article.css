@@ -64,7 +64,7 @@
     text-align: start;
   }
 
-  /* A clipping's page being fetched (#908): at the column's start, as the
+  /* A clipping's page being fetched: at the column's start, as the
      text it waits for will be, with a small spinner centred on the lead's
      line, which goes when clip-fetching.ts gives up. */
   .reader-status {
@@ -543,8 +543,7 @@
      shape of the network's own embed: a framed card at about its width,
      the author and the network's logo above the text, and the time and one
      link to the post below it. Set in the interface's face, so it doesn't
-     read as the article's own words. See "Posts from other networks" in
-     docs/decisions.md. */
+     read as the article's own words. */
   .article-body .social-post {
     display: flex;
     flex-direction: column;

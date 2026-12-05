@@ -77,7 +77,7 @@ func TestConfirmLink(t *testing.T) {
 		kind    Kind
 		want    string
 	}{
-		// Gmail's confirmation has a link and no code (#869), in a text body.
+		// Gmail's confirmation has a link and no code, in a text body.
 		{"gmail-forwarding.eml", GmailForwarding, "https://mail-settings.google.com/mail/vf-%5BABC123%5D-cmVhZGVy"},
 		// The first link whose text or URL looks like confirming.
 		{"confirmation.eml", Confirmation, "https://example.com/s/abc123?t=9"},
@@ -116,7 +116,7 @@ func TestToReader(t *testing.T) {
 }
 
 // A forward is trusted only from the reader's address with DMARC passing,
-// and only when it names someone else (#886's review).
+// and only when it names someone else.
 func TestManualForwardNeedsDMARC(t *testing.T) {
 	forged := load(t, "manual-forward.eml")
 	// The reader's domain has no DMARC policy, and someone else signs with

@@ -63,7 +63,7 @@
     --font-reading: "Newsreader", "Newsreader Fallback", Charter, Georgia, serif;
     --font-reading-weight: 400;
 
-    /* Motion: the guidelines are "Motion and feedback" in docs/decisions.md. */
+    /* Motion. */
     --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --ease-in: cubic-bezier(0.4, 0, 1, 1);
     --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);

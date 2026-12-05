@@ -39,8 +39,8 @@ type articleRow struct {
 	OnClippings bool
 }
 
-// clipSource is where a clipping is from (#908): the site its address
-// keys to (discovery.SiteKey) when Paper Round knows it, else its host.
+// clipSource is where a clipping is from: the site its address keys to
+// (discovery.SiteKey) when Paper Round knows it, else its host.
 type clipSource struct {
 	Site rss.Site // the known site; zero for an unknown host
 	Host string   // the article's host (rss.Article.URLHost)
@@ -82,9 +82,8 @@ func clipSiteKey(a rss.Article) string {
 }
 
 // When is the time the row's kicker shows: the article's published date,
-// else, for a clipping, when it was clipped (#908), which is also where it
-// sits in the timeline; zero for any other undated article. A page's own
-// date, which enrichment could read, is in docs/backlog.md (#909).
+// else, for a clipping, when it was clipped, which is also where it sits
+// in the timeline; zero for any other undated article.
 func (r articleRow) When() time.Time {
 	if r.Article.PublishedAt.IsZero() && r.Clip != nil {
 		return r.Article.CreatedAt
@@ -109,7 +108,7 @@ func (r articleRow) IsNewsletter() bool {
 
 // ShareURL is the link the row's Share button shares (the share-button
 // partial): the article's canonical URL, or "" for no Share, as for a
-// newsletter's article, whose links can be personal (#832).
+// newsletter's article, whose links can be personal.
 func (r articleRow) ShareURL() string {
 	if r.IsNewsletter() {
 		return ""
@@ -238,8 +237,7 @@ func fillMark(ctx context.Context, userID string, rows []articleRow,
 }
 
 // followButton is Follow for a feed (partials/discover_feed.html's
-// follow-form), in one of two kinds, by the page it's on (see "Following a
-// feed" in docs/decisions.md):
+// follow-form), in one of two kinds, by the page it's on:
 //   - On a page that manages the feed, its own and its site's (Manage),
 //     Following is a pressed button that unfollows, by way of a
 //     confirmation when the subscription has a name or tags

@@ -108,7 +108,7 @@ func adminFeedSearch(n int) string {
 
 // CountFeeds counts the feeds each filter keeps whose title, URL or site's
 // host contains q (any case; "" for every feed), by filter, in one pass over
-// the feeds (see "The admin's feed list" in docs/backlog.md).
+// the feeds.
 func (r *AdminFeedRepository) CountFeeds(ctx context.Context, q string) (map[string]int, error) {
 	keys := slices.Sorted(maps.Keys(adminFeedFilters))
 	cols := make([]string, len(keys))
@@ -137,8 +137,7 @@ func (r *AdminFeedRepository) CountFeeds(ctx context.Context, q string) (map[str
 // ListFeeds returns a page of the feeds q's filter keeps whose title, URL
 // or site's host contains q.Q (any case), in q's order, starting after the
 // feed q.After. An unknown filter or order is an error. Every filter but
-// Gone reads all the feeds (see "The admin's feed list" in
-// docs/backlog.md).
+// Gone reads all the feeds.
 func (r *AdminFeedRepository) ListFeeds(ctx context.Context, q rss.AdminFeedQuery) ([]rss.AdminFeedRow, error) {
 	filter, ok := adminFeedFilters[q.Filter]
 	if !ok {
@@ -354,7 +353,7 @@ func setDiscoverSection(ctx context.Context, tx *sql.Tx, id, sectionID string, b
 	case after.ID == "":
 		_, err = tx.ExecContext(ctx, `DELETE FROM discover_feeds WHERE feed_id = $1`, id)
 		if err == nil {
-			// Leaving the catalog makes a feed nobody follows unwanted (#708).
+			// Leaving the catalog makes a feed nobody follows unwanted.
 			err = dropUnwantedEnrichJobs(ctx, tx, []string{id})
 		}
 	default:
@@ -362,7 +361,7 @@ func setDiscoverSection(ctx context.Context, tx *sql.Tx, id, sectionID string, b
 			ON CONFLICT (feed_id) DO UPDATE SET section_id = EXCLUDED.section_id`, id, after.ID)
 		if err == nil && before.ID == "" {
 			// Entering the catalog makes a feed nobody follows wanted: queue
-			// its enrichment backlog (#708).
+			// its enrichment backlog.
 			var followed bool
 			err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM subscriptions WHERE feed_id = $1)`, id).Scan(&followed)
 			if err == nil && !followed {

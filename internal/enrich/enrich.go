@@ -209,10 +209,9 @@ func (r *Runner) observe(outcome string, start time.Time) {
 
 // attempt fetches job.URL and reads the page's metadata, and, for a
 // clipping, extracts its article from the same body: a feed's article's
-// page is never extracted (see "Clippings" in docs/decisions.md). A
-// network error, 429 or 5xx is retried (see retryAt) until the job's
-// MaxAttempts-th attempt; any other non-2xx response, or one that isn't
-// HTML, is given up.
+// page is never extracted. A network error, 429 or 5xx is retried (see
+// retryAt) until the job's MaxAttempts-th attempt; any other non-2xx
+// response, or one that isn't HTML, is given up.
 func (r *Runner) attempt(ctx context.Context, job rss.EnrichJob) result {
 	resp, err := r.Fetcher.Get(ctx, job.URL, nil)
 	if err != nil {

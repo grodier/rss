@@ -14,7 +14,7 @@ func TestAuthenticate(t *testing.T) {
 		{"fail.eml", Fail},
 		// No DMARC policy, DKIM by an email service.
 		{"pass-via.eml", PassVia},
-		// A policy of p=none that fails is dmarc=fail, not dmarc=none (#869).
+		// A policy of p=none that fails is dmarc=fail, not dmarc=none.
 		{"p-none-fail.eml", Fail},
 		// DKIM broke on the way; Google's seal recorded the original pass.
 		{"forwarded.eml", PassForwarded},

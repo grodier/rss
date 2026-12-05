@@ -89,7 +89,7 @@ func (r *InboundRepository) Store(ctx context.Context, addressID, userID string,
 
 // inboundDue is true for a received email ClaimInbound may claim: its
 // next_attempt_at, which doubles as the claim's lease, has passed. The
-// admin's inbound queue (#842) counts with it.
+// admin's inbound queue counts with it.
 const inboundDue = `next_attempt_at <= now()`
 
 // ClaimInbound takes the received email due soonest, counts the attempt and

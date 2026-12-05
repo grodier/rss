@@ -23,7 +23,7 @@
       <div class="flash">{{.}}</div>
       {{end}}
 
-      {{- /* Two sections (#908, the owner's pick): Yours, the feeds the
+      {{- /* Two sections (the owner's pick): Yours, the feeds the
            reader makes, which today is Clippings, there before the first
            clip, with Edit (its tags) once there's a feed to edit; then
            Following, the feeds they follow, with the kinds, the search and
@@ -66,7 +66,7 @@
 
       {{- /* The Newsletters kind starts with the reader's address as a
            Settings row: its label, the address and Copy (copy-field.ts), as
-           on Settings › Newsletters (#827), a hint, and Manage. */}}
+           on Settings › Newsletters, a hint, and Manage. */}}
       {{with .Address}}
       <div class="settings-action feeds-address">
         <span class="settings-stack">
@@ -81,10 +81,9 @@
       </div>
       {{end}}
 
-      {{- /* The newsletter confirmations waiting for the reader (#847), on All
+      {{- /* The newsletter confirmations waiting for the reader, on All
            and Newsletters: where newsletters live, above the search, as My
-           feeds rows whose actions sit on a line of their own (#836's
-           rule). The first few, then the rest behind a disclosure, so a
+           feeds rows whose actions sit on a line of their own. The first few, then the rest behind a disclosure, so a
            reader who signed up to several at once still sees their feeds.
            The name opens the email, where Block is. */}}
       {{if .Waiting}}
@@ -191,7 +190,7 @@
 
 {{/* waiting-row is a waiting confirmation in My feeds: its name (which
      opens the email), one sentence for its state, then Confirm (or Open it
-     again, once pressed), primary when the reader expects it (#902), and
+     again, once pressed), primary when the reader expects it, and
      Dismiss. Data: a waitingRowView. */}}
 {{define "waiting-row"}}{{with .Held}}
 <li class="feed-row waiting-row">

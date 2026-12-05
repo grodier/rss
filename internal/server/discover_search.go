@@ -13,8 +13,8 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// Discover's search (#645): the reader's feeds, their saved articles and
-// sites, by kind, in tabs. See "Feed discovery" in docs/decisions.md.
+// Discover's search: the reader's feeds, their saved articles and sites,
+// by kind, in tabs.
 const (
 	// searchTabLimit is how many results the Feeds and Saved tabs list. Each
 	// source is read with one more, to tell "50+" from 50.
@@ -27,7 +27,7 @@ const (
 // a match only elsewhere (a site, host, feed title, description or
 // excerpt) below any title match; then the reader's own things; then
 // something recent. Only the reader's own data, never other readers' ("The
-// feed most people follow" was rejected as cross-reader data, #628).
+// feed most people follow" was rejected as cross-reader data).
 const (
 	scoreTitle     = 10 // per point of the title's matchRank
 	scoreElsewhere = 5  // matched only outside the title
@@ -112,8 +112,7 @@ type searchResult struct {
 	SavedAt time.Time
 	// Following marks a feed the reader follows ("✓ Following"); Follow is
 	// a site's one feed they don't follow yet. A site with several has
-	// neither: its row opens its page to choose (nothing guesses which,
-	// #629).
+	// neither: its row opens its page to choose (nothing guesses which).
 	Following bool
 	Follow    *followButton
 	Score     int
@@ -481,10 +480,9 @@ func savedResult(a rss.SavedArticle, icon, q string, now time.Time) searchResult
 	return res
 }
 
-// Discover's suggestions (#666): while the reader types, live search
-// fetches /discover?q=… without ?scope=, which only a submit sends, and
-// gets one list of feeds to go to instead of the results. See "Feed
-// discovery" in docs/decisions.md.
+// Discover's suggestions: while the reader types, live search fetches
+// /discover?q=… without ?scope=, which only a submit sends, and gets
+// one list of feeds to go to instead of the results.
 const (
 	// suggestLimit is how many feeds the suggestions list.
 	suggestLimit = 6

@@ -132,8 +132,7 @@
     color: var(--text-2);
   }
 
-  /* What waits for the reader, under the Newsletters row's address
-     (#847), in the color Settings › Newsletters gives what an email needs. */
+  /* What waits for the reader, under the Newsletters row's address, in the color Settings › Newsletters gives what an email needs. */
   .settings-waiting {
     color: var(--accent);
   }
@@ -331,7 +330,7 @@
     margin-block-start: 1.25rem;
   }
 
-  /* /clip (#907): the article being clipped as a card, a preview of a
+  /* /clip: the article being clipped as a card, a preview of a
      page elsewhere, then what the reader can do with it. */
   .clip-body {
     padding: 1.25rem 1rem 1.5rem;
@@ -415,7 +414,7 @@
     block-size: 1.25rem;
   }
 
-  /* Settings > Newsletters (#827). */
+  /* Settings > Newsletters. */
   .settings-intro {
     padding: 1rem 1rem 1.25rem;
     color: var(--text-2);
@@ -436,7 +435,7 @@
     margin-block-start: 0.125rem;
   }
 
-  /* My feeds' Newsletters kind starts with the reader's address (#832):
+  /* My feeds' Newsletters kind starts with the reader's address:
      a Settings row like Settings › Newsletters' (the rules above), with a
      hint and Manage, under the kinds' tabs, whose rule closes it above. On
      phones Manage goes up beside the label, so the address and the hint

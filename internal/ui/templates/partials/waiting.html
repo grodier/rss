@@ -1,4 +1,4 @@
-{{/* waiting-notice is what waits for the reader (#847): a labeled frame
+{{/* waiting-notice is what waits for the reader: a labeled frame
      with a part per request, each its sentence and then its actions on a
      line of their own. On Home it holds the request to confirm their email
      address and their waiting newsletter confirmations; on Settings, the
@@ -49,7 +49,7 @@
      which records the press and goes on to the publisher's link
      (heldConfirmHandler); Open it again once pressed. It's the primary
      button when asked, until pressed: for a confirmation the reader
-     expects (#902), and on its site's page. Its name says which newsletter
+     expects, and on its site's page. Its name says which newsletter
      and where, so several in a list are told apart; the arrow isn't read.
      Data: a confirmButtonView. */}}
 {{define "confirm-button"}}{{$primary := and .Primary (not .Held.Opened)}}{{with .Held}}

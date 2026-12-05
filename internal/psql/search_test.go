@@ -251,8 +251,8 @@ func TestSearchRepository(t *testing.T) {
 		})
 
 		t.Run("profiles matched by their feeds' platform are grouped", func(t *testing.T) {
-			// Titles are stored without the platform (#728); a profile's
-			// feed often names it: "Stories by Ann on Medium".
+			// Titles are stored without the platform; a profile's feed
+			// often names it: "Stories by Ann on Medium".
 			platform := "Plat" + tok
 			host := "pf-" + tok + ".example"
 			for _, name := range []string{"ann", "bo", "cy"} {

@@ -11,9 +11,9 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// Mail held for the reader instead of their timeline (#833; "Newsletters"
-// in docs/decisions.md): held_emails rows, which SaveNewsletter makes and
-// Settings › Newsletters lists, and newsletter_blocks.
+// Mail held for the reader instead of their timeline: held_emails rows,
+// which SaveNewsletter makes and Settings › Newsletters lists, and
+// newsletter_blocks.
 
 // heldMaxListed caps how many held emails the page lists: other mail is
 // kept 30 days and inbound mail is capped per reader, so a reader seldom
@@ -173,10 +173,9 @@ func (r *NewsletterRepository) HeldEmails(ctx context.Context, userID string) ([
 	return scanHeldRows(rows)
 }
 
-// WaitingConfirmations returns userID's waiting newsletter confirmations
-// (not Gmail's forwarding confirmation, which belongs to the address's
-// setup), without their bodies, newest first, at most heldMaxListed: for My feeds' "Waiting for
-// you" and Home's notice (#847).
+// WaitingConfirmations returns userID's waiting newsletter confirmations (not Gmail's
+// forwarding confirmation, which belongs to the address's setup), without their bodies, newest
+// first, at most heldMaxListed: for My feeds' "Waiting for you" and Home's notice.
 func (r *NewsletterRepository) WaitingConfirmations(ctx context.Context, userID string) ([]rss.HeldEmail, error) {
 	rows, err := r.DB.QueryContext(ctx, `SELECT `+heldListColumns+` FROM `+heldFrom+`
 		WHERE h.kind = 'confirmation' AND `+heldLive+`

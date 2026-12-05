@@ -20,8 +20,7 @@
       {{end}}
       {{$h := .Held}}
       {{/* Read like an article, under a small kicker naming where it waits:
-           a way up, not a back link ("No back links in page heads" in
-           docs/decisions.md), as Discover's section pages have. */}}
+           a way up, not a back link, as Discover's section pages have. */}}
       <article class="reader held-email">
         <p class="head-kicker"><a href="/settings/newsletters">Newsletters</a> <span aria-hidden="true">·</span> {{if eq $h.Kind "other"}}Other mail{{else}}Waiting for you{{end}}</p>
         <p class="reader-meta held-meta">

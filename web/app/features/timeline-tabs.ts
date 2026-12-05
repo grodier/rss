@@ -1,19 +1,17 @@
 // The timeline tab row (partials/timeline_tabs.html).
 
-// Tab to tab (#521): timeline-tabs.css moves the underline from the old tab to
-// the new one and stretches it about its middle. When this script is
-// listening before the page is first drawn, it replaces that with an
-// elastic move that reaches toward the new tab: the edge in front leaves
-// first and runs ahead, the edge behind follows on a softer spring, so
-// the line stretches toward the new tab, then catches up and settles.
-// The front edge overshoots a little (at most MAX_OVERSHOOT px, however
-// far it goes) and springs back. The line thins as it stretches and
-// thickens a hair as it settles, keeping its area, with its bottom edge
-// on the row's divider. Springs reach every distance in about the same
-// time, so far moves are faster and stretch further, up to about 1.9x.
-// A deferred script can miss pagereveal (on a slow device, say), and then
-// timeline-tabs.css's move plays; the page never waits for this one. See
-// "Motion and feedback" in docs/decisions.md.
+// Tab to tab: timeline-tabs.css moves the underline from the old tab to the
+// new one and stretches it about its middle. When this script is listening
+// before the page is first drawn, it replaces that with an elastic move that
+// reaches toward the new tab: the edge in front leaves first and runs ahead,
+// the edge behind follows on a softer spring, so the line stretches toward the
+// new tab, then catches up and settles. The front edge overshoots a little (at
+// most MAX_OVERSHOOT px, however far it goes) and springs back. The line thins
+// as it stretches and thickens a hair as it settles, keeping its area, with
+// its bottom edge on the row's divider. Springs reach every distance in about
+// the same time, so far moves are faster and stretch further, up to about
+// 1.9x. A deferred script can miss pagereveal (on a slow device, say), and
+// then timeline-tabs.css's move plays; the page never waits for this one.
 const GROUP = "::view-transition-group(tab-indicator)";
 const NEW = "::view-transition-new(tab-indicator)";
 export const LEAD = { omega: 34, overshoot: 0.05 }; // rad/s; share of the distance

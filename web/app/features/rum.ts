@@ -1,13 +1,12 @@
 // Real-user metrics: one beacon per page view to POST /rum, sent when the
 // page is first hidden, with its Core Web Vitals (measured by web-vitals),
-// its loading timings and coarse context (see "Observability" in
-// docs/decisions.md). It carries no identifiers: the page's path, which the
-// server turns into its route pattern and drops, another site's referrer as
-// a host only, tag or data-* names, and the browser's names for why a Back
-// or Forward wasn't restored from the back/forward cache, never text or
-// URLs. Nothing is stored in the browser, and nothing is sent without
-// sendBeacon. A page restored from the back/forward cache is a new view,
-// sent when it's next hidden.
+// its loading timings and coarse context. It carries no identifiers: the
+// page's path, which the server turns into its route pattern and drops,
+// another site's referrer as a host only, tag or data-* names, and the
+// browser's names for why a Back or Forward wasn't restored from the
+// back/forward cache, never text or URLs. Nothing is stored in the browser,
+// and nothing is sent without sendBeacon. A page restored from the
+// back/forward cache is a new view, sent when it's next hidden.
 import { onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals";
 
 // What one view has measured so far.

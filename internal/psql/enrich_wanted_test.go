@@ -12,8 +12,7 @@ import (
 )
 
 // Enrichment jobs exist only for wanted feeds, followed or in Discover's
-// catalog (#708): these tests change what makes a feed wanted and check its
-// jobs.
+// catalog: these tests change what makes a feed wanted and check its jobs.
 
 // unwantedFeedWithArticles saves, in a feed nobody follows (so no jobs are
 // queued), 25 articles that need enrichment, n00 the oldest and n24 the

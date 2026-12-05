@@ -329,10 +329,10 @@ func TestUserPageMissing(t *testing.T) {
 }
 
 // TestUserPageHoldsNoReading checks that nothing a reader's page is given
-// could hold their reading, an email's body or a link's hash ("Admin" in
-// docs/decisions.md): its only lists are of counts, emails and links, and
-// no field anywhere in it is named for a body or a hash. A store method
-// returning reading data would need a field here to reach the page.
+// could hold their reading, an email's body or a link's hash: its only
+// lists are of counts, emails and links, and no field anywhere in it is
+// named for a body or a hash. A store method returning reading data would
+// need a field here to reach the page.
 func TestUserPageHoldsNoReading(t *testing.T) {
 	lists := map[reflect.Type]bool{
 		reflect.TypeFor[statTile]():           true,

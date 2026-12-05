@@ -2,30 +2,25 @@ import { announce } from "../../shared/lib/announce";
 import { busyDelay } from "../../shared/lib/busy-delay";
 import { localizeTimes } from "../../shared/lib/local-times";
 
-// Live search: as the reader types in form[data-live-search]'s q, fetch
-// the form's page for the query about 250 ms after the last keystroke
-// (aborting any request still in flight) and swap its
-// [data-search-results] into this page's, so what it shows updates in place.
-// It fetches the action with q alone, without the form's hidden scope,
-// which only a submit sends, so on Discover typing gets suggestions and
-// Enter the results (#666).
-// Nothing is fetched under 2 characters; emptying the box fetches the
-// no-query page at once, so Discover's sections come back as they are now
-// (without the feeds followed meanwhile). The URL follows the query, so a
-// reload or Back shows the same results, and the new container's
-// data-announce (what the query found, worded by the server: "2 feeds",
-// "No feeds") is announced in the polite live region; focus never moves. A swap also
-// removes the form's error, left from a page rendered as a 422, since the
-// new query is valid. On any failure (a non-200, a redirect to the login
-// page, a network error) the page is left as it is: submitting the form
-// still works.
-// While a request is in flight the results container is aria-busy; once
-// it has taken --delay-busy, data-busy dims the stale results and the
-// spinner (made here once, in place of the box's search icon) fades in,
-// so a fast
-// search shows nothing extra. Both clear when the results are swapped in,
-// the request fails, or the box is emptied; a keystroke that aborts a
-// request for a new one keeps them on, without restarting the delay.
+// Live search: as the reader types in form[data-live-search]'s q, fetch the form's
+// page for the query about 250 ms after the last keystroke (aborting any request
+// still in flight) and swap its [data-search-results] into this page's, so what it
+// shows updates in place. It fetches the action with q alone, without the form's
+// hidden scope, which only a submit sends, so on Discover typing gets suggestions
+// and Enter the results. Nothing is fetched under 2 characters; emptying the box
+// fetches the no-query page at once, so Discover's sections come back as they are
+// now (without the feeds followed meanwhile). The URL follows the query, so a reload
+// or Back shows the same results, and the new container's data-announce (what the
+// query found, worded by the server: "2 feeds", "No feeds") is announced in the
+// polite live region; focus never moves. A swap also removes the form's error, left
+// from a page rendered as a 422, since the new query is valid. On any failure (a
+// non-200, a redirect to the login page, a network error) the page is left as it is:
+// submitting the form still works. While a request is in flight the results
+// container is aria-busy; once it has taken --delay-busy, data-busy dims the stale
+// results and the spinner (made here once, in place of the box's search icon) fades
+// in, so a fast search shows nothing extra. Both clear when the results are swapped
+// in, the request fails, or the box is emptied; a keystroke that aborts a request
+// for a new one keeps them on, without restarting the delay.
 export function init(): void {
   const form = document.querySelector<HTMLFormElement>("form[data-live-search]");
   const input = form && form.elements.namedItem("q");

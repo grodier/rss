@@ -16,7 +16,7 @@ import (
 )
 
 // The notice of what waits for the reader, its ✕, and the confirmations
-// in My feeds and Settings (#847).
+// in My feeds and Settings.
 
 const waitingTimelineID = "11111111-1111-4111-8111-111111111112"
 

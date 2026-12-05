@@ -16,7 +16,7 @@ import (
 // Users and support: finding a reader's account and seeing what state it's
 // in, read-only. Aggregates only: a reader's page shows account facts and
 // counts, never their reads, saves, stars, tags, timelines or feeds, and
-// no one is impersonated ("Admin" in docs/decisions.md).
+// no one is impersonated.
 
 // usersPageSize is how many users the users page lists at once.
 const usersPageSize = 50

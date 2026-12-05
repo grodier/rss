@@ -33,7 +33,7 @@
         <div class="error" role="alert">{{.}}</div>
         {{end}}
         <input type="hidden" name="return_to" value="{{.Form.ReturnTo}}">
-        {{- /* Clippings can be tagged but not renamed (#907). */}}
+        {{- /* Clippings can be tagged but not renamed. */}}
         {{if not .Sub.Feed.IsClippings}}
         <div class="field">
           <label for="title">Name</label>
@@ -73,7 +73,7 @@
       {{if .Sub.Feed.IsClippings}}
       {{else if .Sub.Feed.IsNewsletter}}
       {{- /* A newsletter's Unfollow goes to its confirmation, which offers
-           to unsubscribe from it too (#835). */}}
+           to unsubscribe from it too. */}}
       <div class="danger-zone">
         <a class="btn btn-sm btn-danger-quiet" href="/feeds/{{.Sub.Feed.ID}}/unfollow?return_to=%2Ffeeds" aria-label="Unfollow {{or .Sub.Title .Sub.Feed.Title .Sub.Feed.Url}}">Unfollow</a>
         <p class="hint">Unfollowing also removes your name and tags for this newsletter, and offers to unsubscribe from it.</p>

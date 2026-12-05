@@ -40,7 +40,7 @@ func (s *Server) router() http.Handler {
 
 	// The manifest needs no session, like /static: browsers fetch it without
 	// cookies. It has its own handler because the file server would sniff
-	// its type (see "Mobile" in docs/decisions.md).
+	// its type.
 	router.Get("/manifest.webmanifest", s.manifestHandler)
 
 	// Icons need no session, like /static: they aren't private.
@@ -49,13 +49,12 @@ func (s *Server) router() http.Handler {
 	router.Get("/healthcheck", s.healthcheckHandler)
 
 	// The real-user beacon needs no session, so a beacon never loads or saves
-	// one: it carries no identifiers (see "Observability" in
-	// docs/decisions.md).
+	// one: it carries no identifiers.
 	router.Post("/rum", s.rumHandler)
 
 	// Inbound email needs no session: its caller, the mail adapter, signs
-	// each request (see "Inbound email" in docs/architecture.md). It sends
-	// no Origin or Sec-Fetch-Site, so CrossOriginProtection lets it through.
+	// each request. It sends no Origin or Sec-Fetch-Site, so
+	// CrossOriginProtection lets it through.
 	router.Post("/inbound/email", s.inboundEmailHandler)
 
 	// The policy pages need no session: they're the same for everyone.
@@ -103,8 +102,8 @@ func (s *Server) router() http.Handler {
 			r.Post("/timelines/{id}/share/new-link", s.timelineNewLinkHandler)
 			r.Post("/timeline/seen", s.timelineSeenHandler)
 			r.Get("/saved", s.savedHandler)
-			// Clippings (#907, #908): /clip shows a link, POST /clippings
-			// adds it, and /clippings lists them.
+			// Clippings: /clip shows a link, POST /clippings adds it, and
+			// /clippings lists them.
 			r.Get("/clip", s.clipHandler)
 			r.Get("/clippings", s.clippingsHandler)
 			r.Post("/clippings", s.clipCreateHandler)
@@ -143,22 +142,22 @@ func (s *Server) router() http.Handler {
 			r.Get("/settings/delete", s.settingsDeleteHandler)
 			r.Post("/settings/delete", s.settingsDeleteFormHandler)
 
-			// Newsletters (#827): a 404 for readers without them.
+			// Newsletters: a 404 for readers without them.
 			r.Group(func(r chi.Router) {
 				r.Use(s.requireFeature(rss.FeatureNewsletters))
 				r.Get("/settings/newsletters", s.settingsNewslettersHandler)
 				r.Post("/settings/newsletters/address", s.settingsNewsletterAddressHandler)
-				// Held mail and blocks (#833).
+				// Held mail and blocks.
 				r.Get("/settings/newsletters/held/{id}", s.heldEmailHandler)
 				r.Post("/settings/newsletters/held/{id}/done", s.heldDoneHandler) // Dismiss
 				r.Post("/settings/newsletters/held/{id}/confirm", s.heldConfirmHandler)
-				// Home's notice of waiting confirmations (#847).
+				// Home's notice of waiting confirmations.
 				r.Post("/settings/newsletters/notice/hide", s.hideConfirmationNoticeHandler)
 				r.Post("/settings/newsletters/held/{id}/follow", s.heldFollowHandler)
 				r.Post("/settings/newsletters/held/{id}/block", s.heldBlockHandler)
 				r.Get("/settings/newsletters/blocked", s.blockedSendersHandler)
 				r.Post("/settings/newsletters/blocked/unblock", s.unblockHandler)
-				// Sign up on a site's newsletter row (#902).
+				// Sign up on a site's newsletter row.
 				r.Post("/sites/{id}/newsletter/signup", s.newsletterSignupHandler)
 			})
 			r.Post("/confirm-email/resend", s.confirmResendHandler)

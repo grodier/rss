@@ -78,9 +78,9 @@ func (s *Server) logRequest(next http.Handler) http.Handler {
 }
 
 // recordRequest counts every request in the request metrics, by its chi
-// route pattern, never its URL, so no IDs or tokens are stored (see
-// "Observability" in docs/decisions.md). It runs right after logRequest, so
-// recovered panics and CrossOriginProtection's 403s are counted.
+// route pattern, never its URL, so no IDs or tokens are stored. It runs
+// right after logRequest, so recovered panics and CrossOriginProtection's
+// 403s are counted.
 func (s *Server) recordRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -103,7 +103,7 @@ func (s *Server) recordRequest(next http.Handler) http.Handler {
 // serverTiming sends HTML pages with a Server-Timing header giving the
 // server's time until the headers were written, so the browser can split
 // its time to first byte into server and network. It carries durations
-// only (see "Observability" in docs/decisions.md).
+// only.
 func (s *Server) serverTiming(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(&timingWriter{ResponseWriter: w, start: time.Now()}, r)
@@ -232,7 +232,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		if idle > sessionTouchInterval {
 			// Documented upkeep write on any request, GETs included: it's
 			// idempotent, changes nothing the user sees, and happens at most
-			// once a day per device (see "Overall" in docs/decisions.md).
+			// once a day per device.
 			if err := s.services.SessionService.Touch(ctx, id); err != nil {
 				s.logError(r, err)
 			}

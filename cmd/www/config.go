@@ -100,7 +100,7 @@ func defaultConfig() config {
 		},
 		importer: importerConfig{
 			// Imported feeds mostly wait on other sites, so more workers
-			// overlap the waits (#448).
+			// overlap the waits.
 			workers: 6,
 		},
 		icons: iconsConfig{

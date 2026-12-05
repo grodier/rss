@@ -12,8 +12,8 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// Newsletters in rows, on the article and feed pages, and in My feeds
-// (#832).
+// Newsletters in rows, on the article and feed pages, and in My
+// feeds.
 
 const testNewsletterID = "44444444-4444-4444-8444-444444444444"
 

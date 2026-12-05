@@ -195,8 +195,8 @@ const maxWaitlistSites = 10
 
 // followWaitlistSites follows, for the new account userID, the sites its
 // waitlist entry named (answer, split by rss.SplitSitesAnswer, the first
-// maxWaitlistSites parts), so their first Home has those sites' articles
-// (#640). Only a confident match's unambiguous feed is followed (see
+// maxWaitlistSites parts), so their first Home has those sites' articles.
+// Only a confident match's unambiguous feed is followed (see
 // SiteStore.MatchForSignup); subscribing makes a feed fetched long ago due
 // at once. It returns the flash that says what was followed, what needs a
 // choice and what wasn't found; "" for no answer, or when matching fails,

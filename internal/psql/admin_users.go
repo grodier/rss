@@ -13,8 +13,8 @@ import (
 )
 
 // AdminUserRepository reads the admin's users pages: account facts and
-// counts, never a reader's reads, saves, stars, tags, timelines or feeds
-// ("Admin" in docs/decisions.md).
+// counts, never a reader's reads, saves, stars, tags, timelines or
+// feeds.
 type AdminUserRepository struct {
 	DB *sql.DB
 }
@@ -44,8 +44,7 @@ func scanAdminUserRow(row interface{ Scan(...any) error }) (rss.AdminUserRow, er
 // ListUsers returns a page of readers, newest first, whose email or name
 // starts with q.Q (any case), starting after the row q.After. Users who
 // joined in the same second are ordered by ID, so a page's last row is the
-// next page's cursor. It reads every user (see "The admin's users list" in
-// docs/backlog.md).
+// next page's cursor. It reads every user.
 func (r *AdminUserRepository) ListUsers(ctx context.Context, q rss.AdminUserQuery) ([]rss.AdminUserRow, error) {
 	args := []any{q.Limit}
 	where := []string{"true"}

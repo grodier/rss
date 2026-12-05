@@ -1068,9 +1068,9 @@ func (s *Server) siteDiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// heldDebugFields are a held email's debug panel (#833): how it was sorted
-// and why it was held, since its raw message is deleted once processed.
-// Never its body: the page shows that.
+// heldDebugFields are a held email's debug panel: how it was sorted and
+// why it was held, since its raw message is deleted once processed. Never
+// its body: the page shows that.
 func heldDebugFields(h rss.HeldEmail) []debugField {
 	return []debugField{
 		{Name: "kind", Value: string(h.Kind)},

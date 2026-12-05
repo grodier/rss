@@ -95,7 +95,7 @@ func adminSiteSearch(n int) string {
 
 // CountSites counts the sites each filter keeps whose host or title
 // contains q (any case; "" for every site), by filter, in one pass over the
-// sites (see "The admin's site list" in docs/backlog.md).
+// sites.
 func (r *AdminFeedRepository) CountSites(ctx context.Context, q string) (map[string]int, error) {
 	keys := slices.Sorted(maps.Keys(adminSiteFilters))
 	cols := make([]string, len(keys))
@@ -125,8 +125,7 @@ func (r *AdminFeedRepository) CountSites(ctx context.Context, q string) (map[str
 // title contains q.Q (any case), in q's order, starting after the site
 // q.After, each with its feeds and subscribers counted, its icon (without
 // its data) and its lookup. An unknown filter or order is an error. Every
-// view reads all the sites (see "The admin's site list" in
-// docs/backlog.md).
+// view reads all the sites.
 func (r *AdminFeedRepository) ListSites(ctx context.Context, q rss.AdminSiteQuery) ([]rss.AdminSiteRow, error) {
 	filter, ok := adminSiteFilters[q.Filter]
 	if !ok {

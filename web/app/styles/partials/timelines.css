@@ -143,7 +143,7 @@
     }
   }
 
-  /* The rows themselves move on reorder.ts's springs (#519): the dragged row
+  /* The rows themselves move on reorder.ts's springs: the dragged row
      follows the pointer, and the others slide aside and glide into place. */
   @media (prefers-reduced-motion: no-preference) {
     .timeline-row::before {

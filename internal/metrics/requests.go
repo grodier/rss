@@ -1,7 +1,6 @@
 // Package metrics records www's request, background job and runtime metrics
 // and its recent server errors in Postgres, for the admin, and rolls up and
-// deletes old rows, the real-user views' included (see RUMBounds). See
-// "Observability" in docs/decisions.md.
+// deletes old rows, the real-user views' included (see RUMBounds).
 package metrics
 
 import (

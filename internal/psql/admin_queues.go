@@ -127,8 +127,7 @@ func (r *AdminQueuesRepository) JobsPerHour(ctx context.Context, since, now time
 }
 
 // Failures returns every failed job of queue (rss.QueueLookup, QueueImport
-// or QueueEnrich), newest first, for the page to group by error. See "The
-// admin's queues page reads every failed job" in docs/backlog.md.
+// or QueueEnrich), newest first, for the page to group by error.
 func (r *AdminQueuesRepository) Failures(ctx context.Context, queue string) ([]rss.QueueFailure, error) {
 	var stmt string
 	switch queue {

@@ -117,7 +117,7 @@
     border-block-end: 3px solid var(--brand);
   }
 
-  /* Tab to tab (#521): the underline is named, so between two tab pages
+  /* Tab to tab: the underline is named, so between two tab pages
      the browser draws it apart from the page's crossfade and moves it from
      the old tab's place and width to the new one's, here on --ease-out,
      while the line stretches about its middle as it leaves, squashes a
@@ -126,8 +126,7 @@
      toward the new tab. The old and new snapshots are the same line, so the
      new one is shown alone, stretched to the moving box rather than scaled
      with it (which would thicken it). To or from a page without the tab
-     row, the line fades with the page. See "Motion and feedback" in
-     docs/decisions.md. */
+     row, the line fades with the page. */
   @media (prefers-reduced-motion: no-preference) {
     .tab-indicator {
       view-transition-name: tab-indicator;

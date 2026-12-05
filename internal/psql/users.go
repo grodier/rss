@@ -63,7 +63,7 @@ func (r *UserRepository) Create(ctx context.Context, name, email, pw string, by 
 // account starts confirmed, since its address was confirmed joining the
 // waitlist, and email must be the invite's. The account gets the sections
 // of the invite's waitlist entry (waitlist_id), and CreateFromInvite
-// returns the entry's sites answer, for signup to follow them (#640; "" if
+// returns the entry's sites answer, for signup to follow them ("" if
 // it has none); then its waitlist entry, by that ID or the account's
 // address, is deleted.
 // rss.ErrInviteUnusable if the invite is unknown, expired, revoked or used,

@@ -235,7 +235,7 @@ func (r *Runner) observe(outcome string, start time.Time) {
 // find fetches site's home page and downloads the icons it declares, in
 // order of preference, until one is usable. A site on a shared host (a key
 // with a path) tries its own pictures first (ownPicture), since the icons
-// its page declares are the platform's (#744).
+// its page declares are the platform's.
 func (r *Runner) find(ctx context.Context, site rss.Site, current rss.SiteIcon) result {
 	page, err := r.Fetcher.Get(ctx, site.URL, nil)
 	if err != nil {

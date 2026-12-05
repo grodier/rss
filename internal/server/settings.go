@@ -32,7 +32,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		NewsletterAddress string
 		// NewsletterWaiting is the confirmations waiting for the reader
 		// not yet opened, newest first, which the row names under the
-		// address (#847).
+		// address.
 		NewsletterWaiting []rss.HeldEmail
 	}{
 		Nav:          nav,

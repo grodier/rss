@@ -153,7 +153,7 @@
   /* A way up, small, above a page's name or an article's sender: a link
      ("Discover" over a section, "Newsletters" over Blocked senders), or a
      line with one ("Newsletters · Other mail" over a held email). Not a
-     back link ("No back links in page heads" in docs/decisions.md). */
+     back link. */
   .head-kicker {
     display: block;
     inline-size: fit-content;
@@ -337,14 +337,14 @@
     }
   }
 
-  /* Page to page (#513): a cross-document view transition, the browser's
+  /* Page to page: a cross-document view transition, the browser's
      own crossfade. It blends the two pages, so whatever is the same on both
      (the nav, the head's rule, card frames) holds still and only what
      differs fades, over --duration-quick on --ease-out. Nothing is named:
      a named element is drawn from a snapshot during the transition, and a
      frosted bar's snapshot doesn't match it live. Back and Forward cut
      (back-forward.ts). Without support, or with reduced motion, navigating cuts as
-     before. See "Motion and feedback" in docs/decisions.md. */
+     before. */
   @media (prefers-reduced-motion: no-preference) {
     @view-transition {
       navigation: auto;

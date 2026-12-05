@@ -29,7 +29,7 @@ func (s *Server) recoverPanic(next http.Handler) http.Handler {
 // reader's: it shows no images from other sites, and no page of it may be
 // framed, linked to with a referrer, or kept in a cache (static files set
 // their own Cache-Control). HSTS is its own, as the reader's has no
-// includeSubDomains (see "Admin" in docs/decisions.md).
+// includeSubDomains.
 func (s *Server) commonHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

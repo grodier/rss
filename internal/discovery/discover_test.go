@@ -1114,7 +1114,7 @@ func TestDiscoverPlatformPageRefused(t *testing.T) {
 }
 
 // Platforms' alias hosts and Tumblr blogs' addresses on tumblr.com name the
-// site at its main address (#851).
+// site at its main address.
 func TestDiscoverHostAliases(t *testing.T) {
 	t.Run("a Tumblr blog's address on tumblr.com", func(t *testing.T) {
 		// The input is rewritten to the blog's host, which here redirects

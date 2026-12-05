@@ -1,6 +1,6 @@
-/* Mail held for the reader (#833): Settings › Newsletters' Waiting for you
+/* Mail held for the reader: Settings › Newsletters' Waiting for you
    and Other mail, a held email's page, and the confirmations waiting in My
-   feeds (#847). */
+   feeds. */
 @layer components {
   .held-list {
     margin: 0;
@@ -187,7 +187,7 @@
     scroll-margin-block-start: 1rem;
   }
 
-  /* A newsletter confirmation waiting in My feeds (#847): a My feeds row
+  /* A newsletter confirmation waiting in My feeds: a My feeds row
      whose actions sit on a line of their own, so its avatar stays by the
      name however tall the row grows. */
   .feed-row.waiting-row {

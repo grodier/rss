@@ -147,7 +147,6 @@ func motionOutsideOptIn(css string) []string {
 
 // Motion is opt-in: every animation, and every transition that moves
 // something, is written inside @media (prefers-reduced-motion: no-preference).
-// See "Motion and feedback" in docs/decisions.md.
 func TestMotionIsOptIn(t *testing.T) {
 	for _, name := range stylesheets(t) {
 		b, err := os.ReadFile(name)

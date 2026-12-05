@@ -13,7 +13,7 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// Sign up on a site's newsletter row, and where the sign-up stands (#902).
+// Sign up on a site's newsletter row, and where the sign-up stands.
 
 const ledgerSignupURL = "https://ledger.example/subscribe"
 

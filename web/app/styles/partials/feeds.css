@@ -11,7 +11,7 @@
     border-block-end: 1px solid var(--border);
   }
 
-  /* /clippings' "Add a link" (#908): one line, a field and its button,
+  /* /clippings' "Add a link": one line, a field and its button,
      between the page's head and its rows. */
   .add-link {
     padding: 1rem;

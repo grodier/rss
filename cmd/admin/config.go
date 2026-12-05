@@ -62,12 +62,10 @@ func defaultConfig() config {
 		port:   4001,
 		appURL: "http://localhost:8080",
 		// Resend's free tier, less a reserve for account emails like password
-		// resets (see "Waitlist and invites" in docs/decisions.md).
+		// resets.
 		mailLimits: admin.MailLimits{Daily: 100, Monthly: 3000, Reserve: 10},
 		db: dbConfig{
 			// The admin shares the database with www, on a small plan: see
-			// "A second service on the database's connections" in
-			// docs/backlog.md.
 			maxOpenConns: 3,
 			maxIdleConns: 3,
 			maxIdleTime:  15 * time.Minute,

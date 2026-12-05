@@ -16,10 +16,10 @@ import (
 	"github.com/grodier/rss/internal/rss"
 )
 
-// The endpoints pages show www's requests from its request metrics (#563):
-// the service as a whole and each route, with its latency percentiles
+// The endpoints pages show www's requests from its request metrics: the
+// service as a whole and each route, with its latency percentiles
 // estimated from the summed histogram buckets (metrics.Percentile), and
-// each route's recent server errors (#564).
+// each route's recent server errors.
 
 // endpointPeriod is one of the endpoints pages' periods.
 type endpointPeriod struct {

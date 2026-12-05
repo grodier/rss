@@ -22,7 +22,7 @@ type clipForm struct {
 	Title string `form:"title"`
 	Save  bool   `form:"save"` // "Add and save"
 	// ReturnTo is where a new clipping sends the reader back to, in place
-	// of /clip: /clippings, from its "Add a link" (#908).
+	// of /clip: /clippings, from its "Add a link".
 	ReturnTo            string `form:"return_to"`
 	validator.Validator `form:"-"`
 }
@@ -175,9 +175,9 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, httpserve.SafeReturnPath(form.ReturnTo, back), http.StatusSeeOther)
 }
 
-// clippingsHandler shows /clippings (#908): "Add a link", then the
-// reader's clippings, newest clipped first, a page at a time, each named
-// by its site. Before their first clip they have no Clippings feed
+// clippingsHandler shows /clippings: "Add a link", then the reader's
+// clippings, newest clipped first, a page at a time, each named by its
+// site. Before their first clip they have no Clippings feed
 // (ClippingStore.Feed), and the page's empty state says what it's for.
 // It's the Clippings feed's one page: /feeds/{id} redirects here.
 func (s *Server) clippingsHandler(w http.ResponseWriter, r *http.Request) {

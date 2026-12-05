@@ -385,7 +385,7 @@
     position: relative;
   }
 
-  /* The field's magnifier is its submit button (#665): it covers the icon's
+  /* The field's magnifier is its submit button: it covers the icon's
      spot at the field's start, drawn as the bare icon. It's positioned, so
      it paints over the input; live search's spinner, appended after it,
      paints over it and lets clicks through. */
@@ -518,7 +518,7 @@
     background: var(--info-bg);
   }
 
-  /* What waits for the reader (#847): a labeled frame, outlined with no
+  /* What waits for the reader: a labeled frame, outlined with no
      fill so it weighs the same in both themes, and clear of what follows
      so it doesn't read as part of the first article, or as a card. Each
      request is a part: its sentence, then its actions on a line of their

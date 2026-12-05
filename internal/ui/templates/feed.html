@@ -32,7 +32,7 @@
         {{if .Feed.IsOwned}}
         {{- /* An owned feed: nothing about fetching, since it isn't
              fetched, and no site, since its internal site has no page; a
-             newsletter (#832) says who sends it. */}}
+             newsletter says who sends it. */}}
         <h1>{{or .Name .Feed.Title .Feed.Url}}{{if .Feed.IsNewsletter}} {{template "newsletter-mark"}}{{end}}</h1>
         {{if .Name}}<p class="profile-sub">Feed title “{{or .Feed.Title .Feed.Url}}”</p>{{end}}
         <p class="facts">

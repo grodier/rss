@@ -454,7 +454,7 @@ func TestOwnedFeedOwnerDeleted(t *testing.T) {
 	}
 }
 
-// TestClippingsArePrivate is the tests above for a Clippings feed (#907):
+// TestClippingsArePrivate is the tests above for a Clippings feed:
 // nothing across readers shows it, and nobody else can open it.
 func TestClippingsArePrivate(t *testing.T) {
 	db := psqltest.NewDB(t)

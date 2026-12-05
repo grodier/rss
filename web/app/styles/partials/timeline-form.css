@@ -236,8 +236,7 @@
     accent-color: var(--accent);
   }
 
-  /* Opening and closing (#520; see "Motion and feedback" in
-     docs/decisions.md): the summary's feed list, "Or choose feeds" and
+  /* Opening and closing: the summary's feed list, "Or choose feeds" and
      "Leave out" (<details>), and "Only some"'s tags and feeds and each
      condition's setting (shown by :has() above).
 

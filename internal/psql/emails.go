@@ -13,7 +13,7 @@ import (
 
 // maxEmailsPerAddressPerHour caps the emails queued to one address in any
 // hour, whatever the flow: the backstop against using the app to flood an
-// inbox. See "Accounts" in docs/decisions.md.
+// inbox.
 const maxEmailsPerAddressPerHour = 20
 
 // EmailRepository is the outbox: emails queued by the server and sent by
@@ -148,7 +148,7 @@ func (r *EmailRepository) DeleteFinished(ctx context.Context, before time.Time) 
 
 // The admin's email page: the outbox's emails without their bodies, and
 // its actions on one, each recorded in the audit log in its own
-// transaction ("Admin" in docs/decisions.md).
+// transaction.
 
 // EmailCanceled is the error a canceled email is given up on with.
 const EmailCanceled = "canceled from the admin"

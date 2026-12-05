@@ -2,8 +2,7 @@
 // send: the link to confirm an address, the link to reset a password, and
 // the notice that an account was deleted. It only makes them: www stores a
 // link's token and queues its email with its own stores, and the admin does
-// both in one transaction with its audit entry ("Admin" in
-// docs/decisions.md).
+// both in one transaction with its audit entry.
 package accounts
 
 import (

@@ -2,7 +2,7 @@
 <article class="article-row{{if .Read}} read{{end}}" id="article-{{.Article.ID}}">
   {{- /* A clipping is named by its site, else its host (rows.go,
        clipSource), with that site's avatar, not its feed's: every clipping
-       is in Clippings (#908). */}}
+       is in Clippings. */}}
   {{if .Clip}}{{template "avatar" (avatar .Clip.AvatarID .Clip.Name .Clip.Icon)}}{{else if and .Feed.ID (not .NoAvatar)}}{{template "avatar" (feedAvatar .Feed (or .Feed.Title .Feed.Url) .Icon)}}{{end}}
   <div class="article-main">
     {{- /* The kicker: the feed, then the time and the authors, which stay on
@@ -13,7 +13,7 @@
            (rows.css, .newsletter-name). A clipping's site is too, before its
            scissors (.clip-source): the site links to its page, an unknown
            host is plain text, and the scissors link to /clippings, except
-           there (#908). */}}
+           there. */}}
       {{if .Clip}}<span class="article-feed clip-source">
         {{- if .Clip.Site.ID}}<a class="clip-source-name" href="/sites/{{.Clip.Site.ID}}">{{.Clip.Name}}</a>{{else}}<span class="clip-source-name">{{.Clip.Name}}</span>{{end}}
         {{- if not .OnClippings}} <a class="clip-mark" href="/clippings" title="In Clippings">{{template "icon-clip"}}<span class="visually-hidden">In Clippings</span></a>{{end -}}

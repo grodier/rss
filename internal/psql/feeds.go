@@ -234,7 +234,7 @@ func (r *FeedRepository) MarkGone(ctx context.Context, id string) error {
 // of feeds, for a feed whose fetch outcome scheduled param: param if the feed
 // has a subscriber, else no sooner than rss.UnfollowedRefreshInterval from
 // now. Feeds nobody follows are only fetched for Discover's catalog or a
-// refresh request, and about once a day is fresh enough for both (#632).
+// refresh request, and about once a day is fresh enough for both.
 func scheduledNext(param string) string {
 	return `CASE WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.feed_id = feeds.id) THEN ` + param +
 		` ELSE GREATEST(` + param + `, now() + interval '` + strconv.Itoa(int(rss.UnfollowedRefreshInterval.Seconds())) + ` seconds') END`

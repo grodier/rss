@@ -39,7 +39,7 @@
            nothing. */}}
       <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post" data-busy>
         {{with .Loses}}<p class="form-intro">Your {{.}} for it will be removed.</p>{{end}}
-        {{- /* A newsletter: what happens to its mail (#835). */}}
+        {{- /* A newsletter: what happens to its mail. */}}
         {{if .Sub.Feed.IsNewsletter}}
         {{if .Unsubscribe.OneClick}}
         <label class="unsubscribe-choice">

@@ -20,8 +20,8 @@ import (
 
 // The queues page shows each background queue's jobs and its failures
 // grouped by cause, and retries or deletes one failed job or a whole
-// group. Every action is audited, and a group's needs its count typed
-// ("Admin" in docs/decisions.md).
+// group. Every action is audited, and a group's needs its count
+// typed.
 
 const (
 	// maxFailureGroups is how many groups a queue lists, the largest.

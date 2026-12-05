@@ -338,8 +338,8 @@ type SiteWithFeeds struct {
 }
 
 // SiteGroup is the sites on one shared host that matched a search only
-// through their key, handle, platform or feeds, counted rather than listed
-// (#739).
+// through their key, handle, platform or feeds, counted rather than
+// listed.
 type SiteGroup struct {
 	Host  string // discovery.KeyHost of their keys: "bsky.app"
 	Count int

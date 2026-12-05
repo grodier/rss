@@ -53,8 +53,8 @@ type wayUpLink struct {
 
 // emptyState is a page with nothing to show yet, for the empty-state
 // partial: its section's icon, a lead that says what's empty, a line on
-// how things get there, and up to two actions, the first one primary
-// (#757, after #639's empty Home). An empty list that's secondary to its
+// how things get there, and up to two actions, the first one primary.
+// An empty list that's secondary to its
 // page, like a feed's posts, is a quiet line instead.
 type emptyState struct {
 	Icon    string // one of emptyStateIcons
@@ -129,8 +129,8 @@ type linkExpiredAction struct {
 
 // siteName is how a site is named wherever it's listed: its title, else its
 // key, followed for a site on a shared host by its platform ("Alice ·
-// Medium"), so a reader always sees where it is (#728). An untitled site's
-// key already says.
+// Medium"), so a reader always sees where it is. An untitled site's key
+// already says.
 func siteName(s rss.Site) string {
 	name := cmp.Or(s.Title, s.Host)
 	if p := discovery.Platform(s.Host); p != "" && name != s.Host {
@@ -197,7 +197,7 @@ func avatar(id, name, iconURL string) avatarView {
 
 // feedAvatar is a feed's avatar: its site's, except that an owned feed's
 // tint comes from the feed's own ID, since every owned feed of a kind
-// belongs to its one internal site (#832).
+// belongs to its one internal site.
 func feedAvatar(feed rss.Feed, name, iconURL string) avatarView {
 	if feed.IsOwned() {
 		return avatar(feed.ID, name, "")

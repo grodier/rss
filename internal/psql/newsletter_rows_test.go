@@ -10,7 +10,7 @@ import (
 
 // TestRowQueriesFillOwnerID checks that every query that builds article
 // rows, and My feeds' list, fills a newsletter feed's OwnerID, which the
-// rows read to show the envelope and leave out Share (#832).
+// rows read to show the envelope and leave out Share.
 func TestRowQueriesFillOwnerID(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)
@@ -85,7 +85,7 @@ func TestRowQueriesFillOwnerID(t *testing.T) {
 
 // TestListByUserOrdersNewslettersByName checks that My feeds' order puts a
 // newsletter where its own name falls among the reader's sites, not under
-// its internal site's title (#832).
+// its internal site's title.
 func TestListByUserOrdersNewslettersByName(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)

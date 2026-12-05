@@ -9,11 +9,10 @@ import (
 )
 
 // SaveNewsletter carries out d, what newsletter.Decide decided about an
-// email for userID, in one transaction (#886, #833; "Newsletters" in
-// docs/decisions.md). A decision that is already an Outcome stores nothing
-// and is returned as it is. Otherwise it first deletes the reader's expired
-// held mail (deleteExpiredHeld) and presses of Sign up
-// (deleteExpiredSignups), then the first that applies:
+// email for userID, in one transaction. A decision that is already an
+// Outcome stores nothing and is returned as it is. Otherwise it first
+// deletes the reader's expired held mail (deleteExpiredHeld) and presses of
+// Sign up (deleteExpiredSignups), then the first that applies:
 //
 //  1. The reader blocked d.Sender, and it isn't a hand-forward: nothing, as
 //     rss.OutcomeBlocked.

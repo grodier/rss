@@ -3,9 +3,8 @@ package admin
 import "github.com/grodier/rss/internal/rss"
 
 // MailLimits are the email provider's sending limits (Resend's free tier by
-// default: see "Waitlist and invites" in docs/decisions.md). Reserve emails
-// a day and a month are kept for account emails, like password resets,
-// which share the limits with invites.
+// default). Reserve emails a day and a month are kept for account emails,
+// like password resets, which share the limits with invites.
 type MailLimits struct {
 	Daily, Monthly, Reserve int
 }

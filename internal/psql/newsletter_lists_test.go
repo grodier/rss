@@ -11,8 +11,8 @@ import (
 )
 
 // The tests in this file check that lists and searches across readers leave
-// out newsletter feeds (#846). Some read whole tables (the admin's counts,
-// the picking page), so none of them is parallel.
+// out newsletter feeds. Some read whole tables (the admin's counts, the
+// picking page), so none of them is parallel.
 
 // newOwnedFeedOn makes a newsletter feed of ownerID, titled title, on
 // siteID, an ordinary web site. Mail only makes them on the newsletters'
@@ -192,7 +192,7 @@ func TestOwnedFeedsNotShared(t *testing.T) {
 	// One star covers every copy: starred through the web copy, the story
 	// shows on the starred-only timeline. (Starred through the newsletter's
 	// copy, it's left out for now, as TestOwnedFeedsNotStarredShared
-	// checks; #884 will show its public copy instead.)
+	// checks.)
 	if err := NewStarRepository(db).Star(t.Context(), owner, webArticle); err != nil {
 		t.Fatalf("Star: %v", err)
 	}

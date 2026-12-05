@@ -8,8 +8,7 @@ import (
 
 // Retention: minute rows are rolled into hourly rows once they're RollUpAfter
 // old, and real-user views into daily rows once their UTC day has been over
-// for RUMRollUpAfter, and each kind of row is deleted after its age below
-// (see "Retention" under "Observability" in docs/decisions.md).
+// for RUMRollUpAfter, and each kind of row is deleted after its age below.
 const (
 	RollUpAfter      = 2 * time.Hour
 	MinuteRetention  = 7 * 24 * time.Hour

@@ -166,8 +166,7 @@ func TestAppNav(t *testing.T) {
 			if want := []string{"/", "/saved", "/feeds", "/discover"}; !slices.Equal(hrefs, want) {
 				t.Errorf("nav links = %q, want %q", hrefs, want)
 			}
-			// Discover is the search place (#645): its icon is the
-			// magnifier.
+			// Discover is the search place: its icon is the magnifier.
 			var icon, link bytes.Buffer
 			if err := ts["timeline.html"].ExecuteTemplate(&icon, "icon-search", nil); err != nil {
 				t.Fatal(err)

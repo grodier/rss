@@ -6,7 +6,7 @@ import (
 )
 
 // SignupMatch is what one of the sites a person named on the waitlist
-// matched when they signed up (#640).
+// matched when they signed up.
 type SignupMatch struct {
 	Candidate string // as typed
 	Site      *Site  // nil when not found

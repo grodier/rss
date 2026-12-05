@@ -134,44 +134,13 @@ type manifestEntry struct {
 
 // The reading pages' budgets, gzipped: their JavaScript (the reading entry
 // and the chunks it imports) and their CSS (base.css, reading.css and the
-// entry's CSS). Each is what was last measured plus 10%: the CSS by #680,
-// whose second article layout (Headlines beside Cards, in rows.css) added
-// about 1,100 bytes, the JavaScript by the search boxes' clear button
-// (search-clear.ts, about 400 bytes, for Saved's box; #639 had brought
-// pollSelf into the reading entry for Home's "Getting the latest…", and #565
-// the real-user metrics, web-vitals and rum.ts, 3,971 bytes of it). The reading pages are where readers spend
-// their time, so growing them is a decision: raise a budget only in a PR
-// that says why in its description. The CSS budget was raised by #723's
-// contents rail (about 240 bytes) only enough to fit it, rather than to its
-// measurement plus 10%, so the next addition is weighed again, and the
-// JavaScript budget the same way by #774's read marks on opening an article
-// (initReadMarks, about 165 bytes), and by #517, whose Copy buttons on a
-// shared timeline's page share copied.ts with the reading pages: it was
-// part of save-star's chunk, and is now a chunk of its own, which costs
-// the reading pages about 190 bytes of chunk overhead and no new code.
-// #514's loading and failure states for infinite scroll raised both again
-// only enough to fit: about 550 bytes of JavaScript for the states, Try
-// again and the load's timeout, plus about 115 of chunk overhead, as
-// busy-delay.ts, which busy-forms.ts and now infinite-scroll.ts import,
-// became a chunk of its own; and about 45 bytes of CSS for the pager's
-// states. #862's kinds tabs on My feeds share timeline-tabs.ts with the
-// reading pages, which split image-fallback.ts out of its chunk: about 75
-// bytes of chunk overhead and no new code, raised only enough to fit.
-// Back to the opened article's row (infinite-scroll.ts restoring the row
-// where it was on the screen when Safari, or Chrome after 3 minutes,
-// loads the page again) raised both only enough to fit: about 355 bytes
-// of JavaScript and about 20 of CSS for the rows' scroll-margin.
-// #859's post rows (an untitled article's text as its row's link) raised
-// both only enough to fit: about 75 bytes of CSS for the post's text, and
-// 6 of JavaScript for read marks and Try again's focus finding its link.
-// #836's site newsletter raised both only enough to fit: about 600 bytes of
-// JavaScript for Copy beside the reader's address (copy-field.ts and
-// copied.ts, new to the reading pages), and about 150 of CSS for the
-// newsletter's row and the address text, moved from settings.css to
-// feeds.css.
+// entry's CSS). The reading pages are where readers spend their time, so
+// growing them is a decision: raise a budget only enough to fit the change,
+// in a PR that says why in its description, so the next addition is weighed
+// again.
 const (
-	readingJSBudget  = 15170 // 11875 measured; 13058 before #774, 13223 with it, 13413 with #517, 14076 with #514, 14099 with #862, 14454 with Back to the opened row, 14466 with #859, 14469 with Vite 8.4 (its output, not ours, grew), 15067 with #836, 15150 with #908 (clip-fetching.ts: a clipping's article page while its page is fetched), 15170 with #920 (busy-forms.ts's spinner-only buttons, for Look up)
-	readingCSSBudget = 12450 // 10378 measured; 11505 with #723, 11592 with #514, 11614 with Back to the opened row, 11689 with #859, 11760 with #831 (newsletters' inline icons and quiet footer), 11890 with #832 (the newsletter envelope, kept when a long name is cut, Reply by email and a newsletter's sender), 11950 with #833 (the head kicker, Discover's, moved to the shell so Settings › Newsletters' pages share it), 12100 with #836 (a site's newsletter row and the address text), 12210 with #847 (Home's notice of what waits: its label, a part per request with its own action line, and ✕), 12400 with #908 (a clipping's site and scissors in the kicker, /clippings' Add a link, the Clippings avatar's scissors, and an article's status while its page is fetched), 12412 with #919 (the contents rail's mark in forced colors)
+	readingJSBudget  = 15170
+	readingCSSBudget = 12450
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

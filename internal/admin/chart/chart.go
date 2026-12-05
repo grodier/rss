@@ -1,6 +1,6 @@
 // Package chart draws the admin's charts, line charts and histograms, as SVG
 // on the server, with no chart library and no script: they fit the admin's
-// CSP and work without JavaScript (see "Admin" in docs/decisions.md).
+// CSP and work without JavaScript.
 //
 // A chart stretches to its container's width at a fixed height: positions
 // across are percentages of the drawing's width and positions down are

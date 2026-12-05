@@ -1,6 +1,5 @@
 // Package render reads a service's CPU, memory, instance count and deploys
-// from Render's API, for the admin's service page (see "Observability" in
-// docs/decisions.md).
+// from Render's API, for the admin's service page.
 //
 // Its host is fixed and its service ID comes from the admin's configuration,
 // which no user influences, so it uses net/http directly rather than

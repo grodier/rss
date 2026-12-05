@@ -105,8 +105,8 @@ func TestSiteRepositoryRekey(t *testing.T) {
 	fay := addFeed(pathSite, "https://solo.example/@fay.rss", "")
 	elsewhere := addFeed(addSite("feeds.other.example"), "https://feeds.other.example/x.xml", "https://other.example/@gus")
 
-	// Alias hosts' sites (#851): a subreddit's feed on the bare alias host,
-	// a channel's feed on an alias site with a path whose main site exists,
+	// Alias hosts' sites: a subreddit's feed on the bare alias host, a
+	// channel's feed on an alias site with a path whose main site exists,
 	// and a Tumblr blog's feed on tumblr.com, beside tumblr.com's own.
 	oldReddit := addSite("old.reddit.com")
 	golang := addFeed(oldReddit, "https://old.reddit.com/r/golang/.rss", "https://old.reddit.com/r/golang/")

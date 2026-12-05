@@ -11,10 +11,10 @@ import (
 	"github.com/grodier/rss/internal/validator"
 )
 
-// A reader's page's actions, for answering support emails ("I never got
-// the confirmation", "I can't get in", "please delete my account"). Each is
+// A reader's page's actions, for answering support emails ("I never got the
+// confirmation", "I can't get in", "please delete my account"). Each is
 // recorded in the audit log by its repository method; none logs in as the
-// reader ("Admin" in docs/decisions.md).
+// reader.
 
 // alreadyConfirmedMessage is what Resend confirmation and Mark confirmed say
 // about a confirmed address.
@@ -149,8 +149,8 @@ type newslettersForm struct {
 
 // userNewslettersHandler grants the reader {id} rss.FeatureNewsletters
 // (on=true) or revokes it (on=false), recorded as user.feature_grant or
-// user.feature_revoke ("Newsletters" in docs/decisions.md). Revoking keeps
-// what they've received; doing either again changes nothing.
+// user.feature_revoke. Revoking keeps what they've received; doing either
+// again changes nothing.
 func (s *Server) userNewslettersHandler(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.userFromURL(w, r)
 	if !ok {

@@ -88,8 +88,8 @@ func TestDecideStartsFeed(t *testing.T) {
 	}{
 		{"a newsletter", load(t, "pass.eml"), true},
 		{"a manual forward", load(t, "manual-forward.eml"), true},
-		// A confirmation waits for the reader, whatever its headers: #829
-		// let one with list headers start a feed, which put it in the
+		// A confirmation waits for the reader, whatever its headers: one
+		// with list headers once started a feed, which put it in the
 		// timeline.
 		{"a confirmation with List-Unsubscribe", load(t, "confirmation.eml"), false},
 		{"a confirmation with only List-Id", withListID, false},
@@ -187,8 +187,8 @@ func TestDecideRefusedSenders(t *testing.T) {
 	own := load(t, "pass.eml")
 	own.From, own.ListID = testReader, ""
 	own.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=inbox.example; dmarc=pass header.from=inbox.example"}
-	// A forward from the reader's address that only passes as PassVia
-	// (#886's review): it's not a forward, and it's the reader's own mail.
+	// A forward from the reader's address that only passes as PassVia:
+	// it's not a forward, and it's the reader's own mail.
 	forged := load(t, "manual-forward.eml")
 	forged.ListUnsubscribe = "<https://attacker.example/u>"
 	forged.AuthenticationResults = []string{"mx.cloudflare.net; dkim=pass header.d=attacker.example header.s=s1; dmarc=none header.from=inbox.example; arc=none"}

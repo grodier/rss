@@ -62,23 +62,22 @@ npm run typecheck && npm run format:check && npm run lint && npm test
 
 ## Docs
 
-Each file has one role: decisions.md the reasons, architecture.md and features.md the mechanisms, this file the rules; link between them rather than copying.
-Docs say what code can't (reasons, flows across packages, non-obvious invariants), not strings, classes, column lists or every helper.
-One sentence per line, no hard wrapping; new list items go next to related ones.
-Update them in the same PR as the code:
+Docs hold only what code can't: reasons (decisions.md), flows that cross packages and invariants that aren't obvious (architecture.md, features.md), and these rules.
+Never restate code in them: no user-facing strings, CSS classes, helper or test names, column lists, routes or package lists; the code, its doc comments and the schema's comments are the reference.
+So most PRs change no docs; update one only when what it says stops being true:
 
 | File | Update it when |
 | --- | --- |
-| `README.md` | A flag, make target, prerequisite or setup step changes |
-| `docs/architecture.md` | A package, module, route, middleware, table, worker, rate limit or security measure is added, removed or renamed, or how components connect changes |
-| `docs/features.md` | A feature ships or its flow or entry points change |
-| `docs/error-states.md` | A user-visible failure or empty state is added, removed or changed |
+| `README.md` | A prerequisite, setup step or make target changes |
+| `docs/architecture.md` | How the process, its workers, an invariant across tables or a security measure changes |
+| `docs/features.md` | A flow across packages changes, or a feature's entry points move |
 | `docs/decisions.md` | Planning settles a question, a PR makes a choice later work must respect, or a PR deliberately changes a decision (say so in the PR) |
 | `docs/backlog.md` | Work is identified but not filed, an item gets an issue (delete it), or a performance risk is found or fixed |
 | `docs/conventions.md` | A rule changes; if a check can enforce it, write the check instead |
 
 Look-and-feel choices go in decisions.md once the owner has approved the result.
-When you rename or remove a symbol, file, route or docs section, grep the docs and code for the old name.
+One sentence per line; link between docs rather than copying.
+Code comments say why, not what or when: no issue numbers (git blame has the history) and no pointers to doc sections (`internal/lint` checks both).
 
 ## Git and PR workflow
 

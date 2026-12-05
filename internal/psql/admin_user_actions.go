@@ -13,8 +13,8 @@ import (
 )
 
 // The admin's actions on a reader's account, each recorded in the audit log
-// in its own transaction ("Admin" in docs/decisions.md). Each locks the
-// user's row first, so two actions on one account run one after the other.
+// in its own transaction. Each locks the user's row first, so two actions
+// on one account run one after the other.
 
 // lockUser locks user id's row in tx and returns its address and when it
 // was confirmed (zero if not). rss.ErrNoRecord if there's no such user.

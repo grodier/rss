@@ -9,10 +9,9 @@ import { announce } from "../../shared/lib/announce";
 // order that changed in another window, goes to /timelines, where the
 // flash says why; redirect: "manual" keeps that flash for it. The move
 // buttons stay: they're the single-pointer and keyboard way to reorder.
-// Rows glide to their places (#519; not under reduced motion): the order
+// Rows glide to their places (not under reduced motion): the order
 // changes at once and the motion is drawn on top, so a press is never
-// held up by the one before it. See "Timelines" and "Motion and
-// feedback" in docs/decisions.md.
+// held up by the one before it.
 
 // Every row moves on a critically damped spring, x(t) = (x0 + (v0 +
 // ωx0)t)e^(−ωt), from x0 px away from where it's going at v0 px/s.

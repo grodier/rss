@@ -332,6 +332,91 @@ func TestTimelineGet(t *testing.T) {
 }
 
 // Requires a migrated database; see psqltest.NewDB.
+func TestTimelineListByFeed(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewTimelineRepository(db)
+	tags := NewTagRepository(db)
+	ctx := t.Context()
+
+	user, other := newTestUser(t, db), newTestUser(t, db)
+	feeds := newTestSubscriptions(t, db, user, 3)
+	feed := feeds[0]
+	solo, mixed := mustCreateTag(t, tags, user, "Solo"), mustCreateTag(t, tags, user, "Mixed")
+	if err := tags.SetForSubscription(ctx, user, feed, []string{solo.ID, mixed.ID}, nil); err != nil {
+		t.Fatalf("SetForSubscription: %v", err)
+	}
+	if err := tags.SetForSubscription(ctx, user, feeds[1], []string{mixed.ID}, nil); err != nil {
+		t.Fatalf("SetForSubscription: %v", err)
+	}
+
+	only := mustCreateTimeline(t, repo, user, rss.Timeline{Name: "Only it", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feed}, ExcludeFeedIDs: []string{feeds[1]},
+	}})
+	if _, err := repo.Share(ctx, user, only, shareToken(t)); err != nil {
+		t.Fatalf("Share: %v", err)
+	}
+	withFeed := mustCreateTimeline(t, repo, user, rss.Timeline{Name: "With another feed", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feed, feeds[1]},
+	}})
+	withOwnTag := mustCreateTimeline(t, repo, user, rss.Timeline{Name: "With its own tag", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feed}, IncludeTagIDs: []string{solo.ID},
+	}})
+	withTag := mustCreateTimeline(t, repo, user, rss.Timeline{Name: "With a shared tag", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feed}, IncludeTagIDs: []string{mixed.ID},
+	}})
+	leftOut := mustCreateTimeline(t, repo, user, rss.Timeline{Name: "All but it", Filter: rss.TimelineFilter{
+		ExcludeFeedIDs: []string{feed},
+	}})
+	mustCreateTimeline(t, repo, user, rss.Timeline{Name: "Another feed", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feeds[1]},
+	}})
+	mustCreateTimeline(t, repo, user, rss.Timeline{Name: "Its tag only", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeTagIDs: []string{solo.ID},
+	}})
+
+	// The other reader follows the feed too, in a timeline of their own.
+	subs := NewSubscriptionRepository(db)
+	if err := subs.Subscribe(ctx, other, feed); err != nil {
+		t.Fatalf("Subscribe: %v", err)
+	}
+	mustCreateTimeline(t, repo, other, rss.Timeline{Name: "Theirs", Filter: rss.TimelineFilter{
+		OnlyIncluded: true, IncludeFeedIDs: []string{feed},
+	}})
+
+	t.Run("the timelines naming it, in tab order", func(t *testing.T) {
+		got, err := repo.ListByFeed(ctx, user, feed)
+		if err != nil {
+			t.Fatalf("ListByFeed: %v", err)
+		}
+		want := []rss.FeedTimeline{
+			{ID: only, Name: "Only it", Shared: true, OnlyFeed: true},
+			{ID: withFeed, Name: "With another feed"},
+			{ID: withOwnTag, Name: "With its own tag", OnlyFeed: true},
+			{ID: withTag, Name: "With a shared tag"},
+			{ID: leftOut, Name: "All but it", Excluded: true},
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("ListByFeed =\n%+v\nwant\n%+v", got, want)
+		}
+	})
+
+	t.Run("a feed in none has none", func(t *testing.T) {
+		got, err := repo.ListByFeed(ctx, user, feeds[2])
+		if err != nil || len(got) != 0 {
+			t.Errorf("ListByFeed = %+v, %v; want none", got, err)
+		}
+	})
+
+	t.Run("only the reader's own", func(t *testing.T) {
+		got, err := repo.ListByFeed(ctx, other, feed)
+		if err != nil || len(got) != 1 || got[0].Name != "Theirs" || !got[0].OnlyFeed {
+			t.Errorf("ListByFeed(other) = %+v, %v; want only Theirs", got, err)
+		}
+	})
+}
+
+// Requires a migrated database; see psqltest.NewDB.
 func TestTimelineUpdate(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)

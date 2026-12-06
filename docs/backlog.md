@@ -280,6 +280,10 @@ Each with when it pays off:
 
 ## Reading
 
+- [ ] **Reads that can't be lost with an article (needs planning).**
+  A read is stored on one article row but counts for every copy with its canonical URL (`markedArticleIDs`), so deleting an article has to carry its read over to a copy by hand, as `ClippingRepository.Remove` does (#910), the one delete today.
+  Keying reads on the canonical URL, or on a URL identity table, would make any future delete (pruning, an admin delete) safe without that step; saves and stars have the same shape.
+  Found by #910's review.
 - [ ] **One text helper in `internal/sanitize`.**
   `textOf` (`social.go`) and `textContent` (`sanitize.go`) both return the text under a node; keep one in `sanitize.go`.
   They differ only on a bare text node, which `textOf` returns and `textContent` doesn't, so check the post cards' callers before merging them.
@@ -612,7 +616,6 @@ The states it and later passes left open, each with how to reproduce it:
 - [ ] **O10 Malformed upload** (to reproduce: `curl` a post that isn't multipart): see H1.
 - [ ] **P3 Invalid `before` cursor** (to reproduce: `/?before=garbage`, `/feeds/{feed}?before=garbage`, `/saved?before=garbage`): see H1.
 - [ ] **P9 Save or Star fails** (to reproduce: A post for `/articles/{uuid}/save`; with JavaScript, a click on a row whose article was deleted (anything but a 204 puts the button back and submits the form normally)): changed in #775 (was "ok"), not reviewed.
-- [ ] **N1 Flash messages** (to reproduce: Any flash above (S6, E6, D5, U1, …)): `.flash` has no `role="status"`, so screen readers don't announce it, including failures (D6).
 - [ ] **N2 Required-field messages** (to reproduce: F12, E15, E22, T1, G1): two styles, with and without a final period.
 - [ ] **A1 Overview: an empty database** (to reproduce: Open `/` on a database with no accounts, feeds or queued work): changed in #575 and #610 (was #562's "Nothing here yet."), not reviewed.
 - [ ] **A15 Destructive action with an old code** (to reproduce: Open a reader's Delete account page, or submit it, over 10 minutes after the last code): changed in #590 (was code read only), not reviewed.

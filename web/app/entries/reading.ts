@@ -10,6 +10,7 @@ import * as contents from "../features/contents";
 import * as copyField from "../features/copy-field";
 import * as backForward from "../features/back-forward";
 import * as dividerDraw from "../features/divider-draw";
+import * as flash from "../features/flash";
 import * as homeFetching from "../features/home-fetching";
 import * as imageFallback from "../features/image-fallback";
 import * as infiniteScroll from "../features/infinite-scroll";
@@ -42,3 +43,4 @@ dividerDraw.init(); // before infiniteScroll, which draws the dividers it append
 infiniteScroll.init();
 homeFetching.init(); // after dividerDraw: it draws the dividers it swaps in
 pageFetching.init();
+flash.init(); // last, so nothing set up after it moves focus

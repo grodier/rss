@@ -102,11 +102,13 @@ func (s *Server) router() http.Handler {
 			r.Post("/timelines/{id}/share/new-link", s.timelineNewLinkHandler)
 			r.Post("/timeline/seen", s.timelineSeenHandler)
 			r.Get("/saved", s.savedHandler)
-			// Clippings: /clip shows a link, POST /clippings adds it, and
-			// /clippings lists them.
+			// Clippings: /clip shows a link, POST /clippings adds it,
+			// /clippings lists them, and an article page removes one.
 			r.Get("/clip", s.clipHandler)
 			r.Get("/clippings", s.clippingsHandler)
 			r.Post("/clippings", s.clipCreateHandler)
+			r.Get("/articles/{id}/remove", s.clippingRemoveConfirmHandler)
+			r.Post("/articles/{id}/remove", s.clippingRemoveHandler)
 			r.Get("/articles/{id}", s.articleHandler)
 			r.Post("/articles/{id}/read", s.articleReadHandler)
 			r.Post("/articles/{id}/image-failed", s.articleImageFailedHandler) // a beacon from image-fallback.ts

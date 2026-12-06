@@ -199,9 +199,7 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		data.ShareURL = article.CanonicalURL
 	}
 	if feed.IsClippings() {
-		row := []articleRow{{Article: article, Feed: feed}}
-		s.fillSources(r, row)
-		data.Clip = row[0].Clip
+		data.Clip = s.clipSourceOf(r, article, feed)
 		if body.HTML == "" && article.PageDescription == "" {
 			// Decoration: on an error, the page says it couldn't get the
 			// text, which a reload corrects.

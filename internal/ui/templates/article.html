@@ -15,7 +15,7 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <article class="reader">
         {{- /* A clipping names its site as its row does (article_row.html):
              a known site's name links to its page, a host is plain text,
@@ -153,6 +153,16 @@
           {{- end}}
           <a class="btn btn-truncate{{if or .FullFailed (and .Clip (not .Body) (not .Article.PageDescription) (not .Fetching))}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a>
         </div>
+        {{end}}
+        {{- /* The reader's own clipping can be removed: a quiet button
+             after everything else, as Edit subscription's Unfollow. A
+             saved or starred one goes to a confirmation first
+             (clippingRemoveHandler). data-busy: a second press would
+             find it gone, a 404. */}}
+        {{if .Clip}}
+        <form class="reader-remove" action="/articles/{{.Article.ID}}/remove" method="post" data-busy>
+          <button class="btn-sm btn-danger-quiet" type="submit" data-busy-label="Removing…"><span data-busy-text>Remove from Clippings</span></button>
+        </form>
         {{end}}
       </article>
     </main>

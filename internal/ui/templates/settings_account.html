@@ -13,16 +13,14 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Account</h1>
       </header>
 
       {{with .Notice}}{{template "waiting-notice" .}}{{end}}
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       <ul class="settings-list" role="list">
         <li>

@@ -34,6 +34,33 @@
     background: var(--bg);
   }
 
+  /* Skip to content (partials/nav.html): out of the grid, and clipped
+     away until Tab reaches it, then over the rail's top corner, above the
+     sticky heads and the phone's top bar. */
+  .skip-link {
+    position: fixed;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 30;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .skip-link:not(:focus) {
+    clip-path: inset(50%);
+  }
+
+  /* <main> takes focus from Skip to content only to start Tab from there;
+     it isn't a control, so it has no ring. */
+  main:focus-visible {
+    outline: none;
+  }
+
   .brand {
     display: flex;
     align-items: center;

@@ -139,8 +139,8 @@ type manifestEntry struct {
 // in a PR that says why in its description, so the next addition is weighed
 // again.
 const (
-	readingJSBudget  = 15170
-	readingCSSBudget = 12450
+	readingJSBudget  = 15470
+	readingCSSBudget = 12480
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

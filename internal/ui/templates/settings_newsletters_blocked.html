@@ -13,7 +13,7 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       {{/* "Newsletters" is a small link above the name, as on Discover's
            section pages, not a back link. */}}
       <header class="page-head">
@@ -23,9 +23,7 @@
         </div>
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       <p class="settings-intro">Mail from these senders never reaches you. Newsletters you unfollowed are listed too, so you can undo either here.</p>
 

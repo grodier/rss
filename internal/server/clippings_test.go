@@ -229,7 +229,7 @@ func TestClipHandler(t *testing.T) {
 		}
 		body := rr.Body.String()
 		assertContains(t, body,
-			`<div class="flash">Added to Clippings.</div>`,
+			`<div class="flash" role="status" data-flash>Added to Clippings.</div>`,
 			"This is in your Clippings.",
 			`<a class="btn btn-primary" href="/articles/art-1">Open it</a>`,
 			`<a class="btn" href="https://www.example.com/some-article">Back to example.com</a>`,
@@ -545,7 +545,7 @@ func TestClippingsPage(t *testing.T) {
 			t.Errorf("ListByFeed calls = %v, want %v", listed, want)
 		}
 		assertContains(t, body,
-			`<div class="flash">Added to Clippings.</div>`,
+			`<div class="flash" role="status" data-flash>Added to Clippings.</div>`,
 			`href="/feeds/`+testFeedID+`/edit?return_to=/clippings"`,
 			`<a class="clip-source-name" href="/sites/`+testSiteID+`">Known Site</a>`,
 			`<span class="clip-source-name">unknown.example</span>`,

@@ -15,7 +15,7 @@
 
     {{/* Everything from the fetched page is untrusted: it is only ever
          shown as escaped text. */}}
-    <main class="column inspect">
+    <main class="column inspect" id="main" tabindex="-1">
       <section class="inspect-head">
         <h1>Inspect page</h1>
         <p>{{.Article.DisplayTitle}} · <a href="/articles/{{.Article.ID}}">Back to the article</a></p>

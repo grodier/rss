@@ -1632,6 +1632,11 @@ Each piece's look (its timing, curve and effect) is recorded here once the owner
 - **No backend changes in this batch**, so it's all quick wins.
   Making navigation itself faster (prefetching, the back-forward cache) needs server work, so it's planned separately ("Instant navigation" in backlog.md).
 - **Two issues are experiments** (#524, the card growing into the article page, and #525, images fading in): built to be seen, then kept or closed as not planned.
+- **A flash takes focus when its page loads**, so screen readers read it: it's a status, but it arrives with a whole page after a post's redirect, and a live region already on a page when it loads isn't reliably announced.
+  This is GOV.UK's pattern for its success banner; the flash shows no ring and doesn't scroll, so only Tab starting after it is visible, as from a skip link.
+  Where the page already put the reader somewhere (a field with autofocus, or the row its URL's fragment names), focus stays and the flash is said in the live region instead.
+  Every flash is a status, not an alert: flashes are plain text, and none is an error of its own kind.
+  Rejected: only a live region (announced unreliably at load, so the flash is often never heard), and filling a live region after load (better, but still lost when a screen reader starts reading the new page).
 - **No framework for page transitions** (Turbo, htmx): cross-document view transitions are CSS, with `app.js` only skipping them on Back and Forward (#513) and shaping the tab underline's move when it's in time (#521), and every page keeps working without JavaScript.
 - **Not taken**, each for its reason:
   - Toasts that dismiss themselves: easy to miss, and a time limit on reading them fails WCAG 2.2.1; flash messages stay until the next page.

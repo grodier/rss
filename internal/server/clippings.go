@@ -31,7 +31,9 @@ type clipForm struct {
 const (
 	clipInvalidMessage = "Enter a web address, like https://example.com/article."
 	clipAppLinkMessage = "That's a Paper Round link. Clip the article's own address instead."
-	clipLimitMessage   = "You've clipped a lot in the last few minutes. Try again in a little while."
+	// pageFetchLimitMessage is pageFetchLimiter's refusal, which clipping
+	// and Load full article share.
+	pageFetchLimitMessage = "You've clipped or loaded a lot of articles in the last few minutes. Try again in a little while."
 )
 
 // clipData is clip.html's data. With no Clip, the page is the form with an
@@ -147,7 +149,7 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := s.authenticatedUserID(r)
 	if ok, retryAfter := s.pageFetchLimiter.AllowWithRetry(userID); !ok {
 		ratelimit.SetRetryAfter(w, retryAfter)
-		data.Form.AddNonFieldError(clipLimitMessage)
+		data.Form.AddNonFieldError(pageFetchLimitMessage)
 		data.Clip = newClipView(u, form.Title)
 		s.renderClip(w, r, http.StatusTooManyRequests, data)
 		return

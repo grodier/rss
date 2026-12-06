@@ -86,7 +86,7 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	loadFull := full.State == rss.FullArticleNone && !feed.IsOwned() && article.URL != "" && summaryOnly(raw)
+	loadFull := full.State == rss.FullArticleNone && !feed.IsOwned() && article.URL != "" && summaryOnly(article, raw)
 	if full.State == rss.FullArticleLoaded {
 		raw = full.Content
 	}
@@ -225,11 +225,13 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 // 350 characters, and an article rarely fits in one paragraph.
 const summaryLen = 500
 
-// summaryOnly reports whether an article's HTML from its feed, raw (its
-// content, else its summary), looks like a summary rather than the whole
-// article: none, or under summaryLen characters of text.
-func summaryOnly(raw string) bool {
-	return utf8.RuneCountInString(feedparse.HTMLToText(raw)) < summaryLen
+// summaryOnly reports whether an article looks like its feed sent only a
+// summary of it, raw being its HTML from the feed (its content, else its
+// summary): none, or under summaryLen characters of text. A post (no title
+// in its feed, as on social sites) is short because it's whole, and an
+// episode's (audio or video) text is its show notes, so neither does.
+func summaryOnly(a rss.Article, raw string) bool {
+	return !a.Untitled() && a.MediaType == "" && utf8.RuneCountInString(feedparse.HTMLToText(raw)) < summaryLen
 }
 
 // articleLoadFullHandler asks for the article's full text, extracted from
@@ -268,7 +270,7 @@ func (s *Server) articleLoadFullHandler(w http.ResponseWriter, r *http.Request) 
 
 	if ok, retryAfter := s.pageFetchLimiter.AllowWithRetry(userID); !ok {
 		ratelimit.SetRetryAfter(w, retryAfter)
-		s.errorHTML(w, r, http.StatusTooManyRequests, "Too many requests", "You've loaded a lot of articles in the last few minutes. Try again in a little while.")
+		s.errorHTML(w, r, http.StatusTooManyRequests, "Too many requests", pageFetchLimitMessage)
 		return
 	}
 	if err := s.services.ArticleService.LoadFullArticle(r.Context(), article.ID); err != nil {

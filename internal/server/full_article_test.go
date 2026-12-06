@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,20 +17,25 @@ import (
 )
 
 func TestSummaryOnly(t *testing.T) {
+	titled := rss.Article{Title: "T"}
+	short := "<p>A short summary of the article, as many feeds send. <a href=\"/a\">Continue reading</a></p>"
 	for _, tt := range []struct {
-		name string
-		raw  string
-		want bool
+		name    string
+		article rss.Article
+		raw     string
+		want    bool
 	}{
-		{"nothing", "", true},
-		{"a summary", "<p>A short summary of the article, as many feeds send. <a href=\"/a\">Continue reading</a></p>", true},
-		{"tags don't count", "<p>" + strings.Repeat("<b></b>", 200) + "Short.</p>", true},
-		{"just under", strings.Repeat("é", summaryLen-1), true},
-		{"the whole article", "<p>" + strings.Repeat("word ", summaryLen/5+1) + "</p>", false},
+		{"nothing", titled, "", true},
+		{"a summary", titled, short, true},
+		{"tags don't count", titled, "<p>" + strings.Repeat("<b></b>", 200) + "Short.</p>", true},
+		{"just under", titled, strings.Repeat("é", summaryLen-1), true},
+		{"the whole article", titled, "<p>" + strings.Repeat("word ", summaryLen/5+1) + "</p>", false},
+		{"a post", rss.Article{}, short, false},
+		{"an episode", rss.Article{Title: "T", MediaType: "audio/mpeg"}, short, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := summaryOnly(tt.raw); got != tt.want {
-				t.Errorf("summaryOnly(%q) = %v, want %v", tt.raw, got, tt.want)
+			if got := summaryOnly(tt.article, tt.raw); got != tt.want {
+				t.Errorf("summaryOnly(%+v, %q) = %v, want %v", tt.article, tt.raw, got, tt.want)
 			}
 		})
 	}
@@ -173,7 +179,7 @@ func TestArticleLoadFullHandler(t *testing.T) {
 
 	// Asked for before, it isn't queued again, nor counted.
 	for _, state := range []rss.FullArticleState{rss.FullArticleFetching, rss.FullArticleFailed, rss.FullArticleLoaded} {
-		t.Run("already", func(t *testing.T) {
+		t.Run(fmt.Sprintf("already, state %d", state), func(t *testing.T) {
 			var calls int
 			s := loadFullServer(t, article, rss.FullArticle{State: state}, &calls, nil)
 			s.pageFetchLimiter = ratelimit.New(0, time.Hour)
@@ -216,7 +222,7 @@ func TestArticleLoadFullHandler(t *testing.T) {
 		if rr.Header().Get("Retry-After") == "" {
 			t.Error("no Retry-After")
 		}
-		assertContains(t, rr.Body.String(), "You&#39;ve loaded a lot of articles")
+		assertContains(t, rr.Body.String(), "You&#39;ve clipped or loaded a lot of articles")
 		if calls != 1 {
 			t.Errorf("LoadFullArticle calls = %d, want 1", calls)
 		}

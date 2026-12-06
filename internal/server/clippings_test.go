@@ -356,7 +356,7 @@ func TestClipCreateHandler(t *testing.T) {
 			t.Error("no Retry-After header")
 		}
 		assertContains(t, rr.Body.String(),
-			`<div class="error" role="alert">You&#39;ve clipped a lot in the last few minutes. Try again in a little while.</div>`,
+			`<div class="error" role="alert">You&#39;ve clipped or loaded a lot of articles in the last few minutes. Try again in a little while.</div>`,
 			`<input type="hidden" name="url" value="`+address+`">`,
 			`<p class="clip-title">Some article</p>`,
 		)

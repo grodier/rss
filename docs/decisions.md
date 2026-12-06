@@ -1815,6 +1815,9 @@ In these flows, trade-offs favor the user's experience.
   No "Remember me" checkbox: it asks a question most people ignore, and logs out everyone who didn't tick it.
   Logout deletes this device's row and only that one; changing or resetting your password deletes the others, and so does logging out other devices in Settings (#263).
   A list of devices comes later.
+- **Log in says why the reader is there, and brings them back**: one message for a login-only page opened while logged out, another when this device's session has just ended (its row gone or idle), as only that case surprises.
+  A post that finds the session ended returns, after login, to the page it was sent from (its same-origin Referer), never to the post itself: replaying it would act without the reader seeing it, and the post's URL often has no GET; what was typed is lost, which 90 days without use makes rare.
+  `/` just after a session ended goes to Log in too, once, rather than the landing page: that reader came for their timeline.
 - **No password confirmation field** (#257).
   A show/hide toggle (JavaScript) catches typos instead, and reset covers the rest.
 - **Passwords: 8 to 256 characters, not a common password, not your email** (#256), normalized to NFKC.

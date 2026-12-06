@@ -142,15 +142,34 @@ func (w *timingWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }
 
+// redirectToLogin sends a logged-out reader to the login page, with a flash
+// that says why, and remembers where to bring them back after login
+// (popReturnTo): a GET's own page, or for a post the page of this site it
+// was sent from, never the post itself, as replaying it as a GET would give
+// a 405. A script's request records neither, as it doesn't show the login
+// page: when it fails, the script falls back to a navigation or a normal
+// submit, which does.
+func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
+	if !scripted(r) {
+		ctx := r.Context()
+		returnTo := r.URL.RequestURI()
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			returnTo = refererPath(r)
+		}
+		s.sessionManager.Put(ctx, "returnTo", returnTo)
+		flash := "Log in to continue."
+		if s.sessionManager.PopBool(ctx, "sessionEnded") {
+			flash = "You were logged out. Log in again to continue."
+		}
+		s.sessionManager.Put(ctx, "flash", flash)
+	}
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
 func (s *Server) requireAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.isAuthenticated(r) {
-			// Remembered for popReturnTo after login. Other methods aren't:
-			// replaying one as a GET would give a 405.
-			if r.Method == http.MethodGet || r.Method == http.MethodHead {
-				s.sessionManager.Put(r.Context(), "returnTo", r.URL.RequestURI())
-			}
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			s.redirectToLogin(w, r)
 			return
 		}
 
@@ -211,7 +230,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 
 		sess, err := s.services.SessionService.Get(ctx, id)
 		if errors.Is(err, rss.ErrNoRecord) {
-			s.sessionManager.Remove(ctx, "sessionID")
+			s.endSession(ctx)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -225,7 +244,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			if err := s.services.SessionService.Delete(ctx, id); err != nil {
 				s.logError(r, err)
 			}
-			s.sessionManager.Remove(ctx, "sessionID")
+			s.endSession(ctx)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -242,4 +261,13 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, authenticatedSessionContextKey, sess)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// endSession forgets a session that was logged out elsewhere or went idle,
+// and notes that it ended, for the login page's flash (redirectToLogin) and
+// for / to send the reader to log in rather than to the landing page. The
+// note is forgotten at the next login (startSession).
+func (s *Server) endSession(ctx context.Context) {
+	s.sessionManager.Remove(ctx, "sessionID")
+	s.sessionManager.Put(ctx, "sessionEnded", true)
 }

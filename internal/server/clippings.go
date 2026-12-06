@@ -251,3 +251,125 @@ func (s *Server) renderClip(w http.ResponseWriter, r *http.Request, status int, 
 		s.serverErrorHTML(w, r, err)
 	}
 }
+
+// clippingRemovedFlash is the flash after removing a clipping.
+const clippingRemovedFlash = "Removed from Clippings."
+
+// clippingRemoveForm is what the article page's "Remove from Clippings"
+// and the confirmation's Remove post.
+type clippingRemoveForm struct {
+	// Confirm is set by the confirmation, which already says what's lost.
+	Confirm bool `form:"confirm"`
+}
+
+// visibleClipping is visibleArticle for the reader's own clippings: any
+// other article is a 404, as is another reader's clipping, which
+// visibleArticle already refuses. If ok is false it has already written
+// the response.
+func (s *Server) visibleClipping(w http.ResponseWriter, r *http.Request) (article rss.Article, feed rss.Feed, ok bool) {
+	article, ok = s.visibleArticle(w, r)
+	if !ok {
+		return rss.Article{}, rss.Feed{}, false
+	}
+	userID, _ := s.authenticatedUserID(r)
+	feed, err := s.services.FeedService.GetVisible(r.Context(), userID, article.FeedID)
+	switch {
+	case errors.Is(err, rss.ErrNoRecord) || (err == nil && !feed.IsClippings()):
+		s.notFoundResponse(w, r)
+		return rss.Article{}, rss.Feed{}, false
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return rss.Article{}, rss.Feed{}, false
+	}
+	return article, feed, true
+}
+
+// clippingRemoveHandler deletes one of the reader's clippings, and with it
+// their read, save and star of it, then sends them to /clippings with a
+// flash. A clipping that's saved or starred goes to the confirmation
+// (clippingRemoveConfirmHandler) first, unless the form is that
+// confirmation's (confirm=true), as Unfollow does.
+func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
+	article, _, ok := s.visibleClipping(w, r)
+	if !ok {
+		return
+	}
+	var form clippingRemoveForm
+	if err := s.decodePostForm(w, r, &form); err != nil {
+		s.formErrorResponse(w, r, err)
+		return
+	}
+
+	userID, _ := s.authenticatedUserID(r)
+	if !form.Confirm {
+		saved, starred, err := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
+		if err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		if saved || starred {
+			http.Redirect(w, r, "/articles/"+article.ID+"/remove", http.StatusSeeOther)
+			return
+		}
+	}
+	if err := s.services.ClippingService.Remove(r.Context(), userID, article.ID); err != nil {
+		if errors.Is(err, rss.ErrNoRecord) { // removed since, in another tab
+			s.notFoundResponse(w, r)
+		} else {
+			s.serverErrorHTML(w, r, err)
+		}
+		return
+	}
+	s.sessionManager.Put(r.Context(), "flash", clippingRemovedFlash)
+	http.Redirect(w, r, "/clippings", http.StatusSeeOther)
+}
+
+// clippingRemoveConfirmHandler is the confirmation before removing a
+// clipping that's saved or starred: the clipping, what else goes with it,
+// then Remove, which posts to clippingRemoveHandler with confirm=true, and
+// Cancel, back to the article. It writes nothing.
+func (s *Server) clippingRemoveConfirmHandler(w http.ResponseWriter, r *http.Request) {
+	article, feed, ok := s.visibleClipping(w, r)
+	if !ok {
+		return
+	}
+	userID, _ := s.authenticatedUserID(r)
+	saved, starred, err := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	row := []articleRow{{Article: article, Feed: feed}}
+	s.fillSources(r, row)
+
+	data := struct {
+		Nav     navData
+		Article rss.Article
+		Clip    *clipSource
+		Loses   string // removeLoses
+	}{
+		Nav:     s.nav(r, "feeds"),
+		Article: article,
+		Clip:    row[0].Clip,
+		Loses:   removeLoses(saved, starred),
+	}
+	if err := s.renderHTML(w, http.StatusOK, "clipping_remove.html", data); err != nil {
+		s.serverErrorHTML(w, r, err)
+	}
+}
+
+// removeLoses is the confirmation's line for what else removing a
+// clipping takes away, or "" for nothing (unsaved and unstarred since, in
+// another tab).
+func removeLoses(saved, starred bool) string {
+	const after = " Removing it removes it from there too."
+	switch {
+	case saved && starred:
+		return "It's also saved and starred." + after
+	case saved:
+		return "It's also in Saved." + after
+	case starred:
+		return "It's also starred." + after
+	}
+	return ""
+}

@@ -134,10 +134,13 @@ Adding makes the reader's Clippings feed and subscription on the first clip, the
 Enrichment fetches the page, takes its title and image, and for a clipping only extracts the article with readability as its content; a page with no article keeps its description and link.
 Until then its article page says it's being fetched and polls itself.
 A clipping is named by the site its address keys to, not by Clippings; the Clippings feed can't be unfollowed or renamed, and its feed page redirects to `/clippings`.
+A clipping's article page can remove it ("Remove from Clippings", `POST /articles/{id}/remove`), which deletes the article and, by cascade, the reader's save and star of it, its timeline entry and its enrichment job; one that's saved or starred goes to a confirmation (`GET /articles/{id}/remove`) first.
+Only a save or star on the clipping itself counts (`ClippingRepository.Marks`): one made on a copy in another feed stays with that copy.
+Its read moves to a copy in a feed, if there is one, since a read counts for every copy.
 
 **Start at:**
 1. `internal/server/clippings.go`.
-2. `internal/psql/clippings.go` (`Add`, `Find`) and `savePlacedArticles` in `articles.go`.
+2. `internal/psql/clippings.go` (`Add`, `Find`, `Remove`) and `savePlacedArticles` in `articles.go`.
 3. `SavePage` in `internal/psql/enrich.go` and `internal/enrich/extract.go`.
 4. A clipping's source: `clipSource` and `fillSources` in `internal/server/rows.go`.
 

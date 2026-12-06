@@ -1841,7 +1841,8 @@ In these flows, trade-offs favor the user's experience.
   About 20 emails to one address an hour: a backstop under each flow's own limit, so nobody can use the app to flood an inbox.
   It's a count before the insert, so simultaneous requests can slightly exceed it (#260); a backstop doesn't need a per-address lock.
   A page that sends a link says so when the cap stopped it, rather than that it was sent: someone locked out who waits for a reset that never comes has no way on.
-  This reveals nothing about which addresses have accounts that "Helpful errors" doesn't already, since a reset only reaches the outbox for an address with an account.
+  This reveals nothing about which addresses have accounts that "Helpful errors" doesn't already: a reset only reaches the outbox for an address with an account, and the waitlist only for one without (the other pages that send a link need a login).
+  Joining the waitlist replaces the entry's link, so there it says to join again in an hour rather than to look for an earlier email.
   On shutdown the mail runner finishes the send in flight instead of aborting it (#260): an aborted send can still be delivered, then sent again on the retry, and it delays the email by the lease.
 - **`rss.georgerodier.com` served the app and sent its email** (#254) until the move to the app's own domain (#389).
   A subdomain keeps the email provider's records away from the personal mail on `georgerodier.com`.

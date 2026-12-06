@@ -98,7 +98,7 @@
       {{/* Looking for more feeds is rare, so it's a quiet line at the
            foot rather than a button by the list. */}}
       {{if or .CanRecheck (not .LastChecked.IsZero)}}
-      <div class="site-recheck">
+      <div class="site-recheck" id="site-recheck">
         {{if not .LastChecked.IsZero}}<p>Feeds last checked {{template "local-time" .LastChecked}}.</p>{{end}}
         {{if .CanRecheck}}
         <form action="/lookups" method="post" data-busy>

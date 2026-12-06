@@ -160,7 +160,7 @@
               {{if not .Feed.GoneAt.IsZero}}
               <p class="fetch-error">This feed no longer exists.</p>
               {{else if ge .Feed.ConsecutiveFailures $.FailingThreshold}}
-              <p class="fetch-error">This feed is failing to update.</p>
+              <p class="fetch-error">This feed is failing to update.{{with fetchProblem .Feed.FetchProblem}} {{.}}{{end}}</p>
               {{end}}
             </div>
             <a class="row-icon-btn" href="/feeds/{{.Feed.ID}}/edit?return_to={{$.ReturnTo}}" aria-label="Edit {{$name}}" title="Edit">{{template "icon-edit"}}</a>

@@ -517,8 +517,11 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		Next           string
 		Follow         followButton // posted as a plain form: Edit shows only while following
 		RefreshPending bool
-		Flash          string
-		Debug          []debugField
+		// FailingThreshold is the failures in a row after which the page
+		// suggests looking for a replacement feed.
+		FailingThreshold int
+		Flash            string
+		Debug            []debugField
 	}{
 		Nav:    s.nav(r, ""),
 		Feed:   feed,
@@ -531,9 +534,10 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 			FeedID: feed.ID, Label: cmp.Or(sub.Title, feedLabel(feed)), ReturnTo: "/feeds/" + feed.ID,
 			Following: subscribed, Manage: true, Reload: true,
 		},
-		RefreshPending: pending,
-		Flash:          flash,
-		Debug:          debug,
+		RefreshPending:   pending,
+		FailingThreshold: failingThreshold,
+		Flash:            flash,
+		Debug:            debug,
 	}
 	if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
@@ -1019,6 +1023,26 @@ func feedLabel(feed rss.Feed) string {
 		return feed.Title
 	}
 	return feed.Url
+}
+
+// fetchProblem says why a feed's last fetch failed, for readers: a
+// sentence, or "" for no problem.
+func fetchProblem(p rss.FetchProblem) string {
+	switch p {
+	case rss.FetchUnreachable:
+		return "The site couldn't be reached."
+	case rss.FetchTimeout:
+		return "The site took too long to answer."
+	case rss.FetchNotFound:
+		return "The site says the feed's address is “not found”."
+	case rss.FetchForbidden:
+		return "The site refused us access to the feed."
+	case rss.FetchError:
+		return "The site answered with an error."
+	case rss.FetchNotFeed:
+		return "The feed's address no longer returns a feed."
+	}
+	return ""
 }
 
 // postingRate describes a feed's posting rate for people.

@@ -885,7 +885,8 @@ func enrichCandidates(articles []rss.Article, positions []time.Time, prevFetched
 
 // saveArticles upserts articles for feedID by (feed_id, external_id) and
 // records a successful fetch of the feed: sets last_fetched_at and
-// last_attempt_at to now() and clears last_error and consecutive_failures.
+// last_attempt_at to now() and clears last_error, fetch_problem and
+// consecutive_failures.
 // A new article's timeline_at and backlog are set on insert (see timelineAt
 // and isBacklog) and never change. A newly inserted article that
 // needsEnrichment and is among enrichCandidates (only for a wanted feed:
@@ -1045,7 +1046,7 @@ func savePlacedArticles(ctx context.Context, q querier, feedID string, articles 
 
 	// posts_per_week is recomputed after the inserts so it counts them.
 	feedStmt := `UPDATE feeds SET last_fetched_at = now(), last_attempt_at = now(),
-			last_error = '', consecutive_failures = 0, posts_per_week = ` + postsPerWeek + `
+			last_error = '', fetch_problem = '', consecutive_failures = 0, posts_per_week = ` + postsPerWeek + `
 		WHERE id = $1`
 	if _, err := q.ExecContext(ctx, feedStmt, feedID); err != nil {
 		return rss.FetchResult{}, err

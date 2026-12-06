@@ -266,6 +266,10 @@ func TestSiteHandlerRecheck(t *testing.T) {
 			if tt.wantButton && !strings.Contains(body, `<input type="hidden" name="q" value="https://www.example.com/">`) {
 				t.Errorf("form does not post the site URL: %s", body)
 			}
+			// A failing feed's page links here, to the recheck.
+			if got, want := strings.Contains(body, `<div class="site-recheck" id="site-recheck">`), tt.wantButton || tt.wantChecked; got != want {
+				t.Errorf("recheck anchor shown = %v, want %v: %s", got, want, body)
+			}
 			if got := strings.Contains(body, "Feeds last checked"); got != tt.wantChecked {
 				t.Errorf("last checked shown = %v, want %v: %s", got, tt.wantChecked, body)
 			}

@@ -13,10 +13,8 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+    <main class="column" id="main" tabindex="-1">
+      {{template "flash" .Flash}}
 
       <header class="page-head">
         <div>

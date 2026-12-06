@@ -142,6 +142,14 @@ func markFirstImageEager(rows []articleRow) {
 	}
 }
 
+// clipSourceOf is the source of the clipping article of feed, a page's one
+// article, as fillSources finds a row's.
+func (s *Server) clipSourceOf(r *http.Request, article rss.Article, feed rss.Feed) *clipSource {
+	row := []articleRow{{Article: article, Feed: feed}}
+	s.fillSources(r, row)
+	return row[0].Clip
+}
+
 // fillSources fills in what each row's kicker shows of its source: Icon,
 // when its feed's site has one, and Clip on each clipping (a row of a
 // Clippings feed), with its site's icon. One lookup of the page's

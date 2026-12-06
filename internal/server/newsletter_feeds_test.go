@@ -87,6 +87,10 @@ func ownedFeedServer(t *testing.T) (*Server, *[]string) {
 		ReadService: &fakeReadStore{markReadFn: mark("MarkRead")},
 		SaveService: &fakeSaveStore{saveFn: mark("Save"), unsaveFn: mark("Unsave")},
 		StarService: &fakeStarStore{starFn: mark("Star"), unstarFn: mark("Unstar")},
+		ClippingService: &fakeClippingStore{removeFn: func(context.Context, string, string) error {
+			record("Remove")()
+			return nil
+		}},
 		Refresher: &fakeRefresher{refreshFn: func(context.Context, rss.Feed) (rss.FetchResult, error) {
 			record("Refresh")()
 			return rss.FetchResult{}, nil
@@ -144,6 +148,8 @@ var newsletterRoutes = func() []newsletterRoute {
 		{"unsave", post, article + "/unsave", a, func(s *Server) http.HandlerFunc { return s.articleUnsaveHandler }, false},
 		{"star", post, article + "/star", a, func(s *Server) http.HandlerFunc { return s.articleStarHandler }, false},
 		{"unstar", post, article + "/unstar", a, func(s *Server) http.HandlerFunc { return s.articleUnstarHandler }, false},
+		{"remove", post, article + "/remove", a, func(s *Server) http.HandlerFunc { return s.clippingRemoveHandler }, false},
+		{"remove confirmation", get, article + "/remove", a, func(s *Server) http.HandlerFunc { return s.clippingRemoveConfirmHandler }, false},
 		{"feed inspector", post, "/debug" + feed + "/inspect", f, func(s *Server) http.HandlerFunc { return s.feedInspectHandler }, true},
 		{"page inspector", post, "/debug" + article + "/inspect-page", a, func(s *Server) http.HandlerFunc { return s.articlePageInspectHandler }, true},
 	}
@@ -229,7 +235,7 @@ func TestOwnedFeedOwner(t *testing.T) {
 		}
 	})
 
-	for _, name := range []string{"feed inspector", "page inspector"} {
+	for _, name := range []string{"feed inspector", "page inspector", "remove", "remove confirmation"} {
 		t.Run(name+" refuses it", func(t *testing.T) {
 			rr, _, writes := serve(t, name)
 			assertNotFoundHTML(t, rr)

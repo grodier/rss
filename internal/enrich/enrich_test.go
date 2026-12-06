@@ -317,6 +317,7 @@ func TestProcessMetrics(t *testing.T) {
 		{name: "gave up", status: http.StatusNotFound, attempts: 1, want: []string{"enrich gave_up"}},
 		{name: "gave up after the last attempt", status: http.StatusServiceUnavailable, attempts: MaxAttempts, want: []string{"enrich gave_up"}},
 		{name: "not recorded", status: http.StatusOK, attempts: 1, storeErr: errors.New("database down"), want: []string{"enrich retry"}},
+		{name: "article removed meanwhile", status: http.StatusOK, attempts: 1, storeErr: rss.ErrNoRecord, want: nil},
 		{name: "shutdown", status: http.StatusOK, attempts: 1, canceled: true, want: nil},
 	}
 	for _, tt := range tests {

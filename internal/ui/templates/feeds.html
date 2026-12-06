@@ -13,15 +13,13 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>My feeds</h1>
         <a class="btn btn-sm" href="/tags">Tags</a>
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{- /* Two sections (the owner's pick): Yours, the feeds the
            reader makes, which today is Clippings, there before the first

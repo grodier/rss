@@ -14,10 +14,8 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+    <main class="column" id="main" tabindex="-1">
+      {{template "flash" .Flash}}
       {{$h := .Held}}
       {{/* Read like an article, under a small kicker naming where it waits:
            a way up, not a back link, as Discover's section pages have. */}}

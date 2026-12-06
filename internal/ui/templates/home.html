@@ -12,9 +12,7 @@
 <body>
   <main class="solo">
     <div class="solo-panel hero">
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
       {{template "logo-mark"}}
       <h1>Paper Round</h1>
       <p>The sites you follow, in timelines you shape.</p>

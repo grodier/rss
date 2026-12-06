@@ -4,7 +4,9 @@
 // when its newsletter arrives, or when it's dismissed). Every page works
 // without this.
 import { localizeTimes } from "../../shared/lib/local-times";
+import * as flash from "../features/flash";
 import { setupRUM } from "../features/rum";
 
 setupRUM();
 localizeTimes(document);
+flash.init(); // last, so nothing set up after it moves focus

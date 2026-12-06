@@ -15,7 +15,7 @@
 
     {{/* Everything fetched is untrusted: it is only ever shown as escaped
          text. */}}
-    <main class="column inspect">
+    <main class="column inspect" id="main" tabindex="-1">
       <section class="inspect-head">
         <h1>Run discovery</h1>
         <p>{{or .Site.Title .Site.Host}} · <a href="/sites/{{.Site.ID}}">Back to the site</a></p>

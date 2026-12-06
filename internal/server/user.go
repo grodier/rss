@@ -378,6 +378,7 @@ func (s *Server) startSession(r *http.Request, userID string) error {
 	}
 
 	s.sessionManager.Put(r.Context(), "sessionID", id)
+	s.sessionManager.Remove(r.Context(), "sessionEnded")
 	return nil
 }
 

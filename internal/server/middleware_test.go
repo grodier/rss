@@ -174,6 +174,7 @@ func TestAuthenticate(t *testing.T) {
 		wantStatus int
 		wantAuth   bool
 		wantKey    bool // sessionID still in the session afterwards
+		wantEnded  bool // sessionEnded put in the session
 		wantGet    bool
 		wantTouch  bool
 		wantDelete bool
@@ -187,6 +188,7 @@ func TestAuthenticate(t *testing.T) {
 				return rss.Session{}, rss.ErrNoRecord
 			},
 			wantStatus: http.StatusOK,
+			wantEnded:  true,
 			wantGet:    true,
 		},
 		{
@@ -194,6 +196,7 @@ func TestAuthenticate(t *testing.T) {
 			sessionID:  sessID,
 			getFn:      sessionLastSeen(91 * 24 * time.Hour),
 			wantStatus: http.StatusOK,
+			wantEnded:  true,
 			wantGet:    true,
 			wantDelete: true,
 		},
@@ -272,13 +275,14 @@ func TestAuthenticate(t *testing.T) {
 				gotID, _ = s.authenticatedUserID(r)
 				gotSess, _ = s.authenticatedSession(r)
 			})
-			var gotKey bool
+			var gotKey, gotEnded bool
 			h := s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if tt.sessionID != "" {
 					s.sessionManager.Put(r.Context(), "sessionID", tt.sessionID)
 				}
 				s.authenticate(next).ServeHTTP(w, r)
 				gotKey = s.sessionManager.Exists(r.Context(), "sessionID")
+				gotEnded = s.sessionManager.GetBool(r.Context(), "sessionEnded")
 			}))
 
 			rr := httptest.NewRecorder()
@@ -308,6 +312,9 @@ func TestAuthenticate(t *testing.T) {
 			}
 			if gotKey != tt.wantKey {
 				t.Errorf("sessionID in session = %v, want %v", gotKey, tt.wantKey)
+			}
+			if gotEnded != tt.wantEnded {
+				t.Errorf("sessionEnded in session = %v, want %v", gotEnded, tt.wantEnded)
 			}
 			if gotGet != tt.wantGet {
 				t.Errorf("Get called = %v, want %v", gotGet, tt.wantGet)
@@ -392,6 +399,88 @@ func TestRequireAuthentication(t *testing.T) {
 			t.Error("next handler not called")
 		}
 	})
+}
+
+// TestRedirectToLogin checks what requireAuthentication remembers for after
+// login, and the flash it leaves for the login page: a GET's own page, a
+// post's Referer only if it's a local path of this site, and nothing for a
+// script's request.
+func TestRedirectToLogin(t *testing.T) {
+	const stale = "/stale"
+	tests := []struct {
+		name         string
+		method       string
+		target       string
+		referer      string
+		fetchMode    string // Sec-Fetch-Mode; "" sends none
+		ended        bool   // sessionEnded in the session
+		wantReturnTo string
+		wantFlash    string
+	}{
+		{name: "GET", method: http.MethodGet, target: "/feeds/abc?view=all", wantReturnTo: "/feeds/abc?view=all", wantFlash: "Log in to continue."},
+		{name: "GET navigation", method: http.MethodGet, target: "/feeds", fetchMode: "navigate", wantReturnTo: "/feeds", wantFlash: "Log in to continue."},
+		{name: "GET after the session ended", method: http.MethodGet, target: "/feeds", ended: true, wantReturnTo: "/feeds", wantFlash: "You were logged out. Log in again to continue."},
+		{name: "POST from a page of this site", method: http.MethodPost, target: "/settings/name", referer: "http://example.com/settings/name", wantReturnTo: "/settings/name", wantFlash: "Log in to continue."},
+		{name: "POST after the session ended", method: http.MethodPost, target: "/timelines/abc", referer: "http://example.com/timelines/abc/edit?from=tabs", ended: true, wantReturnTo: "/timelines/abc/edit?from=tabs", wantFlash: "You were logged out. Log in again to continue."},
+		{name: "POST, Referer host in another case", method: http.MethodPost, target: "/tags", referer: "https://EXAMPLE.com/tags", wantReturnTo: "/tags", wantFlash: "Log in to continue."},
+		{name: "POST without a Referer", method: http.MethodPost, target: "/settings/name", wantFlash: "Log in to continue."},
+		{name: "POST from another site", method: http.MethodPost, target: "/settings/name", referer: "https://evil.example/settings/name", wantFlash: "Log in to continue."},
+		{name: "POST, Referer with a protocol-relative path", method: http.MethodPost, target: "/tags", referer: "http://example.com//evil.example/", wantFlash: "Log in to continue."},
+		{name: "POST, Referer with a backslash path", method: http.MethodPost, target: "/tags", referer: `http://example.com/\evil.example`, wantReturnTo: "/%5Cevil.example", wantFlash: "Log in to continue."},
+		{name: "POST, Referer with userinfo", method: http.MethodPost, target: "/tags", referer: "http://example.com@evil.example/tags", wantFlash: "Log in to continue."},
+		{name: "POST, relative Referer", method: http.MethodPost, target: "/tags", referer: "/tags", wantFlash: "Log in to continue."},
+		{name: "POST, protocol-relative Referer", method: http.MethodPost, target: "/tags", referer: "//example.com/tags", wantFlash: "Log in to continue."},
+		{name: "POST, javascript Referer", method: http.MethodPost, target: "/tags", referer: "javascript://example.com/%0aalert(1)", wantFlash: "Log in to continue."},
+		{name: "POST, Referer with a control character", method: http.MethodPost, target: "/tags", referer: "http://example.com/tags\n", wantFlash: "Log in to continue."},
+		{name: "script's GET", method: http.MethodGet, target: "/?before=x", fetchMode: "cors", ended: true, wantReturnTo: stale},
+		{name: "script's POST", method: http.MethodPost, target: "/articles/abc/save", referer: "http://example.com/", fetchMode: "same-origin", ended: true, wantReturnTo: stale},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newTestServer(t)
+			var called, gotEnded bool
+			var gotReturnTo, gotFlash string
+			h := s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				ctx := r.Context()
+				s.sessionManager.Put(ctx, "returnTo", stale)
+				if tt.ended {
+					s.sessionManager.Put(ctx, "sessionEnded", true)
+				}
+				s.requireAuthentication(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+					called = true
+				})).ServeHTTP(w, r)
+				gotReturnTo = s.sessionManager.GetString(ctx, "returnTo")
+				gotFlash = s.sessionManager.GetString(ctx, "flash")
+				gotEnded = s.sessionManager.GetBool(ctx, "sessionEnded")
+			}))
+			r := httptest.NewRequest(tt.method, tt.target, nil)
+			if tt.referer != "" {
+				r.Header["Referer"] = []string{tt.referer}
+			}
+			if tt.fetchMode != "" {
+				r.Header.Set("Sec-Fetch-Mode", tt.fetchMode)
+			}
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, r)
+
+			if called {
+				t.Error("next handler called")
+			}
+			if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/login" {
+				t.Errorf("status = %d, Location = %q, want 303 to /login", rr.Code, rr.Header().Get("Location"))
+			}
+			if gotReturnTo != tt.wantReturnTo {
+				t.Errorf("returnTo = %q, want %q", gotReturnTo, tt.wantReturnTo)
+			}
+			if gotFlash != tt.wantFlash {
+				t.Errorf("flash = %q, want %q", gotFlash, tt.wantFlash)
+			}
+			// Only the login page's flash uses up sessionEnded.
+			if wantEnded := tt.ended && tt.wantFlash == ""; gotEnded != wantEnded {
+				t.Errorf("sessionEnded = %v, want %v", gotEnded, wantEnded)
+			}
+		})
+	}
 }
 
 // TestCacheControl checks that logged-in pages, and /, are kept out of every

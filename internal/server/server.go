@@ -473,6 +473,12 @@ type ClippingStore interface {
 	// Fetching reports whether the clipping articleID's page is still
 	// being fetched for the first time.
 	Fetching(ctx context.Context, articleID string) (bool, error)
+	// Marks reports whether userID's save and star are on the clipping
+	// articleID itself, which removing it deletes.
+	Marks(ctx context.Context, userID, articleID string) (saved, starred bool, err error)
+	// Remove deletes userID's clipping articleID; rss.ErrNoRecord when it
+	// isn't one of their clippings.
+	Remove(ctx context.Context, userID, articleID string) error
 }
 
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The

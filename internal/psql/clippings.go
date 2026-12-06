@@ -49,6 +49,51 @@ func (r *ClippingRepository) Fetching(ctx context.Context, articleID string) (bo
 	return fetching, err
 }
 
+// Marks reports whether userID's save and star are on articleID itself,
+// which removing it deletes with it (Remove). A save or star made on a copy
+// of it in another feed is that copy's, and stays.
+func (r *ClippingRepository) Marks(ctx context.Context, userID, articleID string) (saved, starred bool, err error) {
+	err = r.DB.QueryRowContext(ctx, `SELECT
+			EXISTS (SELECT 1 FROM saves WHERE user_id = $1 AND article_id = $2),
+			EXISTS (SELECT 1 FROM stars WHERE user_id = $1 AND article_id = $2)`,
+		userID, articleID).Scan(&saved, &starred)
+	return saved, starred, err
+}
+
+// Remove deletes userID's clipping articleID; rss.ErrNoRecord when it
+// isn't one of their clippings. Its save, star, timeline entry and
+// enrichment job go with it: their foreign keys cascade.
+//
+// Its read goes too, but a read counts for every copy of the article
+// (markedArticleIDs), so when a feed has a copy the read moves to it
+// first, keeping its time: a copy the reader follows stays read. Only a
+// copy in a feed that isn't owned takes it, never another reader's
+// clipping, which could go too.
+func (r *ClippingRepository) Remove(ctx context.Context, userID, articleID string) error {
+	return execOne(ctx, r.DB, `WITH gone AS (
+		    SELECT a.id, a.canonical_url
+		    FROM articles a
+		    JOIN feeds f ON f.id = a.feed_id
+		    WHERE a.id = $1 AND f.owner_id = $2 AND f.kind = 'clippings'
+		), kept AS (
+		    INSERT INTO reads (user_id, article_id, read_at)
+		    SELECT r.user_id, c.id, r.read_at
+		    FROM gone g
+		    JOIN reads r ON r.article_id = g.id AND r.user_id = $2
+		    CROSS JOIN LATERAL (
+		        SELECT b.id
+		        FROM articles b
+		        JOIN feeds bf ON bf.id = b.feed_id
+		        WHERE b.canonical_url = g.canonical_url AND b.canonical_url <> ''
+		          AND bf.owner_id IS NULL
+		        ORDER BY b.id
+		        LIMIT 1
+		    ) c
+		    ON CONFLICT DO NOTHING
+		)
+		DELETE FROM articles a USING gone g WHERE a.id = g.id`, articleID, userID)
+}
+
 // findClip is Find on q. Only a reader's own subscriptions are searched,
 // so another reader's Clippings never match: its one follower is its
 // owner.

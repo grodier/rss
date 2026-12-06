@@ -108,7 +108,9 @@ func tooManyLookupsMessage(retryAfter time.Duration) string {
 // is in progress or found a site (those redirect to their page), nor one
 // that finished less than lookupRetryCooldown ago; those clicks aren't
 // counted by the lookup limiter, which every re-run is. Request applies the
-// same rules in its one statement, so a race can't get past them.
+// same rules in its one statement, so a race can't get past them, except
+// that if the row's address changed meanwhile it re-runs on this one at
+// once, as a Look up of it would, and that is counted.
 func (s *Server) lookupRetryHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.uuidParam(w, r, "id")
 	if !ok {

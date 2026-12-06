@@ -274,6 +274,31 @@ func TestLoggedInPagesCarryTheme(t *testing.T) {
 	}
 }
 
+// Logged-in pages start with Skip to content (in the app nav), which goes to
+// their <main>.
+func TestLoggedInPagesHaveSkipTarget(t *testing.T) {
+	for _, p := range files(t, func(p string) bool {
+		return strings.HasSuffix(p, ".html") && !strings.Contains(p, "/partials/")
+	}, "internal/ui/templates") {
+		src := read(t, p)
+		if strings.Contains(src, `{{template "app-nav"`) && !mainTarget.MatchString(src) {
+			t.Errorf(`%s has the app nav, whose Skip to content goes to #main, but no <main ... id="main" tabindex="-1">`, p)
+		}
+	}
+}
+
+var mainTarget = regexp.MustCompile(`<main\b[^>]*\sid="main" tabindex="-1"`)
+
+// The reader's flashes are the flash partial, which makes them a status and
+// has flash.ts focus them so they're read out.
+func TestFlashesUsePartial(t *testing.T) {
+	for _, p := range files(t, func(p string) bool { return strings.HasSuffix(p, ".html") }, "internal/ui/templates") {
+		if p != "internal/ui/templates/partials/flash.html" && strings.Contains(read(t, p), `class="flash`) {
+			t.Errorf(`%s writes a flash by hand; use {{template "flash" .Flash}} (partials/flash.html)`, p)
+		}
+	}
+}
+
 // The reader's search boxes are the search-box partial, filled from a
 // searchBox by the handler.
 func TestSearchBoxesUsePartial(t *testing.T) {

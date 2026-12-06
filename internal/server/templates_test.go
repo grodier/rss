@@ -229,6 +229,82 @@ func TestAppNav(t *testing.T) {
 	}
 }
 
+// TestFlashPartial checks the flash partial: a status, marked for flash.ts,
+// with the message as escaped text, and nothing at all without one.
+func TestFlashPartial(t *testing.T) {
+	ts, err := parseTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		flash string
+		want  string
+	}{
+		{"Subscription updated.", `<div class="flash" role="status" data-flash>Subscription updated.</div>`},
+		{"Following <b>One</b>.", `<div class="flash" role="status" data-flash>Following &lt;b&gt;One&lt;/b&gt;.</div>`},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		var buf bytes.Buffer
+		if err := ts["timeline.html"].ExecuteTemplate(&buf, "flash", tt.flash); err != nil {
+			t.Fatal(err)
+		}
+		if buf.String() != tt.want {
+			t.Errorf("flash %q renders %q, want %q", tt.flash, buf.String(), tt.want)
+		}
+	}
+}
+
+// TestSkipLink checks a logged-in page (My feeds, with a flash): the first
+// thing Tab reaches is Skip to content, which goes to the page's one <main>,
+// focusable by script only so it takes focus from the link, and the flash
+// is inside it.
+func TestSkipLink(t *testing.T) {
+	s := newTestServerWith(t, Services{SubscriptionService: listing()})
+	req := httptest.NewRequest(http.MethodGet, "/feeds", nil)
+	req = req.WithContext(context.WithValue(req.Context(), authenticatedUserIDContextKey, "user-1"))
+	rr := httptest.NewRecorder()
+	s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.sessionManager.Put(r.Context(), "flash", "Unfollowed One.")
+		s.feedsHandler(w, r)
+	})).ServeHTTP(rr, req)
+	doc, err := html.Parse(rr.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	focusable := findAll(doc, func(n *html.Node) bool {
+		switch n.Data {
+		case "a":
+			return hasAttr(n, "href")
+		case "button", "input", "select", "textarea":
+			return attr(n, "type") != "hidden"
+		}
+		return hasAttr(n, "tabindex") && attr(n, "tabindex") != "-1"
+	})
+	if len(focusable) == 0 {
+		t.Fatal("nothing on the page takes focus")
+	}
+	if first := focusable[0]; !hasClass(first, "skip-link") || attr(first, "href") != "#main" || textContent(first) != "Skip to content" {
+		t.Errorf("the first focusable element is <%s class=%q href=%q>, want Skip to content linking to #main", first.Data, attr(first, "class"), attr(first, "href"))
+	}
+
+	mains := findAll(doc, func(n *html.Node) bool { return n.Data == "main" })
+	if len(mains) != 1 {
+		t.Fatalf("found %d <main>s, want 1", len(mains))
+	}
+	if target := byID(doc, "main"); target != mains[0] {
+		t.Errorf(`id="main" isn't the page's <main>`)
+	}
+	if got := attr(mains[0], "tabindex"); got != "-1" {
+		t.Errorf(`<main tabindex=%q>, want "-1"`, got)
+	}
+	flashes := findAll(mains[0], func(n *html.Node) bool { return hasClass(n, "flash") })
+	if len(flashes) != 1 || attr(flashes[0], "role") != "status" || textContent(flashes[0]) != "Unfollowed One." {
+		t.Errorf("want one status flash saying %q in <main>", "Unfollowed One.")
+	}
+}
+
 func textContent(n *html.Node) string {
 	var b strings.Builder
 	for d := range n.Descendants() {

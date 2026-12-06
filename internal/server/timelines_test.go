@@ -1327,7 +1327,7 @@ func TestTimelineSharePage(t *testing.T) {
 			s.sessionManager.Put(r.Context(), "flash", "Sharing turned on.")
 			s.timelineSharePageHandler(w, r)
 		}, "/", testTimelineID, nil)
-		assertBodyContains(t, rr.Body.String(), `<div class="flash">Sharing turned on.</div>`)
+		assertBodyContains(t, rr.Body.String(), `<div class="flash" role="status" data-flash>Sharing turned on.</div>`)
 		if flash != "" {
 			t.Errorf("flash left in the session: %q", flash)
 		}

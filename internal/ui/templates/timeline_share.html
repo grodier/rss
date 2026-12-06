@@ -13,14 +13,12 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Share “{{.Timeline.Name}}”</h1>
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{/* A timeline's share page, from Share on its edit page: sharing
            isn't part of the form, which Save saves. */}}

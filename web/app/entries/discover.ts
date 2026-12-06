@@ -4,6 +4,7 @@ import * as busyForms from "../../shared/lib/busy-forms";
 import { localizeTimes } from "../../shared/lib/local-times";
 import * as searchClear from "../../shared/lib/search-clear";
 import * as backForward from "../features/back-forward";
+import * as flash from "../features/flash";
 import * as liveSearch from "../features/live-search";
 import * as lookupStatus from "../features/lookup-status";
 import * as recentSearches from "../features/recent-searches";
@@ -19,3 +20,4 @@ searchClear.init();
 liveSearch.init();
 recentSearches.init();
 lookupStatus.init();
+flash.init(); // last, so nothing set up after it moves focus

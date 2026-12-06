@@ -612,7 +612,7 @@ func TestLookupRetryCooldown(t *testing.T) {
 	for _, status := range []rss.LookupStatus{rss.LookupFailed, rss.LookupDone} {
 		t.Run(string(status), func(t *testing.T) {
 			calls := 0
-			l := rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: status, FinishedAt: time.Now().Add(-10 * time.Second)}
+			l := rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: status, FinishedAt: time.Now().Add(-time.Second)}
 			s := lookupServer(t, retryStore(l, &calls), 0)
 			// Every reader's clicks collapse into the one lookup.
 			for _, user := range []string{"user-1", "user-1", "user-2"} {
@@ -620,12 +620,12 @@ func TestLookupRetryCooldown(t *testing.T) {
 				if rr.Code != http.StatusTooManyRequests {
 					t.Fatalf("status = %d, want 429", rr.Code)
 				}
-				if secs, err := strconv.Atoi(rr.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 60 {
-					t.Errorf("Retry-After = %q, want 1-60 seconds", rr.Header().Get("Retry-After"))
+				if secs, err := strconv.Atoi(rr.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 10 {
+					t.Errorf("Retry-After = %q, want 1-10 seconds", rr.Header().Get("Retry-After"))
 				}
 				body := rr.Body.String()
 				for _, want := range []string{
-					`<p class="error" role="alert">We just checked example.com. Try again in 1 minute.</p>`,
+					`<p class="error" role="alert">We just checked example.com. Try again in a few seconds.</p>`,
 					`action="/lookups/` + testLookupID + `/retry"`,
 				} {
 					if !strings.Contains(body, want) {
@@ -638,6 +638,42 @@ func TestLookupRetryCooldown(t *testing.T) {
 			}
 			if !s.lookupLimiter.Allow("user-1") {
 				t.Error("retries in the cooldown were counted by the lookup limiter")
+			}
+		})
+	}
+}
+
+// A click past the handler's cooldown check that Request doesn't re-run (a
+// race, or clocks that disagree) fetches nothing, so it isn't counted.
+func TestLookupRetryNotRequeuedRefunds(t *testing.T) {
+	finished := time.Now().Add(-2 * lookupRetryCooldown)
+	for _, tt := range []struct {
+		name string
+		kept rss.Lookup
+	}{
+		{"kept failed", rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: rss.LookupFailed, FinishedAt: time.Now()}},
+		{"found meanwhile", rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: rss.LookupDone, SiteID: testSiteID, FinishedAt: time.Now()}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			store := &fakeLookupStore{
+				getByIDFn: func(context.Context, string) (rss.Lookup, error) {
+					return rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: rss.LookupFailed, FinishedAt: finished}, nil
+				},
+				requestFn: func(context.Context, string, string, bool, time.Duration, time.Duration) (rss.Lookup, error) {
+					return tt.kept, nil
+				},
+			}
+			s := lookupServer(t, store, 0)
+			for range 11 {
+				rr := postLookupRetry(t, s, "user-1", testLookupID)
+				if lookupFound(tt.kept) {
+					assertRedirect(t, rr, "/sites/"+testSiteID)
+				} else if rr.Code != http.StatusTooManyRequests || !strings.Contains(rr.Body.String(), "We just checked example.com.") {
+					t.Fatalf("status = %d, want 429 with the cooldown message", rr.Code)
+				}
+			}
+			if !s.lookupLimiter.Allow("user-1") {
+				t.Error("clicks that re-ran nothing were counted by the lookup limiter")
 			}
 		})
 	}

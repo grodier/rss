@@ -18,8 +18,9 @@ const (
 	// lookupRetryCooldown is how soon after a lookup that failed or found no
 	// feeds finished its Try again can re-run it. It holds however many
 	// readers press it, as it's kept on the lookup's row, so retries can't
-	// make the server hammer a site.
-	lookupRetryCooldown = time.Minute
+	// make the server hammer a site; it's short enough that a reader who
+	// presses Try again on reading the failure rarely meets it.
+	lookupRetryCooldown = 10 * time.Second
 	lookupPollInterval  = 250 * time.Millisecond
 
 	// ownerTimeout bounds the request that resolves a video's link to its
@@ -108,9 +109,10 @@ func tooManyLookupsMessage(retryAfter time.Duration) string {
 // is in progress or found a site (those redirect to their page), nor one
 // that finished less than lookupRetryCooldown ago; those clicks aren't
 // counted by the lookup limiter, which every re-run is. Request applies the
-// same rules in its one statement, so a race can't get past them, except
-// that if the row's address changed meanwhile it re-runs on this one at
-// once, as a Look up of it would, and that is counted.
+// same rules in its one statement, so a race can't get past them (a click
+// it doesn't re-run is refunded), except that if the row's address changed
+// meanwhile it re-runs on this one at once, as a Look up of it would, and
+// that is counted.
 func (s *Server) lookupRetryHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.uuidParam(w, r, "id")
 	if !ok {
@@ -130,9 +132,8 @@ func (s *Server) lookupRetryHandler(w http.ResponseWriter, r *http.Request) {
 		s.redirectToLookup(w, r, lookup)
 		return
 	}
-	if wait := lookupRetryCooldown - time.Since(lookup.FinishedAt); wait > 0 {
-		ratelimit.SetRetryAfter(w, wait)
-		s.renderLookup(w, r, http.StatusTooManyRequests, lookup, "We just checked "+lookup.SiteKey+". "+ratelimit.TryAgainIn(wait))
+	if lookupRetryWait(lookup) > 0 {
+		s.retryCooldownResponse(w, r, lookup)
 		return
 	}
 	userID, _ := s.authenticatedUserID(r)
@@ -148,7 +149,30 @@ func (s *Server) lookupRetryHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
+	if !lookupInProgress(lookup) {
+		// Request kept the result (a race, or the database's clock ahead of
+		// ours), so nothing was fetched.
+		s.lookupLimiter.Refund(userID)
+		if lookupFound(lookup) {
+			s.redirectToLookup(w, r, lookup)
+		} else {
+			s.retryCooldownResponse(w, r, lookup)
+		}
+		return
+	}
 	s.waitAndRedirect(w, r, lookup, s.lookupWait-time.Since(start))
+}
+
+// lookupRetryWait is how long until Try again can re-run lookup.
+func lookupRetryWait(lookup rss.Lookup) time.Duration {
+	return lookupRetryCooldown - time.Since(lookup.FinishedAt)
+}
+
+// retryCooldownResponse refuses a Try again within lookupRetryCooldown on
+// the lookup's page.
+func (s *Server) retryCooldownResponse(w http.ResponseWriter, r *http.Request, lookup rss.Lookup) {
+	ratelimit.SetRetryAfter(w, max(lookupRetryWait(lookup), time.Second))
+	s.renderLookup(w, r, http.StatusTooManyRequests, lookup, "We just checked "+lookup.SiteKey+". Try again in a few seconds.")
 }
 
 // waitAndRedirect waits up to wait for lookup to finish (waitForLookup),

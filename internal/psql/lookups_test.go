@@ -246,7 +246,7 @@ func TestLookupRepositoryRequest(t *testing.T) {
 	// failed TTL cut to its cooldown: that re-runs a failed or empty result
 	// past the cooldown, but never one within it, nor a site it found.
 	t.Run("short failed TTL bypasses only failed or empty results", func(t *testing.T) {
-		const cooldown = time.Minute
+		const cooldown = 10 * time.Second
 		tests := []struct {
 			name       string
 			status     rss.LookupStatus
@@ -254,9 +254,9 @@ func TestLookupRepositoryRequest(t *testing.T) {
 			finishedAt string
 			want       rss.LookupStatus
 		}{
-			{"failed past the cooldown", rss.LookupFailed, false, "now() - interval '2 minutes'", rss.LookupPending},
-			{"no feeds past the cooldown", rss.LookupDone, false, "now() - interval '2 minutes'", rss.LookupPending},
-			{"failed within the cooldown", rss.LookupFailed, false, "now() - interval '10 seconds'", rss.LookupFailed},
+			{"failed past the cooldown", rss.LookupFailed, false, "now() - interval '20 seconds'", rss.LookupPending},
+			{"no feeds past the cooldown", rss.LookupDone, false, "now() - interval '20 seconds'", rss.LookupPending},
+			{"failed within the cooldown", rss.LookupFailed, false, "now() - interval '2 seconds'", rss.LookupFailed},
 			{"found a site", rss.LookupDone, true, "now() - interval '2 minutes'", rss.LookupDone},
 		}
 		for _, tt := range tests {

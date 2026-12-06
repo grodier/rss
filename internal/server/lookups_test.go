@@ -371,8 +371,15 @@ func TestLookupHandlerDoneNoFeeds(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "No feeds found on example.com") {
-		t.Error("no-feeds message missing")
+	for _, want := range []string{
+		"No feeds found on example.com",
+		"If you know its feed's address, paste that into Discover.",
+		`href="/clippings"`,
+		`action="/lookups/` + testLookupID + `/retry"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
 	}
 	if !strings.Contains(body, `href="/discover"`) {
 		t.Error("link back to Discover missing")
@@ -392,8 +399,17 @@ func TestLookupHandlerFailed(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "couldn't reach example.com") {
-		t.Error("failure message missing")
+	for _, want := range []string{
+		"We couldn't reach example.com.",
+		`action="/lookups/` + testLookupID + `/retry"`,
+		`href="/discover"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	if strings.Contains(body, "paste that into Discover") {
+		t.Error("a site that couldn't be reached gets the no-feeds advice")
 	}
 	if strings.Contains(body, "secret detail") {
 		t.Error("page shows the internal error")
@@ -468,6 +484,17 @@ func TestLookupCreateRateLimited(t *testing.T) {
 	if rr.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429", rr.Code)
 	}
+	// Refused on Discover, under the search box with the address kept.
+	body := rr.Body.String()
+	for _, want := range []string{
+		`id="q" name="q" value="example.com"`,
+		`aria-invalid="true" aria-describedby="q-error"`,
+		"You&#39;ve looked up a lot of sites recently. Try again in 10 minutes.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
 	secs, err := strconv.Atoi(rr.Header().Get("Retry-After"))
 	if err != nil || secs < 1 || secs > 600 {
 		t.Errorf("Retry-After = %q, want 1-600 seconds", rr.Header().Get("Retry-After"))
@@ -478,5 +505,197 @@ func TestLookupCreateRateLimited(t *testing.T) {
 
 	if rr := postLookupAs(t, s, "user-2", "example.com"); rr.Code != http.StatusSeeOther {
 		t.Errorf("other user: status = %d, want 303", rr.Code)
+	}
+}
+
+func postLookupRetry(t *testing.T, s *Server, userID, id string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/lookups/x/retry", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", id)
+	ctx := context.WithValue(req.Context(), chi.RouteCtxKey, rctx)
+	req = req.WithContext(context.WithValue(ctx, authenticatedUserIDContextKey, userID))
+	rr := httptest.NewRecorder()
+	s.sessionManager.LoadAndSave(http.HandlerFunc(s.lookupRetryHandler)).ServeHTTP(rr, req)
+	return rr
+}
+
+// retryStore is a lookup store whose GetByID returns l and whose Request
+// counts its calls and returns l pending, as a re-queue does.
+func retryStore(l rss.Lookup, calls *int) *fakeLookupStore {
+	return &fakeLookupStore{
+		getByIDFn: func(context.Context, string) (rss.Lookup, error) { return l, nil },
+		requestFn: func(context.Context, string, string, bool, time.Duration, time.Duration) (rss.Lookup, error) {
+			*calls++
+			queued := l
+			queued.Status, queued.FinishedAt = rss.LookupPending, time.Time{}
+			return queued, nil
+		},
+	}
+}
+
+func TestLookupRetryRequeues(t *testing.T) {
+	finished := time.Now().Add(-2 * lookupRetryCooldown)
+	for _, l := range []rss.Lookup{
+		{ID: testLookupID, SiteKey: "example.com", URL: "https://example.com/feed.xml", Status: rss.LookupFailed, FinishedAt: finished},
+		{ID: testLookupID, SiteKey: "example.com", URL: "https://example.com/", HomePage: true, Status: rss.LookupDone, FinishedAt: finished},
+	} {
+		t.Run(string(l.Status), func(t *testing.T) {
+			var gotKey, gotURL string
+			var gotHomePage bool
+			var gotDone, gotFailed time.Duration
+			store := &fakeLookupStore{
+				getByIDFn: func(_ context.Context, id string) (rss.Lookup, error) {
+					if id != testLookupID {
+						t.Errorf("GetByID(%q)", id)
+					}
+					return l, nil
+				},
+				requestFn: func(_ context.Context, siteKey, url string, homePage bool, doneTTL, failedTTL time.Duration) (rss.Lookup, error) {
+					gotKey, gotURL, gotHomePage, gotDone, gotFailed = siteKey, url, homePage, doneTTL, failedTTL
+					return rss.Lookup{ID: testLookupID, Status: rss.LookupPending}, nil
+				},
+			}
+			assertRedirect(t, postLookupRetry(t, lookupServer(t, store, 0), "user-1", testLookupID), "/lookups/"+testLookupID)
+			// The address it ran on, so a retry fetches nothing new; the
+			// failed TTL down to the cooldown and the found TTL as it was,
+			// so only a failed or empty result is bypassed.
+			if gotKey != l.SiteKey || gotURL != l.URL || gotHomePage != l.HomePage {
+				t.Errorf("Request called with %q, %q, %v; want %q, %q, %v", gotKey, gotURL, gotHomePage, l.SiteKey, l.URL, l.HomePage)
+			}
+			if gotDone != lookupDoneTTL || gotFailed != lookupRetryCooldown {
+				t.Errorf("TTLs = %v, %v; want %v, %v", gotDone, gotFailed, lookupDoneTTL, lookupRetryCooldown)
+			}
+		})
+	}
+}
+
+func TestLookupRetryFoundSite(t *testing.T) {
+	store := &fakeLookupStore{
+		getByIDFn: func(context.Context, string) (rss.Lookup, error) {
+			// Finished long ago: only the found TTL keeps it.
+			return rss.Lookup{ID: testLookupID, Status: rss.LookupDone, SiteID: testSiteID, FinishedAt: time.Now().Add(-time.Hour)}, nil
+		},
+		requestFn: func(context.Context, string, string, bool, time.Duration, time.Duration) (rss.Lookup, error) {
+			t.Error("Request must not be called for a lookup that found a site")
+			return rss.Lookup{}, nil
+		},
+	}
+	s := lookupServer(t, store, 0)
+	for range 11 {
+		assertRedirect(t, postLookupRetry(t, s, "user-1", testLookupID), "/sites/"+testSiteID)
+	}
+	if !s.lookupLimiter.Allow("user-1") {
+		t.Error("retries of a found site were counted by the lookup limiter")
+	}
+}
+
+func TestLookupRetryInProgress(t *testing.T) {
+	for _, status := range []rss.LookupStatus{rss.LookupPending, rss.LookupRunning} {
+		t.Run(string(status), func(t *testing.T) {
+			calls := 0
+			s := lookupServer(t, retryStore(rss.Lookup{ID: testLookupID, Status: status}, &calls), 0)
+			for range 11 {
+				assertRedirect(t, postLookupRetry(t, s, "user-1", testLookupID), "/lookups/"+testLookupID)
+			}
+			if calls != 0 {
+				t.Errorf("Request called %d times, want 0", calls)
+			}
+			if !s.lookupLimiter.Allow("user-1") {
+				t.Error("retries of a lookup in progress were counted by the lookup limiter")
+			}
+		})
+	}
+}
+
+func TestLookupRetryCooldown(t *testing.T) {
+	for _, status := range []rss.LookupStatus{rss.LookupFailed, rss.LookupDone} {
+		t.Run(string(status), func(t *testing.T) {
+			calls := 0
+			l := rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: status, FinishedAt: time.Now().Add(-10 * time.Second)}
+			s := lookupServer(t, retryStore(l, &calls), 0)
+			// Every reader's clicks collapse into the one lookup.
+			for _, user := range []string{"user-1", "user-1", "user-2"} {
+				rr := postLookupRetry(t, s, user, testLookupID)
+				if rr.Code != http.StatusTooManyRequests {
+					t.Fatalf("status = %d, want 429", rr.Code)
+				}
+				if secs, err := strconv.Atoi(rr.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 60 {
+					t.Errorf("Retry-After = %q, want 1-60 seconds", rr.Header().Get("Retry-After"))
+				}
+				body := rr.Body.String()
+				for _, want := range []string{
+					`<p class="error" role="alert">We just checked example.com. Try again in 1 minute.</p>`,
+					`action="/lookups/` + testLookupID + `/retry"`,
+				} {
+					if !strings.Contains(body, want) {
+						t.Errorf("body missing %q", want)
+					}
+				}
+			}
+			if calls != 0 {
+				t.Errorf("Request called %d times, want 0", calls)
+			}
+			if !s.lookupLimiter.Allow("user-1") {
+				t.Error("retries in the cooldown were counted by the lookup limiter")
+			}
+		})
+	}
+}
+
+// A retry is a lookup: it shares POST /lookups' per-reader limit.
+func TestLookupRetryRateLimited(t *testing.T) {
+	calls := 0
+	l := rss.Lookup{ID: testLookupID, SiteKey: "example.com", Status: rss.LookupFailed, FinishedAt: time.Now().Add(-time.Hour)}
+	s := lookupServer(t, retryStore(l, &calls), 0)
+
+	for i := 1; i <= 5; i++ {
+		if !s.lookupLimiter.Allow("user-1") {
+			t.Fatalf("lookup %d refused", i)
+		}
+	}
+	for range 5 {
+		assertRedirect(t, postLookupRetry(t, s, "user-1", testLookupID), "/lookups/"+testLookupID)
+	}
+	rr := postLookupRetry(t, s, "user-1", testLookupID)
+	if rr.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", rr.Code)
+	}
+	if secs, err := strconv.Atoi(rr.Header().Get("Retry-After")); err != nil || secs < 1 || secs > 600 {
+		t.Errorf("Retry-After = %q, want 1-600 seconds", rr.Header().Get("Retry-After"))
+	}
+	if want := `<p class="error" role="alert">You&#39;ve looked up a lot of sites recently. Try again in 10 minutes.</p>`; !strings.Contains(rr.Body.String(), want) {
+		t.Errorf("body missing %q", want)
+	}
+	if calls != 5 {
+		t.Errorf("Request called %d times, want 5", calls)
+	}
+
+	assertRedirect(t, postLookupRetry(t, s, "user-2", testLookupID), "/lookups/"+testLookupID)
+}
+
+func TestLookupRetryNotFound(t *testing.T) {
+	t.Run("malformed id", func(t *testing.T) {
+		s := lookupServer(t, &fakeLookupStore{getByIDFn: noGetByID(t)}, 0)
+		if rr := postLookupRetry(t, s, "user-1", "not-a-uuid"); rr.Code != http.StatusNotFound {
+			t.Errorf("status = %d, want 404", rr.Code)
+		}
+	})
+	t.Run("no record", func(t *testing.T) {
+		s := lookupGetServer(t, rss.Lookup{}, rss.ErrNoRecord)
+		if rr := postLookupRetry(t, s, "user-1", testLookupID); rr.Code != http.StatusNotFound {
+			t.Errorf("status = %d, want 404", rr.Code)
+		}
+	})
+}
+
+func TestLookupRetryCrossOriginPost(t *testing.T) {
+	h := newTestServer(t).router()
+	req := httptest.NewRequest(http.MethodPost, "http://example.com/lookups/"+testLookupID+"/retry", nil)
+	req.Header.Set("Origin", "https://evil.example")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Errorf("status = %d, want 403", rr.Code)
 	}
 }

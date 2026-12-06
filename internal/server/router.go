@@ -120,6 +120,7 @@ func (s *Server) router() http.Handler {
 			r.Get("/discover/sections/{slug}/posts", s.discoverSectionPostsHandler)
 			r.Post("/lookups", s.lookupCreateHandler)
 			r.Get("/lookups/{id}", s.lookupHandler)
+			r.Post("/lookups/{id}/retry", s.lookupRetryHandler)
 			r.Get("/settings", s.settingsHandler)
 			r.Get("/settings/account", s.settingsAccountHandler)
 			r.Get("/settings/reading", s.settingsReadingHandler)

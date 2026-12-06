@@ -760,7 +760,9 @@ func TestFeedsHandler(t *testing.T) {
 		wantNot []string
 	}{
 		{"gone", rss.Feed{GoneAt: latest}, []string{"This feed no longer exists."}, []string{"failing to update"}},
-		{"3 failures", rss.Feed{ConsecutiveFailures: 3}, []string{"This feed is failing to update."}, []string{"no longer exists"}},
+		{"3 failures", rss.Feed{ConsecutiveFailures: 3}, []string{`<p class="fetch-error">This feed is failing to update.</p>`}, []string{"no longer exists"}},
+		{"3 failures with a problem", rss.Feed{ConsecutiveFailures: 3, FetchProblem: rss.FetchNotFound, LastError: "ingest: feed unreachable: status 404"},
+			[]string{`<p class="fetch-error">This feed is failing to update. The site says the feed&#39;s address is “not found”.</p>`}, []string{"status 404"}},
 		{"2 failures", rss.Feed{ConsecutiveFailures: 2}, nil, []string{"failing to update", "no longer exists"}},
 		{"gone wins over failing", rss.Feed{GoneAt: latest, ConsecutiveFailures: 5}, []string{"This feed no longer exists."}, []string{"failing to update"}},
 	}
@@ -1114,20 +1116,28 @@ func TestFeedHandlerRefreshControls(t *testing.T) {
 func TestFeedHandlerFetchStatus(t *testing.T) {
 	attempt := time.Date(2026, 1, 2, 11, 4, 0, 0, time.FixedZone("EDT", -4*60*60)) // 15:04 UTC
 	next := time.Date(2099, 1, 3, 9, 30, 0, 0, time.UTC)                           // future, so no refresh is requested
+	recheck := `If its site has moved it, <a href="/sites/` + testSiteID + `#site-recheck">check example.com for new feeds</a>.`
 	tests := []struct {
 		name     string
 		failures int
+		problem  rss.FetchProblem
 		want     []string
 		notWant  []string
 	}{
-		{"no failures", 0, []string{`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`}, []string{"fetch-error"}},
-		{"one failure", 1, []string{
-			`The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). We'll keep trying.`,
+		{"no failures", 0, "", []string{`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`}, []string{"fetch-error"}},
+		{"one failure", 1, rss.FetchTimeout, []string{
+			`<p class="fetch-error">The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). The site took too long to answer. We'll keep trying.</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
-		}, []string{"The last 1 attempts"}},
-		{"three failures", 3, []string{
-			`The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>.`,
+		}, []string{"The last 1 attempts", "#site-recheck"}},
+		{"two failures", 2, rss.FetchUnreachable, []string{
+			`<p class="fetch-error">The last 2 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The site couldn&#39;t be reached. We'll keep trying.</p>`,
+		}, []string{"#site-recheck"}},
+		{"three failures", 3, rss.FetchNotFeed, []string{
+			`<p class="fetch-error">The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The feed&#39;s address no longer returns a feed. We'll keep trying. ` + recheck + `</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
+		}, nil},
+		{"three failures without a problem", 3, "", []string{
+			`most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. We'll keep trying. ` + recheck + `</p>`,
 		}, nil},
 	}
 	for _, tt := range tests {
@@ -1140,7 +1150,7 @@ func TestFeedHandlerFetchStatus(t *testing.T) {
 				FeedService: &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
 					return rss.Feed{
 						ID: id, Title: "T", Url: "https://example.com/feed.xml", SiteID: testSiteID,
-						LastAttempt: attempt, NextFetch: next, ConsecutiveFailures: tt.failures,
+						LastAttempt: attempt, NextFetch: next, ConsecutiveFailures: tt.failures, FetchProblem: tt.problem,
 						LastError: "dial tcp 10.0.0.1: secret detail",
 					}, nil
 				}},
@@ -1181,7 +1191,8 @@ func TestFeedHandlerGoneFeed(t *testing.T) {
 		}},
 	})
 	body := serveFeed(t, s, testFeedID).Body.String()
-	want := `<p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it.</p>`
+	want := `<p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it. ` +
+		`If its site has a new one, <a href="/sites/` + testSiteID + `#site-recheck">check example.com for new feeds</a>.</p>`
 	if !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q: %s", want, body)
 	}
@@ -1304,6 +1315,18 @@ func TestRefreshFlash(t *testing.T) {
 		if got := refreshFlash(tt.res); got != tt.want {
 			t.Errorf("refreshFlash(%+v) = %q, want %q", tt.res, got, tt.want)
 		}
+	}
+}
+
+// Every problem a fetch records has a sentence for readers.
+func TestFetchProblem(t *testing.T) {
+	for _, p := range []rss.FetchProblem{rss.FetchUnreachable, rss.FetchTimeout, rss.FetchNotFound, rss.FetchForbidden, rss.FetchError, rss.FetchNotFeed} {
+		if fetchProblem(p) == "" {
+			t.Errorf("fetchProblem(%q) = \"\"", p)
+		}
+	}
+	if got := fetchProblem(""); got != "" {
+		t.Errorf("fetchProblem(\"\") = %q, want \"\"", got)
 	}
 }
 

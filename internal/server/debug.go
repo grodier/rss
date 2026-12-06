@@ -250,6 +250,7 @@ func feedDebugFields(f rss.Feed, d rss.FeedDebug, now time.Time) []debugField {
 		debugField{Name: "last_fetched_at", Value: debugTime(f.LastFetched, now), Note: "last successful fetch"},
 		debugField{Name: "last_attempt_at", Value: debugTime(f.LastAttempt, now)},
 		debugField{Name: "last_error", Value: f.LastError, Note: internalNote},
+		debugField{Name: "fetch_problem", Value: string(f.FetchProblem), Note: "the kind of failure readers are told"},
 		debugField{Name: "consecutive_failures", Value: strconv.Itoa(f.ConsecutiveFailures)},
 		debugField{Name: "next_fetch_at", Value: debugTime(f.NextFetch, now)},
 		debugField{Name: "etag", Value: f.ETag},

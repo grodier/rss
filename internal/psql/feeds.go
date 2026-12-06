@@ -16,7 +16,7 @@ import (
 // feedColumnNames are the columns scanFeed reads, in order.
 var feedColumnNames = []string{
 	"id", "site_id", "url", "site_url", "title", "description", "last_fetched_at",
-	"last_attempt_at", "last_error", "consecutive_failures", "next_fetch_at", "etag", "last_modified", "gone_at",
+	"last_attempt_at", "last_error", "fetch_problem", "consecutive_failures", "next_fetch_at", "etag", "last_modified", "gone_at",
 	"refresh_requested_at", "posts_per_week", "kind", "owner_id",
 	"sender", "sender_address", "reply_to", "unsubscribe_url", "unsubscribe_one_click", "forwarded", "last_email_note",
 	"created_at",
@@ -65,7 +65,7 @@ func scanFeed(row interface{ Scan(...any) error }) (rss.Feed, error) {
 	var lastFetched, lastAttempt, goneAt, refreshRequested sql.NullTime
 	var ownerID sql.NullString
 	err := row.Scan(&feed.ID, &feed.SiteID, &feed.Url, &feed.SiteUrl, &feed.Title, &feed.Description, &lastFetched,
-		&lastAttempt, &feed.LastError, &feed.ConsecutiveFailures, &feed.NextFetch,
+		&lastAttempt, &feed.LastError, &feed.FetchProblem, &feed.ConsecutiveFailures, &feed.NextFetch,
 		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &feed.Kind, &ownerID,
 		&feed.Sender, &feed.SenderAddress, &feed.ReplyTo, &feed.UnsubscribeURL, &feed.UnsubscribeOneClick, &feed.Forwarded, &feed.LastEmailNote,
 		&feed.CreatedAt)
@@ -193,26 +193,26 @@ func categories(c []string) any {
 }
 
 // RecordFailure records a failed fetch of feed id: sets last_attempt_at,
-// last_error (msg truncated to maxErrorLen bytes), increments
-// consecutive_failures and sets next_fetch_at to next (see scheduledNext).
-// rss.ErrNoRecord if the feed doesn't exist.
-func (r *FeedRepository) RecordFailure(ctx context.Context, id, msg string, next time.Time) error {
-	stmt := `UPDATE feeds SET last_attempt_at = now(), last_error = $2,
-			consecutive_failures = consecutive_failures + 1, next_fetch_at = ` + scheduledNext("$3") + `,
+// last_error (msg truncated to maxErrorLen bytes) and fetch_problem,
+// increments consecutive_failures and sets next_fetch_at to next (see
+// scheduledNext). rss.ErrNoRecord if the feed doesn't exist.
+func (r *FeedRepository) RecordFailure(ctx context.Context, id, msg string, problem rss.FetchProblem, next time.Time) error {
+	stmt := `UPDATE feeds SET last_attempt_at = now(), last_error = $2, fetch_problem = $3,
+			consecutive_failures = consecutive_failures + 1, next_fetch_at = ` + scheduledNext("$4") + `,
 			refresh_requested_at = NULL
 		WHERE id = $1`
 
-	return execOne(ctx, r.DB, stmt, id, textcut.Bytes(msg, maxErrorLen), next)
+	return execOne(ctx, r.DB, stmt, id, textcut.Bytes(msg, maxErrorLen), problem, next)
 }
 
 // RecordNotModified records a 304 for feed id: a successful attempt with no
-// changes (last_fetched_at, last_attempt_at, clears last_error and
-// consecutive_failures) and next_fetch_at = next (see scheduledNext). It recomputes posts_per_week
+// changes (last_fetched_at, last_attempt_at, clears last_error,
+// fetch_problem and consecutive_failures) and next_fetch_at = next (see scheduledNext). It recomputes posts_per_week
 // so the 30-day window keeps sliding for feeds that stopped changing.
 // rss.ErrNoRecord if missing.
 func (r *FeedRepository) RecordNotModified(ctx context.Context, id string, next time.Time) error {
 	stmt := `UPDATE feeds SET last_fetched_at = now(), last_attempt_at = now(),
-			last_error = '', consecutive_failures = 0, next_fetch_at = ` + scheduledNext("$2") + `,
+			last_error = '', fetch_problem = '', consecutive_failures = 0, next_fetch_at = ` + scheduledNext("$2") + `,
 			refresh_requested_at = NULL, posts_per_week = ` + postsPerWeek + `
 		WHERE id = $1`
 

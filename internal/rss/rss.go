@@ -18,8 +18,9 @@ type Feed struct {
 	Categories  []string // what it says it's about (see feedparse.Meta.Categories); shown only to admins; nil if none
 	LastFetched time.Time
 
-	LastAttempt         time.Time // zero if never attempted
-	LastError           string    // internal detail; never shown to users
+	LastAttempt         time.Time    // zero if never attempted
+	LastError           string       // internal detail; never shown to users
+	FetchProblem        FetchProblem // what readers are told of LastError; "" after a success
 	ConsecutiveFailures int
 	NextFetch           time.Time
 
@@ -49,6 +50,19 @@ type Feed struct {
 
 	CreatedAt time.Time
 }
+
+// FetchProblem is why a feed's last fetch failed, in the few kinds a
+// reader is told about (LastError has the detail); "" after a success.
+type FetchProblem string
+
+const (
+	FetchUnreachable FetchProblem = "unreachable" // the request failed: no such host, refused, a TLS error, a blocked address, too many redirects
+	FetchTimeout     FetchProblem = "timeout"     // the site took too long to answer
+	FetchNotFound    FetchProblem = "not_found"   // the address answered 404
+	FetchForbidden   FetchProblem = "forbidden"   // the address answered 401 or 403
+	FetchError       FetchProblem = "error"       // any other non-2xx status
+	FetchNotFeed     FetchProblem = "not_feed"    // the address answered, but not with a feed we can read
+)
 
 // FeedKind is how a feed's articles arrive.
 type FeedKind string

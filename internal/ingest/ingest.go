@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"time"
 
@@ -93,7 +94,7 @@ var _ Fetcher = (*fetch.Client)(nil)
 // Store records fetch outcomes; satisfied by *psql.FeedRepository.
 type Store interface {
 	SaveFetch(ctx context.Context, f rss.Feed, articles []rss.Article, catchUp time.Time) (rss.FetchResult, error)
-	RecordFailure(ctx context.Context, id, msg string, next time.Time) error
+	RecordFailure(ctx context.Context, id, msg string, problem rss.FetchProblem, next time.Time) error
 	RecordNotModified(ctx context.Context, id string, next time.Time) error
 	MarkGone(ctx context.Context, id string) error
 }
@@ -132,8 +133,9 @@ type Refresher struct {
 // Store.RecordNotModified, without parsing, and returns a result with
 // NotModified set. The caller sets the deadline on ctx. Fetch failures wrap
 // ErrUnreachable and parse failures ErrNotFeed; both are recorded with
-// Store.RecordFailure and reschedule the feed with backoff (see RetryAt,
-// delayed by a 429's or 503's Retry-After, up to MaxRetryDelay). A 410 Gone is
+// Store.RecordFailure, with their kind (see Problem), and reschedule the
+// feed with backoff (see RetryAt, delayed by a 429's or 503's
+// Retry-After, up to MaxRetryDelay). A 410 Gone is
 // recorded with Store.MarkGone, which stops background fetches of the feed,
 // and returns an error wrapping ErrGone. Neither is recorded if ctx was
 // canceled (shutdown or a disconnected user). If recording fails, its error is
@@ -158,7 +160,7 @@ func (r *Refresher) Refresh(ctx context.Context, feed rss.Feed) (rss.FetchResult
 			next = notBefore(next, now, RetryAfter(resp.Header, now))
 		}
 		return rss.FetchResult{}, r.record(ctx, err, func(ctx context.Context) error {
-			return r.Store.RecordFailure(ctx, feed.ID, err.Error(), next)
+			return r.Store.RecordFailure(ctx, feed.ID, err.Error(), Problem(resp, err), next)
 		})
 	}
 	fresh := freshness(resp.Header, now)
@@ -178,6 +180,25 @@ func (r *Refresher) Refresh(ctx context.Context, feed rss.Feed) (rss.FetchResult
 	}
 	update.NextFetch = next
 	return r.Store.SaveFetch(ctx, *update, articles, notBefore(catchUp, now, fresh))
+}
+
+// Problem returns the rss.FetchProblem of a fetch by Refresher.fetch that
+// failed with err, with the response resp (nil if the request failed).
+func Problem(resp *fetch.Response, err error) rss.FetchProblem {
+	var netErr net.Error
+	switch {
+	case errors.Is(err, ErrNotFeed), errors.Is(err, fetch.ErrTooLarge):
+		return rss.FetchNotFeed
+	case resp != nil && resp.StatusCode == http.StatusNotFound:
+		return rss.FetchNotFound
+	case resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden):
+		return rss.FetchForbidden
+	case resp != nil:
+		return rss.FetchError
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return rss.FetchTimeout
+	}
+	return rss.FetchUnreachable
 }
 
 // notBefore returns the later of next and now + d, with d capped at

@@ -708,25 +708,6 @@ func (s *Server) unfollowConfirms(ctx context.Context, userID, feedID string) (b
 	return len(timelines) > 0, err
 }
 
-// unfollowTimelines is the user's custom timelines that unfollowing a feed
-// takes it out of, as its confirmation lists them.
-type unfollowTimelines struct {
-	Showing []rss.FeedTimeline // they show it: they'll stop
-	LeftOut []rss.FeedTimeline // they leave it out: that choice goes
-}
-
-func newUnfollowTimelines(timelines []rss.FeedTimeline) unfollowTimelines {
-	var u unfollowTimelines
-	for _, t := range timelines {
-		if t.Excluded {
-			u.LeftOut = append(u.LeftOut, t)
-		} else {
-			u.Showing = append(u.Showing, t)
-		}
-	}
-	return u
-}
-
 // unfollowLoses is what unfollowing sub loses, as the confirmation says it
 // ("Your {it} for it will be removed."): "name and tags", "name", "tags",
 // or "" for nothing but the follow.
@@ -775,7 +756,7 @@ func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 		Sub         rss.Subscription
 		Name        string
 		Loses       string // unfollowLoses
-		Timelines   unfollowTimelines
+		Timelines   []rss.FeedTimeline
 		Unsubscribe newsletterUnsubscribe
 		Icons       map[string]string
 		ReturnTo    string
@@ -784,7 +765,7 @@ func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 		Sub:       sub,
 		Name:      cmp.Or(sub.Title, feedLabel(sub.Feed)),
 		Loses:     unfollowLoses(sub),
-		Timelines: newUnfollowTimelines(timelines),
+		Timelines: timelines,
 		Icons:     s.pageIcons(r, []string{sub.Site.ID}),
 		ReturnTo:  httpserve.SafeReturnPath(r.URL.Query().Get("return_to"), "/feeds/"+sub.Feed.ID),
 	}

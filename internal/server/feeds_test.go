@@ -2080,9 +2080,14 @@ func TestFeedUnfollowTimelines(t *testing.T) {
 	}
 	feed := rss.Feed{Title: "NBC Sports", Url: "https://example.com/feed.xml"}
 	const (
-		sharedHint = "Its shared page and feed will stop showing this feed's articles."
-		emptyHint  = "It's the only feed this timeline shows, so it will have none to show."
-		bothHint   = "It's the only feed this timeline shows, so it will have none to show, and nor will its shared page and feed."
+		sharedHint   = "Its shared page and feed will stop showing this feed's articles."
+		emptyHint    = "It's the only feed this timeline shows, so the timeline will be empty."
+		bothHint     = "It's the only feed this timeline shows, so the timeline and its shared page and feed will be empty."
+		leftOutHint  = "It leaves this feed out, so it would show it if you followed it again."
+		sharedChip   = `<span class="chip">Shared</span>`
+		hintOpen     = `<p class="hint">`
+		oneTimeline  = "It will be taken out of this timeline:"
+		twoTimelines = "It will be taken out of these timelines:"
 	)
 
 	tests := []struct {
@@ -2098,10 +2103,10 @@ func TestFeedUnfollowTimelines(t *testing.T) {
 			timelines: []rss.FeedTimeline{{ID: "tl-1", Name: "Football"}},
 			want: []string{
 				"<h1>Unfollow NBC Sports?</h1>",
-				"It will be removed from this timeline:",
+				oneTimeline,
 				`<a href="/timelines/tl-1">Football</a>`,
 			},
-			notWant: []string{"for it will be removed", "Shared", "none to show", "leaves out", "leave out"},
+			notWant: []string{"for it will be removed", sharedChip, hintOpen},
 		},
 		{
 			name: "several, after the name and tags, each saying what it does",
@@ -2111,45 +2116,33 @@ func TestFeedUnfollowTimelines(t *testing.T) {
 				{ID: "tl-2", Name: "Picks <3", Shared: true},
 				{ID: "tl-3", Name: "Just PFT", OnlyFeed: true},
 				{ID: "tl-4", Name: "Just PFT, shared", Shared: true, OnlyFeed: true},
+				{ID: "tl-5", Name: "All but PFT", Excluded: true},
 			},
 			want: []string{
 				"Your name and tags for it will be removed.",
-				"It will be removed from these timelines:",
+				twoTimelines,
 				`<a href="/timelines/tl-1">Football</a>`,
-				`<a href="/timelines/tl-2">Picks &lt;3</a> <span class="chip">Shared</span>`,
-				`<p class="hint">` + sharedHint + `</p>`,
+				`<a href="/timelines/tl-2">Picks &lt;3</a> ` + sharedChip,
+				hintOpen + sharedHint + `</p>`,
 				`<a href="/timelines/tl-3">Just PFT</a>`,
-				`<p class="hint">` + emptyHint + `</p>`,
-				`<a href="/timelines/tl-4">Just PFT, shared</a> <span class="chip">Shared</span>`,
-				`<p class="hint">` + bothHint + `</p>`,
+				hintOpen + emptyHint + `</p>`,
+				`<a href="/timelines/tl-4">Just PFT, shared</a> ` + sharedChip,
+				hintOpen + bothHint + `</p>`,
+				`<a href="/timelines/tl-5">All but PFT</a>`,
+				hintOpen + leftOutHint + `</p>`,
 			},
-			notWant: []string{"leaves out", "leave out"},
 		},
 		{
-			name:      "left out of one",
+			name:      "left out of a shared one",
 			sub:       rss.Subscription{Feed: feed},
 			timelines: []rss.FeedTimeline{{ID: "tl-1", Name: "All but PFT", Shared: true, Excluded: true}},
 			want: []string{
-				"It will be removed from the feeds this timeline leaves out:",
+				oneTimeline,
 				`<a href="/timelines/tl-1">All but PFT</a>`,
+				hintOpen + leftOutHint + `</p>`,
 			},
 			// Leaving it out of a shared timeline changes nothing it shows.
-			notWant: []string{"removed from this timeline", "Shared"},
-		},
-		{
-			name: "shown in one, left out of two",
-			sub:  rss.Subscription{Feed: feed},
-			timelines: []rss.FeedTimeline{
-				{ID: "tl-1", Name: "Football"},
-				{ID: "tl-2", Name: "All but PFT", Excluded: true},
-				{ID: "tl-3", Name: "Quiet", Excluded: true},
-			},
-			want: []string{
-				"It will be removed from this timeline:",
-				"It will be removed from the feeds these timelines leave out:",
-				`<a href="/timelines/tl-2">All but PFT</a>`,
-				`<a href="/timelines/tl-3">Quiet</a>`,
-			},
+			notWant: []string{sharedChip, sharedHint},
 		},
 	}
 	for _, tt := range tests {

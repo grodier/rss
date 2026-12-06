@@ -310,6 +310,24 @@
     font-weight: 400;
   }
 
+  /* The unfollow confirmation's timelines, each with what unfollowing does
+     to it under its name, close under the line that introduces them. */
+  .unfollow-timelines {
+    display: grid;
+    gap: 0.625rem;
+    margin-block: -0.5rem 1.25rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .unfollow-timelines .chip {
+    margin-inline-start: 0.5rem;
+  }
+
+  .unfollow-timelines .hint {
+    margin-block-start: 0.125rem;
+  }
+
   /* The import's and export's options, one per line. */
   .settings-choices {
     display: grid;

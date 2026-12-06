@@ -270,9 +270,6 @@ Each with when it pays off:
   #836 records a site's newsletter when the site is next looked up, which only happens when someone asks; queueing a re-lookup of the catalog's sites at the seed list's priority would fill them in.
 - [ ] **Newsletters in Discover's catalog.**
   Sites with a newsletter #836 found could be listed in Discover's sections as newsletters, with the same copy-and-sign-up row.
-- [ ] **Unfollowing also takes the feed out of the reader's custom timelines, without saying so** (found in #752).
-  `timeline_feeds` cascades from the subscription, so a timeline that names the feed loses it; the confirmation before unfollowing (#752) asks only about a name or tags, and a feed in a timeline but with neither unfollows at once.
-  Decide whether being in a timeline counts as something lost (one more condition in `losesOnUnfollow`, and a line on the confirmation), and whether following again should put it back.
 - [ ] **A Follow that fails after Discover's results were swapped out says nothing** (found in #775's review).
   On anything but a `204`, `save-star.ts` calls `form.submit()`, which does nothing on a form no longer in the page; live search (`live-search.ts`) and recent searches (`recent-searches.ts`) replace Discover's results, Follow forms included, as the reader types or focuses the box.
   So a Follow pressed after the session ended, followed by more typing before the redirect returns, neither follows nor shows Login.

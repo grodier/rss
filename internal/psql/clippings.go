@@ -70,11 +70,28 @@ func (r *ClippingRepository) Marks(ctx context.Context, userID, articleID string
 // copy in a feed that isn't owned takes it, never another reader's
 // clipping, which could go too.
 func (r *ClippingRepository) Remove(ctx context.Context, userID, articleID string) error {
-	return execOne(ctx, r.DB, `WITH gone AS (
+	return removeClipping(ctx, r.DB, userID, articleID, "")
+}
+
+// RemoveUnmarked is Remove for a clipping that userID hasn't saved or
+// starred (Marks): one that is, as the delete finds it, is kept, and is
+// rss.ErrNoRecord as well. Checking in the delete itself, rather than
+// with Marks first, means a save made meanwhile in another tab isn't
+// lost without the confirmation saying so.
+func (r *ClippingRepository) RemoveUnmarked(ctx context.Context, userID, articleID string) error {
+	return removeClipping(ctx, r.DB, userID, articleID, `
+		      AND NOT EXISTS (SELECT 1 FROM saves WHERE user_id = $2 AND article_id = a.id)
+		      AND NOT EXISTS (SELECT 1 FROM stars WHERE user_id = $2 AND article_id = a.id)`)
+}
+
+// removeClipping is Remove, with unmarked, a condition on the clipping a,
+// added to which clipping goes.
+func removeClipping(ctx context.Context, q querier, userID, articleID, unmarked string) error {
+	return execOne(ctx, q, `WITH gone AS (
 		    SELECT a.id, a.canonical_url
 		    FROM articles a
 		    JOIN feeds f ON f.id = a.feed_id
-		    WHERE a.id = $1 AND f.owner_id = $2 AND f.kind = 'clippings'
+		    WHERE a.id = $1 AND f.owner_id = $2 AND f.kind = 'clippings'`+unmarked+`
 		), kept AS (
 		    INSERT INTO reads (user_id, article_id, read_at)
 		    SELECT r.user_id, c.id, r.read_at

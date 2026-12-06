@@ -1,6 +1,7 @@
 package psql
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -486,6 +487,81 @@ func TestClippingRepositoryRemove(t *testing.T) {
 		}
 		if got := rowsFor(t, db, id); got["articles"] != 1 {
 			t.Errorf("rows = %v, want the article kept", got)
+		}
+	})
+}
+
+func TestClippingRepositoryRemoveUnmarked(t *testing.T) {
+	t.Parallel()
+	db := psqltest.NewDB(t)
+	repo := NewClippingRepository(db)
+
+	for _, tt := range []struct {
+		name string
+		mark func(ctx context.Context, userID, articleID string) error
+	}{
+		{"saved", NewSaveRepository(db).Save},
+		{"starred", NewStarRepository(db).Star},
+	} {
+		t.Run("a "+tt.name+" clipping is kept", func(t *testing.T) {
+			user := newTestUser(t, db)
+			id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
+			if err != nil {
+				t.Fatalf("Add: %v", err)
+			}
+			if err := tt.mark(t.Context(), user, id); err != nil {
+				t.Fatalf("mark: %v", err)
+			}
+			if err := repo.RemoveUnmarked(t.Context(), user, id); !errors.Is(err, rss.ErrNoRecord) {
+				t.Errorf("RemoveUnmarked: err = %v, want ErrNoRecord", err)
+			}
+			if got := rowsFor(t, db, id); got["articles"] != 1 {
+				t.Errorf("rows = %v, want the clipping kept", got)
+			}
+		})
+	}
+
+	t.Run("an unmarked one goes, with its read", func(t *testing.T) {
+		user := newTestUser(t, db)
+		id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
+		if err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		if err := NewReadRepository(db).MarkRead(t.Context(), user, id); err != nil {
+			t.Fatalf("MarkRead: %v", err)
+		}
+		if err := repo.RemoveUnmarked(t.Context(), user, id); err != nil {
+			t.Fatalf("RemoveUnmarked: %v", err)
+		}
+		if got := rowsFor(t, db, id); len(got) != 0 {
+			t.Errorf("rows = %v, want none", got)
+		}
+	})
+
+	t.Run("another reader's marks don't keep it", func(t *testing.T) {
+		user, other := newTestUser(t, db), newTestUser(t, db)
+		id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
+		if err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		if _, err := db.Exec(`INSERT INTO saves (user_id, article_id) VALUES ($1, $2)`, other, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.RemoveUnmarked(t.Context(), user, id); err != nil {
+			t.Errorf("RemoveUnmarked: %v", err)
+		}
+	})
+
+	t.Run("another reader's clipping is untouched", func(t *testing.T) {
+		id, _, err := repo.Add(t.Context(), newTestUser(t, db), clipURL(t), "")
+		if err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		if err := repo.RemoveUnmarked(t.Context(), newTestUser(t, db), id); !errors.Is(err, rss.ErrNoRecord) {
+			t.Errorf("RemoveUnmarked: err = %v, want ErrNoRecord", err)
+		}
+		if got := rowsFor(t, db, id); got["articles"] != 1 {
+			t.Errorf("rows = %v, want the clipping kept", got)
 		}
 	})
 }

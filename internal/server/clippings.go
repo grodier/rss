@@ -288,7 +288,9 @@ func (s *Server) visibleClipping(w http.ResponseWriter, r *http.Request) (articl
 // their read, save and star of it, then sends them to /clippings with a
 // flash. A clipping that's saved or starred goes to the confirmation
 // (clippingRemoveConfirmHandler) first, unless the form is that
-// confirmation's (confirm=true), as Unfollow does.
+// confirmation's (confirm=true), as Unfollow does: the delete itself
+// keeps one that is (RemoveUnmarked), so a save made meanwhile isn't lost
+// unannounced.
 func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
 	article, _, ok := s.visibleClipping(w, r)
 	if !ok {
@@ -301,18 +303,24 @@ func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userID, _ := s.authenticatedUserID(r)
+	remove := s.services.ClippingService.Remove
 	if !form.Confirm {
-		saved, starred, err := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
-		if err != nil {
-			s.serverErrorHTML(w, r, err)
-			return
-		}
-		if saved || starred {
+		remove = s.services.ClippingService.RemoveUnmarked
+	}
+	err := remove(r.Context(), userID, article.ID)
+	if errors.Is(err, rss.ErrNoRecord) && !form.Confirm {
+		// Kept because it's saved or starred, else removed since, in
+		// another tab.
+		saved, starred, merr := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
+		switch {
+		case merr != nil:
+			err = merr
+		case saved || starred:
 			http.Redirect(w, r, "/articles/"+article.ID+"/remove", http.StatusSeeOther)
 			return
 		}
 	}
-	if err := s.services.ClippingService.Remove(r.Context(), userID, article.ID); err != nil {
+	if err != nil {
 		if errors.Is(err, rss.ErrNoRecord) { // removed since, in another tab
 			s.notFoundResponse(w, r)
 		} else {

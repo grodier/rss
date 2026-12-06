@@ -479,6 +479,9 @@ type ClippingStore interface {
 	// Remove deletes userID's clipping articleID; rss.ErrNoRecord when it
 	// isn't one of their clippings.
 	Remove(ctx context.Context, userID, articleID string) error
+	// RemoveUnmarked is Remove for a clipping userID hasn't saved or
+	// starred: one that is is kept, and is rss.ErrNoRecord too.
+	RemoveUnmarked(ctx context.Context, userID, articleID string) error
 }
 
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The

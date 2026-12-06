@@ -70,6 +70,15 @@ func (f *fakeClippingStore) Marks(ctx context.Context, userID, articleID string)
 	return f.saved, f.starred, nil
 }
 
+// RemoveUnmarked is Remove, except that a saved or starred clipping is
+// kept, and is rss.ErrNoRecord.
+func (f *fakeClippingStore) RemoveUnmarked(ctx context.Context, userID, articleID string) error {
+	if f.saved || f.starred {
+		return rss.ErrNoRecord
+	}
+	return f.Remove(ctx, userID, articleID)
+}
+
 // Remove records what it was given, then calls removeFn.
 func (f *fakeClippingStore) Remove(ctx context.Context, userID, articleID string) error {
 	f.removed = append(f.removed, userID+" "+articleID)
@@ -982,6 +991,13 @@ func TestClippingRemoveHandler(t *testing.T) {
 		if flash != "" {
 			t.Errorf("flash = %q, want none", flash)
 		}
+	})
+
+	t.Run("already removed, confirmed, is a 404", func(t *testing.T) {
+		s, store := clippingRemoveServer(t, true, false)
+		store.removeFn = func(context.Context, string, string) error { return rss.ErrNoRecord }
+		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"confirm": {"true"}})
+		assertNotFoundHTML(t, rr)
 	})
 
 	t.Run("a store error is a 500", func(t *testing.T) {

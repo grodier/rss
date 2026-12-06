@@ -305,12 +305,9 @@ Each with when it pays off:
   They never restore a `no-store` page, so on an iPhone every Back to a timeline loads it again with only one page of rows; restoring it would keep every page infinite scroll added and the exact scroll.
   Needs navigations sent `private, no-cache` instead of `no-store`, with `Clear-Site-Data` on logout so a shared device keeps no logged-in pages; "Back to a timeline is restored from the back/forward cache" under "Reading" in decisions.md has this waiting on how often Chrome restores (the admin's Back and Forward figures).
   Rejected for now: rebuilding the page ourselves (saving the pages loaded and the scroll in `sessionStorage`, fetching them all again on load), close to the navigation of our own that "Not a single-page app" in decisions.md rejects.
-- [ ] **Load full article (on demand).**
-  A "Load full article" button on the article page when the feed only sends a summary: a POST that fetches the page once, extracts the text readability-style (a dependency, as #909 adds), sanitizes it like feed HTML and keeps it on the article for every reader.
-  Never automatic: it costs storage, extraction fails on paywalls and cookie walls, and storing publishers' full text is a copyright question for a public product.
-  Needs a failure story ("Couldn't load the article; read it on {site}").
-  Extracted text would need more clean-up than feed HTML: Defuddle, which obsidian-clipper uses, also standardizes footnotes, code blocks and math from many sites' markup and removes newsletter prompts (#718); #719–#721's steps in `sanitize` apply to it as to feeds.
-  Clippings extract their text when clipped (#909), with `codeberg.org/readeck/go-readability/v2`; this would reuse that extractor (`enrich.Extract`) for feeds' articles, still only on demand.
+- [ ] **Clean up extracted text more than feed HTML.**
+  Clippings and loaded full articles are extracted from whole pages (`enrich.Extract`); Defuddle, which obsidian-clipper uses, also standardizes footnotes, code blocks and math from many sites' markup and removes newsletter prompts (#718); #719–#721's steps in `sanitize` apply to it as to feeds.
+  Only if extracted pages turn out to read worse than feeds' HTML.
 - [ ] **Show a newsletter's original design.**
   #831 reads newsletters in Paper's typography only; a "Show original" view would put the email's own HTML in a sandboxed frame with its own CSP, for the few newsletters flattening breaks.
   It ignores the reader's theme, so only if testers ask for it.
@@ -907,8 +904,12 @@ Newsletters (planned in #839):
   Each clipping is its own `articles` row with its extracted HTML, a copy per reader who clips the same page, kept until they remove it.
   *Signal:* clippings' articles become a large share of the `articles` table's size, or a reader's clippings run into the thousands.
   *Fix:* a cap on clippings per reader, or storing one extraction per canonical URL that readers' clippings share.
+- [ ] **Loaded full articles are kept for good.**
+  A `full_articles` row is written once per article a reader loads, with the page's extracted HTML, shared by every reader and deleted only with its article.
+  *Signal:* `full_articles` becomes a large share of the database's size.
+  *Fix:* delete loaded text after a while (the button offers it again), with "how long to keep articles" under "Feed ingestion".
 - [ ] **Clippings jump the enrichment queue** (#907, #909).
-  A clipping's page fetch has the first priority, and its extraction parses the whole page in memory, so a burst of clips (30 per 10 minutes per reader, `clipLimiter`) delays feeds' enrichment and adds parsing to the runner's memory.
+  A clipping's page fetch has the first priority, and its extraction parses the whole page in memory, so a burst of clips (30 per 10 minutes per reader, with full article loads, `pageFetchLimiter`) delays feeds' enrichment and adds parsing to the runner's memory.
   *Signal:* `SELECT priority, count(*), min(next_attempt_at) FROM enrich_jobs GROUP BY 1` showing feeds' jobs waiting while clippings' run, or the instance's memory rising with enrichment.
   *Fix:* a separate worker for clippings, or a lower per-reader limit.
 - [ ] **Queries that list feeds across readers leave newsletter feeds out** (#846).

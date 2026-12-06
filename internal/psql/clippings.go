@@ -53,7 +53,12 @@ func (r *ClippingRepository) Fetching(ctx context.Context, articleID string) (bo
 // which removing it deletes with it (Remove). A save or star made on a copy
 // of it in another feed is that copy's, and stays.
 func (r *ClippingRepository) Marks(ctx context.Context, userID, articleID string) (saved, starred bool, err error) {
-	err = r.DB.QueryRowContext(ctx, `SELECT
+	return clippingMarks(ctx, r.DB, userID, articleID)
+}
+
+// clippingMarks is Marks on q.
+func clippingMarks(ctx context.Context, q querier, userID, articleID string) (saved, starred bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT
 			EXISTS (SELECT 1 FROM saves WHERE user_id = $1 AND article_id = $2),
 			EXISTS (SELECT 1 FROM stars WHERE user_id = $1 AND article_id = $2)`,
 		userID, articleID).Scan(&saved, &starred)
@@ -61,60 +66,70 @@ func (r *ClippingRepository) Marks(ctx context.Context, userID, articleID string
 }
 
 // Remove deletes userID's clipping articleID; rss.ErrNoRecord when it
-// isn't one of their clippings. With keepMarked, a clipping they saved or
-// starred (Marks) is kept instead, and is rss.ErrClippingMarked: checking
-// in the delete itself, rather than with Marks first, means a save made
-// meanwhile in another tab isn't lost without the confirmation saying so.
-// Its save, star, timeline entry and enrichment job go with it: their
-// foreign keys cascade.
+// isn't one of their clippings. saved and starred say what the reader
+// agreed to lose with it: when it has a save or star (Marks) beyond those,
+// it's kept, and is rss.ErrClippingMarked, so a save made meanwhile in
+// another tab isn't lost without the confirmation saying so. Its save,
+// star, timeline entry and enrichment job go with it: their foreign keys
+// cascade.
+//
+// The clipping's row is locked first, which waits for a save or star
+// being added (their foreign keys' KEY SHARE lock) and holds off new ones
+// until it's gone, so the marks read after it are the ones deleted.
 //
 // Its read goes too, but a read counts for every copy of the article
 // (markedArticleIDs), so when a feed has a copy the read moves to it
-// first, keeping its time: a copy the reader follows stays read. Only a
-// copy in a feed that isn't owned takes it, never another reader's
-// clipping, which could go too.
-func (r *ClippingRepository) Remove(ctx context.Context, userID, articleID string, keepMarked bool) error {
-	var found, marked, removed bool
-	err := r.DB.QueryRowContext(ctx, `WITH target AS (
-		    SELECT a.id, a.canonical_url,
-		        EXISTS (SELECT 1 FROM saves WHERE user_id = $2 AND article_id = a.id)
-		        OR EXISTS (SELECT 1 FROM stars WHERE user_id = $2 AND article_id = a.id) AS marked
-		    FROM articles a
-		    JOIN feeds f ON f.id = a.feed_id
-		    WHERE a.id = $1 AND f.owner_id = $2 AND f.kind = 'clippings'
-		), gone AS (
-		    SELECT id, canonical_url FROM target WHERE NOT ($3::boolean AND marked)
-		), kept AS (
+// first, keeping its time: one the reader follows, if any, so the copy
+// they see stays read. Never to another reader's clipping or newsletter,
+// which could go too.
+func (r *ClippingRepository) Remove(ctx context.Context, userID, articleID string, saved, starred bool) error {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// The error after a successful Commit is expected and ignored.
+	defer tx.Rollback()
+
+	err = tx.QueryRowContext(ctx, `SELECT a.id
+		FROM articles a
+		JOIN feeds f ON f.id = a.feed_id
+		WHERE a.id = $1 AND f.owner_id = $2 AND f.kind = 'clippings'
+		FOR UPDATE OF a`, articleID, userID).Scan(&articleID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.ErrNoRecord
+	}
+	if err != nil {
+		return err
+	}
+	isSaved, isStarred, err := clippingMarks(ctx, tx, userID, articleID)
+	if err != nil {
+		return err
+	}
+	if (isSaved && !saved) || (isStarred && !starred) {
+		return rss.ErrClippingMarked
+	}
+
+	if _, err := tx.ExecContext(ctx, `WITH kept AS (
 		    INSERT INTO reads (user_id, article_id, read_at)
 		    SELECT r.user_id, c.id, r.read_at
-		    FROM gone g
-		    JOIN reads r ON r.article_id = g.id AND r.user_id = $2
+		    FROM articles a
+		    JOIN reads r ON r.article_id = a.id AND r.user_id = $2
 		    CROSS JOIN LATERAL (
 		        SELECT b.id
 		        FROM articles b
 		        JOIN feeds bf ON bf.id = b.feed_id
-		        WHERE b.canonical_url = g.canonical_url AND b.canonical_url <> ''
-		          AND bf.owner_id IS NULL
-		        ORDER BY b.id
+		        WHERE b.canonical_url = a.canonical_url AND b.canonical_url <> ''
+		          AND (bf.owner_id IS NULL OR (bf.owner_id = $2 AND bf.kind <> 'clippings'))
+		        ORDER BY EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = $2 AND s.feed_id = b.feed_id) DESC, b.id
 		        LIMIT 1
 		    ) c
+		    WHERE a.id = $1
 		    ON CONFLICT DO NOTHING
-		), deleted AS (
-		    DELETE FROM articles a USING gone g WHERE a.id = g.id RETURNING a.id
 		)
-		SELECT EXISTS (SELECT 1 FROM target),
-		    COALESCE((SELECT marked FROM target), false),
-		    EXISTS (SELECT 1 FROM deleted)`, articleID, userID, keepMarked).Scan(&found, &marked, &removed)
-	switch {
-	case err != nil:
+		DELETE FROM articles WHERE id = $1`, articleID, userID); err != nil {
 		return err
-	case removed:
-		return nil
-	case found && keepMarked && marked:
-		return rss.ErrClippingMarked
 	}
-	// Not theirs, or deleted meanwhile by another request.
-	return rss.ErrNoRecord
+	return tx.Commit()
 }
 
 // findClip is Find on q. Only a reader's own subscriptions are searched,

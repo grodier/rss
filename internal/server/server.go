@@ -477,9 +477,10 @@ type ClippingStore interface {
 	// articleID itself, which removing it deletes.
 	Marks(ctx context.Context, userID, articleID string) (saved, starred bool, err error)
 	// Remove deletes userID's clipping articleID; rss.ErrNoRecord when it
-	// isn't one of their clippings. With keepMarked, one they saved or
-	// starred is kept, as rss.ErrClippingMarked.
-	Remove(ctx context.Context, userID, articleID string, keepMarked bool) error
+	// isn't one of their clippings. saved and starred are what the reader
+	// agreed to lose with it: one with a save or star beyond those is
+	// kept, as rss.ErrClippingMarked.
+	Remove(ctx context.Context, userID, articleID string, saved, starred bool) error
 }
 
 // JobObserver counts jobs for the admin; satisfied by *metrics.Jobs. The

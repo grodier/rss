@@ -30,8 +30,8 @@ var (
 	// ErrDuplicateClipping is a link the reader already has, in their
 	// Clippings or a feed they follow, which clipping doesn't add again.
 	ErrDuplicateClipping = errors.New("rss: the reader already has this link")
-	// ErrClippingMarked is a clipping removing kept, without the reader's
-	// confirmation, because they saved or starred it.
+	// ErrClippingMarked is a clipping removing kept because the reader
+	// saved or starred it, and hadn't agreed to lose that.
 	ErrClippingMarked = errors.New("rss: the clipping is saved or starred")
 )
 

@@ -70,11 +70,11 @@ func (f *fakeClippingStore) Marks(ctx context.Context, userID, articleID string)
 	return f.saved, f.starred, nil
 }
 
-// Remove keeps a saved or starred clipping with keepMarked, as
-// rss.ErrClippingMarked; else it records what it was given, then calls
-// removeFn.
-func (f *fakeClippingStore) Remove(ctx context.Context, userID, articleID string, keepMarked bool) error {
-	if keepMarked && (f.saved || f.starred) {
+// Remove keeps a clipping saved or starred beyond what saved and starred
+// agree to lose, as rss.ErrClippingMarked; else it records what it was
+// given, then calls removeFn.
+func (f *fakeClippingStore) Remove(ctx context.Context, userID, articleID string, saved, starred bool) error {
+	if (f.saved && !saved) || (f.starred && !starred) {
 		return rss.ErrClippingMarked
 	}
 	f.removed = append(f.removed, userID+" "+articleID)
@@ -906,31 +906,31 @@ func clippingRemoveServer(t *testing.T, saved, starred bool) (*Server, *fakeClip
 }
 
 func TestClippingRemoveHandler(t *testing.T) {
+	// saved and starred are the clipping's; post is what the form agrees
+	// to lose: the article page's button posts nothing, the confirmation
+	// what it said.
 	for _, tt := range []struct {
 		name           string
 		saved, starred bool
-		confirm        bool
+		post           url.Values
+		asks           bool
 	}{
-		{"a plain clipping is removed", false, false, false},
-		{"a saved one asks first", true, false, false},
-		{"a starred one asks first", false, true, false},
-		{"a saved and starred one asks first", true, true, false},
-		{"a saved and starred one, confirmed, is removed", true, true, true},
-		{"a plain one, confirmed, is removed", false, false, true},
+		{"a plain clipping is removed", false, false, url.Values{}, false},
+		{"a saved one asks first", true, false, url.Values{}, true},
+		{"a starred one asks first", false, true, url.Values{}, true},
+		{"a saved and starred one asks first", true, true, url.Values{}, true},
+		{"confirmed, a saved and starred one is removed", true, true, url.Values{"saved": {"true"}, "starred": {"true"}}, false},
+		{"confirmed for its save, one starred since asks again", true, true, url.Values{"saved": {"true"}}, true},
+		{"confirmed for its save, one unsaved since is removed", false, false, url.Values{"saved": {"true"}}, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, store := clippingRemoveServer(t, tt.saved, tt.starred)
-			form := url.Values{}
-			if tt.confirm {
-				form.Set("confirm", "true")
-			}
-			rr, flash := serveRemove(t, s, s.clippingRemoveHandler, form)
+			rr, flash := serveRemove(t, s, s.clippingRemoveHandler, tt.post)
 			if rr.Code != http.StatusSeeOther {
 				t.Fatalf("status = %d, want 303: %s", rr.Code, rr.Body)
 			}
-			// It asks first when something else would go, unless asked.
 			wantLocation, wantRemoved, wantFlash := "/clippings", []string{"user-1 " + testArticleID}, "Removed from Clippings."
-			if !tt.confirm && (tt.saved || tt.starred) {
+			if tt.asks {
 				wantLocation, wantRemoved, wantFlash = "/articles/"+testArticleID+"/remove", nil, ""
 			}
 			if loc := rr.Header().Get("Location"); loc != wantLocation {
@@ -949,7 +949,7 @@ func TestClippingRemoveHandler(t *testing.T) {
 		s := articleServer(t, rss.Article{Title: "In a feed"}, nil, nil, nil)
 		store := &fakeClippingStore{}
 		s.services.ClippingService = store
-		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"confirm": {"true"}})
+		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"saved": {"true"}, "starred": {"true"}})
 		assertNotFoundHTML(t, rr)
 		if len(store.removed) != 0 {
 			t.Errorf("removed %v, want nothing", store.removed)
@@ -961,7 +961,7 @@ func TestClippingRemoveHandler(t *testing.T) {
 		s := articleServer(t, rss.Article{}, rss.ErrNoRecord, nil, nil)
 		store := &fakeClippingStore{}
 		s.services.ClippingService = store
-		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"confirm": {"true"}})
+		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"saved": {"true"}, "starred": {"true"}})
 		assertNotFoundHTML(t, rr)
 		if len(store.removed) != 0 {
 			t.Errorf("removed %v, want nothing", store.removed)
@@ -981,7 +981,7 @@ func TestClippingRemoveHandler(t *testing.T) {
 	t.Run("already removed, confirmed, is a 404", func(t *testing.T) {
 		s, store := clippingRemoveServer(t, true, false)
 		store.removeFn = func(context.Context, string, string) error { return rss.ErrNoRecord }
-		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"confirm": {"true"}})
+		rr, _ := serveRemove(t, s, s.clippingRemoveHandler, url.Values{"saved": {"true"}, "starred": {"true"}})
 		assertNotFoundHTML(t, rr)
 	})
 
@@ -1018,10 +1018,16 @@ func TestClippingRemoveConfirm(t *testing.T) {
 				`<a class="feed-row-title" href="/articles/`+testArticleID+`">A clipping</a>`,
 				"<p>From Known Site</p>",
 				`action="/articles/`+testArticleID+`/remove" method="post"`,
-				`<input type="hidden" name="confirm" value="true">`,
 				`<button class="btn-danger-quiet" type="submit" data-busy-label="Removing…"><span data-busy-text>Remove</span></button>`,
 				`<a class="btn" href="/articles/`+testArticleID+`">Cancel</a>`,
 			)
+			// Remove agrees to lose what the page said goes, and only that.
+			for name, want := range map[string]bool{"saved": tt.saved, "starred": tt.starred} {
+				input := `<input type="hidden" name="` + name + `" value="true">`
+				if got := strings.Contains(body, input); got != want {
+					t.Errorf("has %s = %t, want %t", input, got, want)
+				}
+			}
 			if len(store.removed) != 0 {
 				t.Errorf("removed %v, want nothing: the confirmation writes nothing", store.removed)
 			}

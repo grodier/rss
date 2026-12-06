@@ -30,10 +30,13 @@
 
       {{- /* data-busy: a second press would find it gone, a 404. */}}
       <form class="settings-form" action="/articles/{{.Article.ID}}/remove" method="post" data-busy>
-        {{- /* What else goes with it, saved or starred: nothing, when
-             it was unsaved and unstarred since, in another tab. */}}
+        {{- /* What else goes with it: nothing, when it was unsaved and
+             unstarred since, in another tab. */}}
         {{if or .Saved .Starred}}<p class="form-intro">{{if and .Saved .Starred}}It's also saved and starred.{{else if .Saved}}It's also in Saved.{{else}}It's also starred.{{end}} Removing it removes it from there too.</p>{{end}}
-        <input type="hidden" name="confirm" value="true">
+        {{- /* What the reader agrees to lose: anything else found when it's
+             posted asks again. */}}
+        {{if .Saved}}<input type="hidden" name="saved" value="true">{{end}}
+        {{if .Starred}}<input type="hidden" name="starred" value="true">{{end}}
         <div class="form-actions">
           <button class="btn-danger-quiet" type="submit" data-busy-label="Removing…"><span data-busy-text>Remove</span></button>
           <a class="btn" href="/articles/{{.Article.ID}}">Cancel</a>

@@ -1103,6 +1103,10 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
   Its time is its own date, else when it was clipped, which is its place in the timeline.
   Rejected: "Clippings · site" (the name the reader scans for comes second) and the site alone (a clipping looks like a followed feed's).
 - **A clipping with nothing to show says what's happening** (#908): "Getting this article…" while its page is first fetched, checking again by itself, then, if nothing came, that the text couldn't be got, with Read on its site as the primary button, rather than a feed's "no text in its feed".
+- **A reader can remove a clipping, from its article page** (#910): a feed's articles are the feed's, so nothing else in the app deletes an article, but a clipping is the reader's own, and a wrong link or an empty page shouldn't stay in their timeline for good.
+  Removing deletes the article, with the reader's read, save and star of it; it asks first only when it would also take the clipping out of Saved or Starred, as Unfollow does for a name or tags, and again if it was saved or starred since the reader was asked, then lands on `/clippings` with "Removed from Clippings."
+  "Remove from Clippings" is a quiet danger button at the foot of the page, below Read on, as Edit subscription's Unfollow is at its foot, out of the way of reading and of the actions under the title (the owner's pick of three at #910's checkpoint).
+  Rejected: an icon beside Star, Share and Save (a destructive action among frequent ones; rows' foot is full anyway) and an edit mode on `/clippings` to remove several (more to build for a rare action).
 - **`/clippings` is a feed page with Add a link**, and `/clip` names Clippings as its way up, the head's kicker (#908), which other pages below a top-level one can share (`docs/backlog.md`).
 - **A clipping's text is extracted when it's clipped, automatically** (#909, the owner's call): a clipping that showed only its description would send the reader to the site, which is what clipping is for avoiding.
   It's one reader's private copy of a page they asked for, as in Instapaper, Pocket and Feedbin, and it's never shown to anyone else (no shared timeline, Atom, Discover, search across readers or the admin).
@@ -1629,6 +1633,11 @@ Each piece's look (its timing, curve and effect) is recorded here once the owner
 - **No backend changes in this batch**, so it's all quick wins.
   Making navigation itself faster (prefetching, the back-forward cache) needs server work, so it's planned separately ("Instant navigation" in backlog.md).
 - **Two issues are experiments** (#524, the card growing into the article page, and #525, images fading in): built to be seen, then kept or closed as not planned.
+- **A flash takes focus when its page loads**, so screen readers read it: it's a status, but it arrives with a whole page after a post's redirect, and a live region already on a page when it loads isn't reliably announced.
+  This is GOV.UK's pattern for its success banner; the flash shows no ring and doesn't scroll, so only Tab starting after it is visible, as from a skip link.
+  Where the page already put the reader somewhere (a field with autofocus, or the row its URL's fragment names), focus stays and the flash is said in the live region instead.
+  Every flash is a status, not an alert: flashes are plain text, and none is an error of its own kind.
+  Rejected: only a live region (announced unreliably at load, so the flash is often never heard), and filling a live region after load (better, but still lost when a screen reader starts reading the new page).
 - **No framework for page transitions** (Turbo, htmx): cross-document view transitions are CSS, with `app.js` only skipping them on Back and Forward (#513) and shaping the tab underline's move when it's in time (#521), and every page keeps working without JavaScript.
 - **Not taken**, each for its reason:
   - Toasts that dismiss themselves: easy to miss, and a time limit on reading them fails WCAG 2.2.1; flash messages stay until the next page.

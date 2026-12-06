@@ -14,7 +14,7 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>{{if .InProgress}}Importing {{.Filename}}…{{else}}Import finished{{end}}</h1>
       </header>

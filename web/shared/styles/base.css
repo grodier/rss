@@ -518,6 +518,12 @@
     background: var(--info-bg);
   }
 
+  /* A flash takes focus on load so it's read out (flash.ts), but it isn't
+     a control, so it has no ring. */
+  .flash:focus-visible {
+    outline: none;
+  }
+
   /* What waits for the reader: a labeled frame, outlined with no
      fill so it weighs the same in both themes, and clear of what follows
      so it doesn't read as part of the first article, or as a card. Each

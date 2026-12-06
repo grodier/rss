@@ -8,6 +8,7 @@ import "../styles/solo.css";
 import * as busyForms from "../../shared/lib/busy-forms";
 import * as passwordToggle from "../../shared/lib/password-toggle";
 import * as backForward from "../features/back-forward";
+import * as flash from "../features/flash";
 import { clearRecentSearches } from "../features/recent-searches";
 import { setupRUM } from "../features/rum";
 
@@ -16,3 +17,4 @@ backForward.init();
 busyForms.init();
 passwordToggle.init();
 clearRecentSearches();
+flash.init(); // last, so nothing set up after it moves focus

@@ -13,7 +13,7 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Discover</h1>
       </header>
@@ -26,9 +26,7 @@
         <input type="hidden" name="scope" value="{{.Scope}}" />
       </form>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{/* recent-searches.ts shows this in place of the results
            container's contents while the box is focused and empty, with a

@@ -14,15 +14,13 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>{{if .Timeline.ID}}Edit timeline{{else}}New timeline{{end}}</h1>
         {{if .Timeline.ID}}<a class="btn btn-sm" href="/timelines/{{.Timeline.ID}}/share">Share</a>{{end}}
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{/* What the timeline shows, read back in a sentence, and the feeds it
            draws from (timelineFormSummary). timeline-form.ts rebuilds it as the form

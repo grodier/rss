@@ -384,6 +384,20 @@ func TestWaitlistHoneypot(t *testing.T) {
 	}
 }
 
+func TestWaitlistJoinEmailCapped(t *testing.T) {
+	s, _, queue := newWaitlistTestServer(t)
+	queue.err = fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails)
+	rr := postWaitlist(t, s, "192.0.2.1:1234", waitlistValues("ada@example.com"))
+
+	if rr.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusTooManyRequests)
+	}
+	assertBodyContains(t, rr.Body.String(),
+		`<div class="error" role="alert">We&#39;ve sent several emails to ada@example.com in the last hour, so we didn&#39;t send another. Join again in an hour to get a new link.</div>`,
+		`name="email" value="ada@example.com"`,
+	)
+}
+
 func TestWaitlistRateLimit(t *testing.T) {
 	s, store, _ := newWaitlistTestServer(t)
 	for i := 1; i <= 10; i++ {

@@ -182,7 +182,7 @@ func (s *Server) signupFormHandler(w http.ResponseWriter, r *http.Request) {
 	// signup.
 	if !bound {
 		if err := s.sendConfirmation(r.Context(), rss.User{ID: id, Name: form.Name, Email: form.Email}); err != nil {
-			s.logError(r, err)
+			s.logNoticeError(r, err)
 		}
 	}
 

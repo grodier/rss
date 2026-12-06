@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -36,13 +38,13 @@ func TestSendEmail(t *testing.T) {
 		}
 	})
 
-	t.Run("over the per-address cap logs a warning and returns nil", func(t *testing.T) {
+	t.Run("over the per-address cap logs a warning and returns ErrTooManyEmails", func(t *testing.T) {
 		s := newTestServerWith(t, Services{EmailQueue: &fakeEmailQueue{err: fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails)}})
 		var buf bytes.Buffer
 		s.logger = slog.New(slog.NewJSONHandler(&buf, nil))
 
-		if err := s.sendEmail(t.Context(), "someone@example.com", "test", nil); err != nil {
-			t.Fatalf("sendEmail() error = %v, want nil", err)
+		if err := s.sendEmail(t.Context(), "someone@example.com", "test", nil); !errors.Is(err, rss.ErrTooManyEmails) {
+			t.Fatalf("sendEmail() error = %v, want %v", err, rss.ErrTooManyEmails)
 		}
 
 		lines := logLines(t, &buf)
@@ -74,6 +76,33 @@ func TestSendEmail(t *testing.T) {
 			t.Errorf("queued %d messages, want 0", n)
 		}
 	})
+}
+
+func TestLogNoticeError(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		err        error
+		wantLogged bool
+	}{
+		{"the per-address cap, which queueEmail warned about", fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails), false},
+		{"another error", errors.New("boom"), true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newTestServer(t)
+			var buf bytes.Buffer
+			s.logger = slog.New(slog.NewJSONHandler(&buf, nil))
+
+			s.logNoticeError(httptest.NewRequest(http.MethodPost, "/settings/password", nil), tt.err)
+
+			lines := logLines(t, &buf)
+			if !tt.wantLogged && len(lines) != 0 {
+				t.Errorf("logs = %v, want none", lines)
+			}
+			if tt.wantLogged && (len(lines) != 1 || lines[0]["level"] != "ERROR") {
+				t.Errorf("logs = %v, want one error", lines)
+			}
+		})
+	}
 }
 
 func TestAbsoluteURL(t *testing.T) {

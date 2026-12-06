@@ -4,6 +4,7 @@
 // them.
 import { localizeTimes } from "../../shared/lib/local-times";
 import * as backForward from "../features/back-forward";
+import * as flash from "../features/flash";
 import * as imageFallback from "../features/image-fallback";
 import * as infiniteScroll from "../features/infinite-scroll";
 import { enhancePings, initReadMarks } from "../features/read-pings";
@@ -22,3 +23,4 @@ share.init();
 imageFallback.init();
 timelineTabs.init(); // after backForward, as both listen for pageswap and pagereveal
 infiniteScroll.init();
+flash.init(); // last, so nothing set up after it moves focus

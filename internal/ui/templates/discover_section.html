@@ -13,7 +13,7 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       {{/* Discover is a small link above the section's name, not a back
            link. */}}
       <header class="page-head section-head">
@@ -33,9 +33,7 @@
         </ul>
       </nav>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{if .Posts}}
       {{if .Before}}

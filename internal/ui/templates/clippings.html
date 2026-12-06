@@ -14,10 +14,8 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+    <main class="column" id="main" tabindex="-1">
+      {{template "flash" .Flash}}
 
       {{- /* The Clippings feed's page, with a feed page's head: there
            is nothing to follow or refresh, and before the first clip there

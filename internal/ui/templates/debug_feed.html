@@ -15,7 +15,7 @@
 
     {{/* Everything from the fetched document is untrusted: it is only ever
          shown as escaped text. */}}
-    <main class="column inspect">
+    <main class="column inspect" id="main" tabindex="-1">
       <section class="inspect-head">
         <h1>Inspect feed</h1>
         <p>{{or .Feed.Title .Feed.Url}} · <a href="/feeds/{{.Feed.ID}}">Back to the feed</a></p>

@@ -1,0 +1,6 @@
+{{/* flash is the one-time message a post leaves for the page it redirects
+     to (the session's "flash", a string; nothing when it's empty). Every
+     flash is plain text and none is an error of its own kind, so it's a
+     status. A live region already on the page when it loads isn't reliably
+     read out, so flash.ts moves focus to it on load. */}}
+{{define "flash"}}{{with .}}<div class="flash" role="status" data-flash>{{.}}</div>{{end}}{{end}}

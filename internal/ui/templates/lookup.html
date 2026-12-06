@@ -14,14 +14,12 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Looking up {{.SiteKey}}</h1>
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       <section class="empty"{{if .InProgress}} data-lookup-poll{{end}}>
         {{if .InProgress}}

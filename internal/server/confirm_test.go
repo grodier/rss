@@ -434,7 +434,7 @@ func TestConfirmNoticeWaitsForFlash(t *testing.T) {
 		s.sessionManager.Put(r.Context(), "flash", flash)
 	})
 	body := get(s.homeHandler)
-	assertBodyContains(t, body, `<div class="flash">`+html.EscapeString(flash)+`</div>`)
+	assertBodyContains(t, body, `<div class="flash" role="status" data-flash>`+html.EscapeString(flash)+`</div>`)
 	if strings.Contains(body, notice) {
 		t.Error("the notice shows beside the flash")
 	}
@@ -486,7 +486,7 @@ func TestTimelineFlash(t *testing.T) {
 		flashLeft = s.sessionManager.Exists(r.Context(), "flash")
 	})).ServeHTTP(rr, requestWithSession(confirmedSession))
 
-	assertBodyContains(t, rr.Body.String(), `<div class="flash">Thanks, your email address is confirmed.</div>`)
+	assertBodyContains(t, rr.Body.String(), `<div class="flash" role="status" data-flash>Thanks, your email address is confirmed.</div>`)
 	if flashLeft {
 		t.Error("flash is still in the session after the timeline showed it")
 	}

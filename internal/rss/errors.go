@@ -30,6 +30,9 @@ var (
 	// ErrDuplicateClipping is a link the reader already has, in their
 	// Clippings or a feed they follow, which clipping doesn't add again.
 	ErrDuplicateClipping = errors.New("rss: the reader already has this link")
+	// ErrClippingMarked is a clipping removing kept because the reader
+	// saved or starred it, and hadn't agreed to lose that.
+	ErrClippingMarked = errors.New("rss: the clipping is saved or starred")
 )
 
 // Discover's catalog (see Section).

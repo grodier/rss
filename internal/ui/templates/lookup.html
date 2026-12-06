@@ -28,11 +28,17 @@
         <div class="spinner"></div>
         <p>Looking for feeds on {{.SiteKey}}…</p>
         <p><a href="/lookups/{{.ID}}">Refresh</a></p>
-        {{else if .Failed}}
-        <p>We couldn't reach {{.SiteKey}}. Try again later.</p>
-        <p><a href="/discover">Back to Discover</a></p>
+        {{else}}
+        {{if .Failed}}
+        <p>We couldn't reach {{.SiteKey}}. It may be down, or the address may be mistyped.</p>
         {{else}}
         <p>No feeds found on {{.SiteKey}}.</p>
+        <p>If you know its feed's address, paste that into Discover. To keep a single article, <a href="/clippings">clip it</a>.</p>
+        {{end}}
+        {{with .Refused}}<p class="error" role="alert">{{.}}</p>{{end}}
+        <form action="/lookups/{{.ID}}/retry" method="post" data-busy>
+          <button class="btn-sm" type="submit" data-busy-label="Trying again…"><span data-busy-text>Try again</span></button>
+        </form>
         <p><a href="/discover">Back to Discover</a></p>
         {{end}}
       </section>

@@ -74,6 +74,13 @@
     color: var(--text-2);
   }
 
+  /* Below the feed's text (a full article being got, or not got), a line
+     after it rather than a page's empty state. */
+  .article-body ~ :is(.empty, .reader-status) {
+    margin-block-start: 1.5rem;
+    padding-block: 0;
+  }
+
   .reader-status > .spinner {
     flex: none;
     inline-size: 1.25rem;

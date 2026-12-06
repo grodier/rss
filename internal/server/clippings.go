@@ -288,9 +288,9 @@ func (s *Server) visibleClipping(w http.ResponseWriter, r *http.Request) (articl
 // their read, save and star of it, then sends them to /clippings with a
 // flash. A clipping that's saved or starred goes to the confirmation
 // (clippingRemoveConfirmHandler) first, unless the form is that
-// confirmation's (confirm=true), as Unfollow does: the delete itself
-// keeps one that is (RemoveUnmarked), so a save made meanwhile isn't lost
-// unannounced.
+// confirmation's (confirm=true), as Unfollow does. The delete itself
+// keeps one that is (ClippingStore.Remove's keepMarked), so a save made
+// meanwhile isn't lost unannounced.
 func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
 	article, _, ok := s.visibleClipping(w, r)
 	if !ok {
@@ -303,29 +303,15 @@ func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userID, _ := s.authenticatedUserID(r)
-	remove := s.services.ClippingService.Remove
-	if !form.Confirm {
-		remove = s.services.ClippingService.RemoveUnmarked
-	}
-	err := remove(r.Context(), userID, article.ID)
-	if errors.Is(err, rss.ErrNoRecord) && !form.Confirm {
-		// Kept because it's saved or starred, else removed since, in
-		// another tab.
-		saved, starred, merr := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
-		switch {
-		case merr != nil:
-			err = merr
-		case saved || starred:
-			http.Redirect(w, r, "/articles/"+article.ID+"/remove", http.StatusSeeOther)
-			return
-		}
-	}
-	if err != nil {
-		if errors.Is(err, rss.ErrNoRecord) { // removed since, in another tab
-			s.notFoundResponse(w, r)
-		} else {
-			s.serverErrorHTML(w, r, err)
-		}
+	switch err := s.services.ClippingService.Remove(r.Context(), userID, article.ID, !form.Confirm); {
+	case errors.Is(err, rss.ErrClippingMarked):
+		http.Redirect(w, r, "/articles/"+article.ID+"/remove", http.StatusSeeOther)
+		return
+	case errors.Is(err, rss.ErrNoRecord): // removed since, in another tab
+		s.notFoundResponse(w, r)
+		return
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
 		return
 	}
 	s.sessionManager.Put(r.Context(), "flash", clippingRemovedFlash)
@@ -347,37 +333,19 @@ func (s *Server) clippingRemoveConfirmHandler(w http.ResponseWriter, r *http.Req
 		s.serverErrorHTML(w, r, err)
 		return
 	}
-	row := []articleRow{{Article: article, Feed: feed}}
-	s.fillSources(r, row)
-
 	data := struct {
-		Nav     navData
-		Article rss.Article
-		Clip    *clipSource
-		Loses   string // removeLoses
+		Nav            navData
+		Article        rss.Article
+		Clip           *clipSource
+		Saved, Starred bool // what else goes with it
 	}{
 		Nav:     s.nav(r, "feeds"),
 		Article: article,
-		Clip:    row[0].Clip,
-		Loses:   removeLoses(saved, starred),
+		Clip:    s.clipSourceOf(r, article, feed),
+		Saved:   saved,
+		Starred: starred,
 	}
 	if err := s.renderHTML(w, http.StatusOK, "clipping_remove.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)
 	}
-}
-
-// removeLoses is the confirmation's line for what else removing a
-// clipping takes away, or "" for nothing (unsaved and unstarred since, in
-// another tab).
-func removeLoses(saved, starred bool) string {
-	const after = " Removing it removes it from there too."
-	switch {
-	case saved && starred:
-		return "It's also saved and starred." + after
-	case saved:
-		return "It's also in Saved." + after
-	case starred:
-		return "It's also starred." + after
-	}
-	return ""
 }

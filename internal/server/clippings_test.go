@@ -70,17 +70,13 @@ func (f *fakeClippingStore) Marks(ctx context.Context, userID, articleID string)
 	return f.saved, f.starred, nil
 }
 
-// RemoveUnmarked is Remove, except that a saved or starred clipping is
-// kept, and is rss.ErrNoRecord.
-func (f *fakeClippingStore) RemoveUnmarked(ctx context.Context, userID, articleID string) error {
-	if f.saved || f.starred {
-		return rss.ErrNoRecord
+// Remove keeps a saved or starred clipping with keepMarked, as
+// rss.ErrClippingMarked; else it records what it was given, then calls
+// removeFn.
+func (f *fakeClippingStore) Remove(ctx context.Context, userID, articleID string, keepMarked bool) error {
+	if keepMarked && (f.saved || f.starred) {
+		return rss.ErrClippingMarked
 	}
-	return f.Remove(ctx, userID, articleID)
-}
-
-// Remove records what it was given, then calls removeFn.
-func (f *fakeClippingStore) Remove(ctx context.Context, userID, articleID string) error {
 	f.removed = append(f.removed, userID+" "+articleID)
 	if f.removeFn == nil {
 		return nil
@@ -891,18 +887,11 @@ func serveRemove(t *testing.T, s *Server, h http.HandlerFunc, form url.Values) (
 	target := "/articles/" + testArticleID + "/remove"
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	if form != nil {
-		req = httptest.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req = postFormRequest(target, form)
 	}
-	req = withRouteID(req, testArticleID)
-	req = req.WithContext(context.WithValue(req.Context(), authenticatedUserIDContextKey, "user-1"))
-	rr := httptest.NewRecorder()
-	var flash string
-	s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h(w, r)
-		flash = s.sessionManager.GetString(r.Context(), "flash")
-	})).ServeHTTP(rr, req)
-	return rr, flash
+	// The session first: serveConfirm's would replace the route's context.
+	req = req.WithContext(requestWithSession(rss.Session{User: rss.User{ID: "user-1"}}).Context())
+	return serveConfirm(t, s, h, withRouteID(req, testArticleID), nil)
 }
 
 // clippingRemoveServer is a server whose article is user-1's clipping,
@@ -917,22 +906,17 @@ func clippingRemoveServer(t *testing.T, saved, starred bool) (*Server, *fakeClip
 }
 
 func TestClippingRemoveHandler(t *testing.T) {
-	removed := []string{"user-1 " + testArticleID}
-	confirmURL := "/articles/" + testArticleID + "/remove"
-
 	for _, tt := range []struct {
 		name           string
 		saved, starred bool
 		confirm        bool
-		wantLocation   string
-		wantRemoved    []string
 	}{
-		{"a plain clipping is removed", false, false, false, "/clippings", removed},
-		{"a saved one asks first", true, false, false, confirmURL, nil},
-		{"a starred one asks first", false, true, false, confirmURL, nil},
-		{"a saved and starred one asks first", true, true, false, confirmURL, nil},
-		{"a saved and starred one, confirmed, is removed", true, true, true, "/clippings", removed},
-		{"a plain one, confirmed, is removed", false, false, true, "/clippings", removed},
+		{"a plain clipping is removed", false, false, false},
+		{"a saved one asks first", true, false, false},
+		{"a starred one asks first", false, true, false},
+		{"a saved and starred one asks first", true, true, false},
+		{"a saved and starred one, confirmed, is removed", true, true, true},
+		{"a plain one, confirmed, is removed", false, false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, store := clippingRemoveServer(t, tt.saved, tt.starred)
@@ -944,15 +928,16 @@ func TestClippingRemoveHandler(t *testing.T) {
 			if rr.Code != http.StatusSeeOther {
 				t.Fatalf("status = %d, want 303: %s", rr.Code, rr.Body)
 			}
-			if loc := rr.Header().Get("Location"); loc != tt.wantLocation {
-				t.Errorf("Location = %q, want %q", loc, tt.wantLocation)
+			// It asks first when something else would go, unless asked.
+			wantLocation, wantRemoved, wantFlash := "/clippings", []string{"user-1 " + testArticleID}, "Removed from Clippings."
+			if !tt.confirm && (tt.saved || tt.starred) {
+				wantLocation, wantRemoved, wantFlash = "/articles/"+testArticleID+"/remove", nil, ""
 			}
-			if !slices.Equal(store.removed, tt.wantRemoved) {
-				t.Errorf("removed %v, want %v", store.removed, tt.wantRemoved)
+			if loc := rr.Header().Get("Location"); loc != wantLocation {
+				t.Errorf("Location = %q, want %q", loc, wantLocation)
 			}
-			wantFlash := ""
-			if tt.wantRemoved != nil {
-				wantFlash = "Removed from Clippings."
+			if !slices.Equal(store.removed, wantRemoved) {
+				t.Errorf("removed %v, want %v", store.removed, wantRemoved)
 			}
 			if flash != wantFlash {
 				t.Errorf("flash = %q, want %q", flash, wantFlash)
@@ -1011,15 +996,14 @@ func TestClippingRemoveHandler(t *testing.T) {
 }
 
 func TestClippingRemoveConfirm(t *testing.T) {
-	const after = " Removing it removes it from there too."
 	for _, tt := range []struct {
 		name           string
 		saved, starred bool
 		want           string
 	}{
-		{"saved", true, false, "It&#39;s also in Saved." + after},
-		{"starred", false, true, "It&#39;s also starred." + after},
-		{"both", true, true, "It&#39;s also saved and starred." + after},
+		{"saved", true, false, "It's also in Saved."},
+		{"starred", false, true, "It's also starred."},
+		{"both", true, true, "It's also saved and starred."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, store := clippingRemoveServer(t, tt.saved, tt.starred)
@@ -1030,7 +1014,7 @@ func TestClippingRemoveConfirm(t *testing.T) {
 			body := rr.Body.String()
 			assertContains(t, body,
 				"<h1>Remove this clipping?</h1>",
-				`<p class="form-intro">`+tt.want+`</p>`,
+				`<p class="form-intro">`+tt.want+` Removing it removes it from there too.</p>`,
 				`<a class="feed-row-title" href="/articles/`+testArticleID+`">A clipping</a>`,
 				"<p>From Known Site</p>",
 				`action="/articles/`+testArticleID+`/remove" method="post"`,
@@ -1050,7 +1034,7 @@ func TestClippingRemoveConfirm(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200", rr.Code)
 		}
-		assertNotContains(t, rr.Body.String(), "It&#39;s also", `class="form-intro"`)
+		assertNotContains(t, rr.Body.String(), "It's also", `class="form-intro"`)
 	})
 
 	t.Run("a web feed's article is a 404", func(t *testing.T) {

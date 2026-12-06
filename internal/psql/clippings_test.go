@@ -353,21 +353,41 @@ func TestClippingRepositoryFetching(t *testing.T) {
 	})
 }
 
-// rowsFor counts the rows of each table that references articles for
-// articleID: reads, saves, stars, timeline_entries and enrich_jobs.
+// clip adds u, or a new address when u is nil, to userID's Clippings and
+// returns the clipping's ID.
+func clip(t *testing.T, repo *ClippingRepository, userID string, u *url.URL) string {
+	t.Helper()
+	if u == nil {
+		u = clipURL(t)
+	}
+	id, _, err := repo.Add(t.Context(), userID, u, "")
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	return id
+}
+
+// feedCopy adds the article at u to a new feed userID follows, as a copy
+// of their clipping of it, and returns its ID.
+func feedCopy(t *testing.T, db *sql.DB, userID string, u *url.URL) string {
+	t.Helper()
+	feed := newSubscribedFeed(t, db, userID)
+	if _, err := saveArticles(t.Context(), db, feed.ID, []rss.Article{{ExternalID: "1", URL: u.String(), CanonicalURL: u.String(), Title: "In the feed"}}); err != nil {
+		t.Fatalf("saveArticles: %v", err)
+	}
+	return articleID(t, db, feed.ID, "1")
+}
+
+// rowsFor counts articleID's rows in articles and in each table that
+// references it, leaving out the tables where it has none.
 func rowsFor(t *testing.T, db *sql.DB, articleID string) map[string]int {
 	t.Helper()
 	counts := map[string]int{}
-	for _, table := range []string{"articles", "reads", "saves", "stars", "timeline_entries", "enrich_jobs"} {
-		col := "article_id"
-		if table == "articles" {
-			col = "id"
-		}
-		var n int
-		if err := db.QueryRow(`SELECT count(*) FROM `+table+` WHERE `+col+` = $1`, articleID).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		if n > 0 {
+	for table, col := range map[string]string{
+		"articles": "id", "reads": "article_id", "saves": "article_id", "stars": "article_id",
+		"timeline_entries": "article_id", "enrich_jobs": "article_id",
+	} {
+		if n := countRows(t, db, `SELECT count(*) FROM `+table+` WHERE `+col+` = $1`, articleID); n > 0 {
 			counts[table] = n
 		}
 	}
@@ -378,37 +398,30 @@ func TestClippingRepositoryRemove(t *testing.T) {
 	t.Parallel()
 	db := psqltest.NewDB(t)
 	repo := NewClippingRepository(db)
+	saves, stars, reads := NewSaveRepository(db), NewStarRepository(db), NewReadRepository(db)
 
 	t.Run("removes the clipping and what's on it", func(t *testing.T) {
 		user := newTestUser(t, db)
-		id, _, err := repo.Add(t.Context(), user, clipURL(t), "A clip")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
-		if err := NewReadRepository(db).MarkRead(t.Context(), user, id); err != nil {
-			t.Fatalf("MarkRead: %v", err)
-		}
-		if err := NewSaveRepository(db).Save(t.Context(), user, id); err != nil {
-			t.Fatalf("Save: %v", err)
-		}
-		if err := NewStarRepository(db).Star(t.Context(), user, id); err != nil {
-			t.Fatalf("Star: %v", err)
+		id := clip(t, repo, user, nil)
+		for _, mark := range []func(context.Context, string, string) error{reads.MarkRead, saves.Save, stars.Star} {
+			if err := mark(t.Context(), user, id); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if _, err := db.Exec(`INSERT INTO timeline_entries (user_id, article_id, feed_id, timeline_at) SELECT $1, id, feed_id, now() FROM articles WHERE id = $2`, user, id); err != nil {
 			t.Fatal(err)
 		}
-		before := rowsFor(t, db, id)
-		if len(before) != 6 {
+		if before := rowsFor(t, db, id); len(before) != 6 {
 			t.Fatalf("before: rows = %v, want one in each table", before)
 		}
 
-		if err := repo.Remove(t.Context(), user, id); err != nil {
+		if err := repo.Remove(t.Context(), user, id, false); err != nil {
 			t.Fatalf("Remove: %v", err)
 		}
 		if got := rowsFor(t, db, id); len(got) != 0 {
 			t.Errorf("after: rows = %v, want none", got)
 		}
-		if err := repo.Remove(t.Context(), user, id); !errors.Is(err, rss.ErrNoRecord) {
+		if err := repo.Remove(t.Context(), user, id, false); !errors.Is(err, rss.ErrNoRecord) {
 			t.Errorf("Remove again: err = %v, want ErrNoRecord", err)
 		}
 		// The Clippings feed stays, for the next clip.
@@ -417,20 +430,50 @@ func TestClippingRepositoryRemove(t *testing.T) {
 		}
 	})
 
+	for _, tt := range []struct {
+		name string
+		mark func(ctx context.Context, userID, articleID string) error
+	}{
+		{"saved", saves.Save},
+		{"starred", stars.Star},
+	} {
+		t.Run("keepMarked keeps a "+tt.name+" clipping", func(t *testing.T) {
+			user := newTestUser(t, db)
+			id := clip(t, repo, user, nil)
+			if err := tt.mark(t.Context(), user, id); err != nil {
+				t.Fatal(err)
+			}
+			if err := repo.Remove(t.Context(), user, id, true); !errors.Is(err, rss.ErrClippingMarked) {
+				t.Errorf("Remove: err = %v, want ErrClippingMarked", err)
+			}
+			if got := rowsFor(t, db, id); got["articles"] != 1 {
+				t.Errorf("rows = %v, want the clipping kept", got)
+			}
+		})
+	}
+
+	t.Run("keepMarked removes an unmarked one, whoever else marked it", func(t *testing.T) {
+		user := newTestUser(t, db)
+		id := clip(t, repo, user, nil)
+		// Another reader's save of it is theirs.
+		if _, err := db.Exec(`INSERT INTO saves (user_id, article_id) VALUES ($1, $2)`, newTestUser(t, db), id); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.Remove(t.Context(), user, id, true); err != nil {
+			t.Fatalf("Remove: %v", err)
+		}
+		if got := rowsFor(t, db, id); len(got) != 0 {
+			t.Errorf("rows = %v, want none", got)
+		}
+	})
+
 	t.Run("its read moves to a copy in a feed", func(t *testing.T) {
 		user := newTestUser(t, db)
 		u := clipURL(t)
-		id, _, err := repo.Add(t.Context(), user, u, "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
+		id := clip(t, repo, user, u)
 		// Another reader's clipping of it is a copy that mustn't take the
 		// read: it's theirs, and could be removed too.
-		theirs, _, err := repo.Add(t.Context(), newTestUser(t, db), u, "")
-		if err != nil {
-			t.Fatalf("Add another reader's: %v", err)
-		}
-		reads := NewReadRepository(db)
+		theirs := clip(t, repo, newTestUser(t, db), u)
 		if err := reads.MarkRead(t.Context(), user, id); err != nil {
 			t.Fatalf("MarkRead: %v", err)
 		}
@@ -440,13 +483,9 @@ func TestClippingRepositoryRemove(t *testing.T) {
 		}
 		// The reader follows a feed with the article after reading the
 		// clipping: the feed's copy is read through it.
-		feed := newSubscribedFeed(t, db, user)
-		if _, err := saveArticles(t.Context(), db, feed.ID, []rss.Article{{ExternalID: "1", URL: u.String(), CanonicalURL: u.String(), Title: "In the feed"}}); err != nil {
-			t.Fatalf("saveArticles: %v", err)
-		}
-		copyID := articleID(t, db, feed.ID, "1")
+		copyID := feedCopy(t, db, user, u)
 
-		if err := repo.Remove(t.Context(), user, id); err != nil {
+		if err := repo.Remove(t.Context(), user, id, false); err != nil {
 			t.Fatalf("Remove: %v", err)
 		}
 		var movedAt time.Time
@@ -461,59 +500,11 @@ func TestClippingRepositoryRemove(t *testing.T) {
 		}
 	})
 
-	t.Run("another reader's clipping is untouched", func(t *testing.T) {
-		owner := newTestUser(t, db)
-		id, _, err := repo.Add(t.Context(), owner, clipURL(t), "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
-		if err := repo.Remove(t.Context(), newTestUser(t, db), id); !errors.Is(err, rss.ErrNoRecord) {
-			t.Errorf("Remove: err = %v, want ErrNoRecord", err)
-		}
-		if got := rowsFor(t, db, id); got["articles"] != 1 {
-			t.Errorf("rows = %v, want the clipping kept", got)
-		}
-	})
-
-	t.Run("a web feed's article is untouched", func(t *testing.T) {
-		user := newTestUser(t, db)
-		feed := newSubscribedFeed(t, db, user)
-		if _, err := saveArticles(t.Context(), db, feed.ID, []rss.Article{{ExternalID: "1", URL: clipURL(t).String(), Title: "In the feed"}}); err != nil {
-			t.Fatalf("saveArticles: %v", err)
-		}
-		id := articleID(t, db, feed.ID, "1")
-		if err := repo.Remove(t.Context(), user, id); !errors.Is(err, rss.ErrNoRecord) {
-			t.Errorf("Remove: err = %v, want ErrNoRecord", err)
-		}
-		if got := rowsFor(t, db, id); got["articles"] != 1 {
-			t.Errorf("rows = %v, want the article kept", got)
-		}
-	})
-}
-
-func TestClippingRepositoryRemoveUnmarked(t *testing.T) {
-	t.Parallel()
-	db := psqltest.NewDB(t)
-	repo := NewClippingRepository(db)
-
-	for _, tt := range []struct {
-		name string
-		mark func(ctx context.Context, userID, articleID string) error
-	}{
-		{"saved", NewSaveRepository(db).Save},
-		{"starred", NewStarRepository(db).Star},
-	} {
-		t.Run("a "+tt.name+" clipping is kept", func(t *testing.T) {
-			user := newTestUser(t, db)
-			id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
-			if err != nil {
-				t.Fatalf("Add: %v", err)
-			}
-			if err := tt.mark(t.Context(), user, id); err != nil {
-				t.Fatalf("mark: %v", err)
-			}
-			if err := repo.RemoveUnmarked(t.Context(), user, id); !errors.Is(err, rss.ErrNoRecord) {
-				t.Errorf("RemoveUnmarked: err = %v, want ErrNoRecord", err)
+	for _, keepMarked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("another reader's clipping is untouched, keepMarked=%t", keepMarked), func(t *testing.T) {
+			id := clip(t, repo, newTestUser(t, db), nil)
+			if err := repo.Remove(t.Context(), newTestUser(t, db), id, keepMarked); !errors.Is(err, rss.ErrNoRecord) {
+				t.Errorf("Remove: err = %v, want ErrNoRecord", err)
 			}
 			if got := rowsFor(t, db, id); got["articles"] != 1 {
 				t.Errorf("rows = %v, want the clipping kept", got)
@@ -521,47 +512,14 @@ func TestClippingRepositoryRemoveUnmarked(t *testing.T) {
 		})
 	}
 
-	t.Run("an unmarked one goes, with its read", func(t *testing.T) {
+	t.Run("a web feed's article is untouched", func(t *testing.T) {
 		user := newTestUser(t, db)
-		id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
-		if err := NewReadRepository(db).MarkRead(t.Context(), user, id); err != nil {
-			t.Fatalf("MarkRead: %v", err)
-		}
-		if err := repo.RemoveUnmarked(t.Context(), user, id); err != nil {
-			t.Fatalf("RemoveUnmarked: %v", err)
-		}
-		if got := rowsFor(t, db, id); len(got) != 0 {
-			t.Errorf("rows = %v, want none", got)
-		}
-	})
-
-	t.Run("another reader's marks don't keep it", func(t *testing.T) {
-		user, other := newTestUser(t, db), newTestUser(t, db)
-		id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
-		if _, err := db.Exec(`INSERT INTO saves (user_id, article_id) VALUES ($1, $2)`, other, id); err != nil {
-			t.Fatal(err)
-		}
-		if err := repo.RemoveUnmarked(t.Context(), user, id); err != nil {
-			t.Errorf("RemoveUnmarked: %v", err)
-		}
-	})
-
-	t.Run("another reader's clipping is untouched", func(t *testing.T) {
-		id, _, err := repo.Add(t.Context(), newTestUser(t, db), clipURL(t), "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
-		if err := repo.RemoveUnmarked(t.Context(), newTestUser(t, db), id); !errors.Is(err, rss.ErrNoRecord) {
-			t.Errorf("RemoveUnmarked: err = %v, want ErrNoRecord", err)
+		id := feedCopy(t, db, user, clipURL(t))
+		if err := repo.Remove(t.Context(), user, id, false); !errors.Is(err, rss.ErrNoRecord) {
+			t.Errorf("Remove: err = %v, want ErrNoRecord", err)
 		}
 		if got := rowsFor(t, db, id); got["articles"] != 1 {
-			t.Errorf("rows = %v, want the clipping kept", got)
+			t.Errorf("rows = %v, want the article kept", got)
 		}
 	})
 }
@@ -583,10 +541,7 @@ func TestClippingRepositoryMarks(t *testing.T) {
 
 	t.Run("its own save and star", func(t *testing.T) {
 		user := newTestUser(t, db)
-		id, _, err := repo.Add(t.Context(), user, clipURL(t), "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
+		id := clip(t, repo, user, nil)
 		check(t, user, id, false, false)
 		if err := NewSaveRepository(db).Save(t.Context(), user, id); err != nil {
 			t.Fatalf("Save: %v", err)
@@ -603,21 +558,14 @@ func TestClippingRepositoryMarks(t *testing.T) {
 	t.Run("a save of a copy in another feed isn't the clipping's", func(t *testing.T) {
 		user := newTestUser(t, db)
 		u := clipURL(t)
-		id, _, err := repo.Add(t.Context(), user, u, "")
-		if err != nil {
-			t.Fatalf("Add: %v", err)
-		}
+		id := clip(t, repo, user, u)
 		// The reader follows a feed with the article after clipping it,
 		// and saves it there.
-		feed := newSubscribedFeed(t, db, user)
-		if _, err := saveArticles(t.Context(), db, feed.ID, []rss.Article{{ExternalID: "1", URL: u.String(), CanonicalURL: u.String(), Title: "In the feed"}}); err != nil {
-			t.Fatalf("saveArticles: %v", err)
-		}
-		if err := NewSaveRepository(db).Save(t.Context(), user, articleID(t, db, feed.ID, "1")); err != nil {
+		if err := NewSaveRepository(db).Save(t.Context(), user, feedCopy(t, db, user, u)); err != nil {
 			t.Fatalf("Save: %v", err)
 		}
 		check(t, user, id, false, false)
-		if err := repo.Remove(t.Context(), user, id); err != nil {
+		if err := repo.Remove(t.Context(), user, id, true); err != nil {
 			t.Fatalf("Remove: %v", err)
 		}
 		saved, err := NewSaveRepository(db).HasSaves(t.Context(), user)

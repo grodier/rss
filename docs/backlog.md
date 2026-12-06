@@ -280,6 +280,10 @@ Each with when it pays off:
 
 ## Reading
 
+- [ ] **Reads that can't be lost with an article (needs planning).**
+  A read is stored on one article row but counts for every copy with its canonical URL (`markedArticleIDs`), so deleting an article has to carry its read over to a copy by hand, as `ClippingRepository.Remove` does (#910), the one delete today.
+  Keying reads on the canonical URL, or on a URL identity table, would make any future delete (pruning, an admin delete) safe without that step; saves and stars have the same shape.
+  Found by #910's review.
 - [ ] **One text helper in `internal/sanitize`.**
   `textOf` (`social.go`) and `textContent` (`sanitize.go`) both return the text under a node; keep one in `sanitize.go`.
   They differ only on a bare text node, which `textOf` returns and `textContent` doesn't, so check the post cards' callers before merging them.

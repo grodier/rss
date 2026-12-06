@@ -279,6 +279,10 @@ func TestSiteHandlerRecheck(t *testing.T) {
 					t.Errorf("body does not contain %q: %s", want, body)
 				}
 			}
+			// Without the button, a reader sent here isn't left at a dead end.
+			if got, want := strings.Contains(body, "you can check again later."), tt.wantChecked && !tt.wantButton; got != want {
+				t.Errorf("check again later shown = %v, want %v: %s", got, want, body)
+			}
 			if got := strings.Contains(body, checking); got != tt.wantPending {
 				t.Errorf("checking shown = %v, want %v: %s", got, tt.wantPending, body)
 			}

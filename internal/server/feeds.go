@@ -1030,17 +1030,17 @@ func feedLabel(feed rss.Feed) string {
 func fetchProblem(p rss.FetchProblem) string {
 	switch p {
 	case rss.FetchUnreachable:
-		return "The site couldn't be reached."
+		return "We couldn't reach its site."
 	case rss.FetchTimeout:
-		return "The site took too long to answer."
+		return "Its site took too long to answer."
 	case rss.FetchNotFound:
-		return "The site says the feed's address is “not found”."
+		return "Its site says there's nothing at the feed's address."
 	case rss.FetchForbidden:
-		return "The site refused us access to the feed."
+		return "Its site won't let us read the feed."
 	case rss.FetchError:
-		return "The site answered with an error."
+		return "Its site answered with an error."
 	case rss.FetchNotFeed:
-		return "The feed's address no longer returns a feed."
+		return "The feed's address no longer returns a feed we can read."
 	}
 	return ""
 }

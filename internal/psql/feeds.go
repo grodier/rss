@@ -220,11 +220,12 @@ func (r *FeedRepository) RecordNotModified(ctx context.Context, id string, next 
 }
 
 // MarkGone records that feed id answered 410 Gone: sets gone_at and
-// last_attempt_at to now() and last_error to "status 410". Gone feeds are
+// last_attempt_at to now() and last_error to "status 410", and clears
+// fetch_problem. Gone feeds are
 // never claimed by ClaimDue. rss.ErrNoRecord if the feed doesn't exist.
 func (r *FeedRepository) MarkGone(ctx context.Context, id string) error {
 	stmt := `UPDATE feeds SET gone_at = now(), last_attempt_at = now(), last_error = 'status 410',
-			refresh_requested_at = NULL
+			fetch_problem = '', refresh_requested_at = NULL
 		WHERE id = $1`
 
 	return execOne(ctx, r.DB, stmt, id)

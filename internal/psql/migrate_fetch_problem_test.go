@@ -40,6 +40,7 @@ func TestMigrateFeedFetchProblem(t *testing.T) {
 		{"ingest: feed unreachable: fetch: response too large", 1, false, rss.FetchNotFeed},
 		{`ingest: feed unreachable: Get "https://example.com/feed": context deadline exceeded (Client.Timeout exceeded while awaiting headers)`, 1, false, rss.FetchTimeout},
 		{`ingest: feed unreachable: Get "https://example.com/feed": dial tcp: lookup example.com: no such host`, 3, false, rss.FetchUnreachable},
+		{`ingest: feed unreachable: Get "https://example.com/next": fetch: too many redirects`, 2, false, rss.FetchError},
 		{"status 410", 0, true, ""},
 		{"", 0, false, ""},
 	}

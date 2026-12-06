@@ -757,13 +757,40 @@ func TestProblem(t *testing.T) {
 		{"503", status(http.StatusServiceUnavailable), fmt.Errorf("%w: status 503", ErrUnreachable), rss.FetchError},
 		{"deadline", nil, fmt.Errorf("%w: %w", ErrUnreachable, context.DeadlineExceeded), rss.FetchTimeout},
 		{"blocked address", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrBlockedAddress), rss.FetchUnreachable},
-		{"too many redirects", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrTooManyRedirects), rss.FetchUnreachable},
+		{"too many redirects", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrTooManyRedirects), rss.FetchError},
 		{"refused", nil, fmt.Errorf("%w: connection refused", ErrUnreachable), rss.FetchUnreachable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := Problem(tt.resp, tt.err); got != tt.want {
 				t.Errorf("Problem = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	// Errors as the real client returns them.
+	clientTests := []struct {
+		name string
+		opts fetch.Options
+		h    http.HandlerFunc
+		want rss.FetchProblem
+	}{
+		{"blocked address from the client", fetch.Options{}, func(http.ResponseWriter, *http.Request) {}, rss.FetchUnreachable},
+		{"redirect loop from the client", fetch.Options{AllowPrivate: true}, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, r.URL.Path, http.StatusFound)
+		}, rss.FetchError},
+	}
+	for _, tt := range clientTests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(tt.h)
+			t.Cleanup(srv.Close)
+			store := &fakeStore{}
+			r := &Refresher{Fetcher: fetch.New(tt.opts), Store: store}
+			if _, err := r.Refresh(context.Background(), rss.Feed{ID: "feed-1", Url: srv.URL}); !errors.Is(err, ErrUnreachable) {
+				t.Fatalf("err = %v, want %v", err, ErrUnreachable)
+			}
+			if len(store.failures) != 1 || store.failures[0].problem != tt.want {
+				t.Errorf("failures = %+v, want one with problem %q", store.failures, tt.want)
 			}
 		})
 	}

@@ -6,7 +6,7 @@ UPDATE feeds SET fetch_problem = CASE
         WHEN last_error LIKE 'ingest: not a feed%' OR last_error LIKE '%response too large%' THEN 'not_feed'
         WHEN last_error ~ 'status 404$' THEN 'not_found'
         WHEN last_error ~ 'status (401|403)$' THEN 'forbidden'
-        WHEN last_error ~ 'status [0-9]+$' THEN 'error'
+        WHEN last_error ~ 'status [0-9]+$' OR last_error LIKE '%too many redirects%' THEN 'error'
         WHEN last_error ILIKE '%timeout%' OR last_error LIKE '%deadline exceeded%' THEN 'timeout'
         ELSE 'unreachable'
     END

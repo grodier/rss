@@ -193,7 +193,7 @@ func Problem(resp *fetch.Response, err error) rss.FetchProblem {
 		return rss.FetchNotFound
 	case resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden):
 		return rss.FetchForbidden
-	case resp != nil:
+	case resp != nil, errors.Is(err, fetch.ErrTooManyRedirects):
 		return rss.FetchError
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
 		return rss.FetchTimeout

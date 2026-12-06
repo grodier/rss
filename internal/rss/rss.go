@@ -56,11 +56,11 @@ type Feed struct {
 type FetchProblem string
 
 const (
-	FetchUnreachable FetchProblem = "unreachable" // the request failed: no such host, refused, a TLS error, a blocked address, too many redirects
+	FetchUnreachable FetchProblem = "unreachable" // the request failed: no such host, refused, a TLS error, a blocked address
 	FetchTimeout     FetchProblem = "timeout"     // the site took too long to answer
 	FetchNotFound    FetchProblem = "not_found"   // the address answered 404
 	FetchForbidden   FetchProblem = "forbidden"   // the address answered 401 or 403
-	FetchError       FetchProblem = "error"       // any other non-2xx status
+	FetchError       FetchProblem = "error"       // any other non-2xx status, or a redirect loop
 	FetchNotFeed     FetchProblem = "not_feed"    // the address answered, but not with a feed we can read
 )
 

@@ -762,7 +762,7 @@ func TestFeedsHandler(t *testing.T) {
 		{"gone", rss.Feed{GoneAt: latest}, []string{"This feed no longer exists."}, []string{"failing to update"}},
 		{"3 failures", rss.Feed{ConsecutiveFailures: 3}, []string{`<p class="fetch-error">This feed is failing to update.</p>`}, []string{"no longer exists"}},
 		{"3 failures with a problem", rss.Feed{ConsecutiveFailures: 3, FetchProblem: rss.FetchNotFound, LastError: "ingest: feed unreachable: status 404"},
-			[]string{`<p class="fetch-error">This feed is failing to update. The site says the feed&#39;s address is “not found”.</p>`}, []string{"status 404"}},
+			[]string{`<p class="fetch-error">This feed is failing to update. Its site says there&#39;s nothing at the feed&#39;s address.</p>`}, []string{"status 404"}},
 		{"2 failures", rss.Feed{ConsecutiveFailures: 2}, nil, []string{"failing to update", "no longer exists"}},
 		{"gone wins over failing", rss.Feed{GoneAt: latest, ConsecutiveFailures: 5}, []string{"This feed no longer exists."}, []string{"failing to update"}},
 	}
@@ -1126,14 +1126,14 @@ func TestFeedHandlerFetchStatus(t *testing.T) {
 	}{
 		{"no failures", 0, "", []string{`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`}, []string{"fetch-error"}},
 		{"one failure", 1, rss.FetchTimeout, []string{
-			`<p class="fetch-error">The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). The site took too long to answer. We'll keep trying.</p>`,
+			`<p class="fetch-error">The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). Its site took too long to answer. We'll keep trying.</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
 		}, []string{"The last 1 attempts", "#site-recheck"}},
 		{"two failures", 2, rss.FetchUnreachable, []string{
-			`<p class="fetch-error">The last 2 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The site couldn&#39;t be reached. We'll keep trying.</p>`,
+			`<p class="fetch-error">The last 2 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. We couldn&#39;t reach its site. We'll keep trying.</p>`,
 		}, []string{"#site-recheck"}},
 		{"three failures", 3, rss.FetchNotFeed, []string{
-			`<p class="fetch-error">The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The feed&#39;s address no longer returns a feed. We'll keep trying. ` + recheck + `</p>`,
+			`<p class="fetch-error">The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The feed&#39;s address no longer returns a feed we can read. We'll keep trying. ` + recheck + `</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
 		}, nil},
 		{"three failures without a problem", 3, "", []string{

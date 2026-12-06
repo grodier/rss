@@ -890,6 +890,13 @@ func TestFeedRepositoryMarkGone(t *testing.T) {
 			t.Fatalf("new feed has GoneAt %v; want zero", stored.GoneAt)
 		}
 
+		if err := repo.RecordFailure(ctx, feed.ID, "boom", rss.FetchTimeout, stored.NextFetch); err != nil {
+			t.Fatalf("RecordFailure: %v", err)
+		}
+		if stored, err = repo.GetByID(ctx, feed.ID); err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+
 		before := dbNow(t, db)
 		if err := repo.MarkGone(ctx, feed.ID); err != nil {
 			t.Fatalf("MarkGone: %v", err)
@@ -897,6 +904,9 @@ func TestFeedRepositoryMarkGone(t *testing.T) {
 		got, err := repo.GetByID(ctx, feed.ID)
 		if err != nil {
 			t.Fatalf("GetByID: %v", err)
+		}
+		if got.FetchProblem != "" {
+			t.Errorf("got FetchProblem %q; want cleared", got.FetchProblem)
 		}
 		if got.GoneAt.Before(before) || !got.GoneAt.Equal(got.LastAttempt) {
 			t.Errorf("got GoneAt %v, LastAttempt %v; want both the same, not before %v", got.GoneAt, got.LastAttempt, before)

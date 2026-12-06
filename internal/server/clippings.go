@@ -251,3 +251,105 @@ func (s *Server) renderClip(w http.ResponseWriter, r *http.Request, status int, 
 		s.serverErrorHTML(w, r, err)
 	}
 }
+
+// clippingRemovedFlash is the flash after removing a clipping.
+const clippingRemovedFlash = "Removed from Clippings."
+
+// clippingRemoveForm is what the article page's "Remove from Clippings"
+// and the confirmation's Remove post.
+type clippingRemoveForm struct {
+	// Saved and Starred are what the confirmation said goes with it, so
+	// the reader agreed to lose them; the article page's button posts
+	// neither.
+	Saved   bool `form:"saved"`
+	Starred bool `form:"starred"`
+}
+
+// visibleClipping is visibleArticle for the reader's own clippings: any
+// other article is a 404, as is another reader's clipping, which
+// visibleArticle already refuses. If ok is false it has already written
+// the response.
+func (s *Server) visibleClipping(w http.ResponseWriter, r *http.Request) (article rss.Article, feed rss.Feed, ok bool) {
+	article, ok = s.visibleArticle(w, r)
+	if !ok {
+		return rss.Article{}, rss.Feed{}, false
+	}
+	userID, _ := s.authenticatedUserID(r)
+	feed, err := s.services.FeedService.GetVisible(r.Context(), userID, article.FeedID)
+	switch {
+	case errors.Is(err, rss.ErrNoRecord) || (err == nil && !feed.IsClippings()):
+		s.notFoundResponse(w, r)
+		return rss.Article{}, rss.Feed{}, false
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return rss.Article{}, rss.Feed{}, false
+	}
+	return article, feed, true
+}
+
+// clippingRemoveHandler deletes one of the reader's clippings, and with it
+// their read, save and star of it, then sends them to /clippings with a
+// flash. A clipping with a save or star the form didn't agree to lose
+// goes to the confirmation (clippingRemoveConfirmHandler) instead, as
+// Unfollow does: the article page's button agrees to lose nothing, the
+// confirmation to what it said. The delete checks that itself
+// (ClippingStore.Remove), so a save made meanwhile, in another tab, is
+// never lost unannounced: the reader is asked again.
+func (s *Server) clippingRemoveHandler(w http.ResponseWriter, r *http.Request) {
+	article, _, ok := s.visibleClipping(w, r)
+	if !ok {
+		return
+	}
+	var form clippingRemoveForm
+	if err := s.decodePostForm(w, r, &form); err != nil {
+		s.formErrorResponse(w, r, err)
+		return
+	}
+
+	userID, _ := s.authenticatedUserID(r)
+	switch err := s.services.ClippingService.Remove(r.Context(), userID, article.ID, form.Saved, form.Starred); {
+	case errors.Is(err, rss.ErrClippingMarked):
+		http.Redirect(w, r, "/articles/"+article.ID+"/remove", http.StatusSeeOther)
+		return
+	case errors.Is(err, rss.ErrNoRecord): // removed since, in another tab
+		s.notFoundResponse(w, r)
+		return
+	case err != nil:
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	s.sessionManager.Put(r.Context(), "flash", clippingRemovedFlash)
+	http.Redirect(w, r, "/clippings", http.StatusSeeOther)
+}
+
+// clippingRemoveConfirmHandler is the confirmation before removing a
+// clipping that's saved or starred: the clipping, what else goes with it,
+// then Remove, which posts to clippingRemoveHandler with what it said
+// goes, and Cancel, back to the article. It writes nothing.
+func (s *Server) clippingRemoveConfirmHandler(w http.ResponseWriter, r *http.Request) {
+	article, feed, ok := s.visibleClipping(w, r)
+	if !ok {
+		return
+	}
+	userID, _ := s.authenticatedUserID(r)
+	saved, starred, err := s.services.ClippingService.Marks(r.Context(), userID, article.ID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	data := struct {
+		Nav            navData
+		Article        rss.Article
+		Clip           *clipSource
+		Saved, Starred bool // what else goes with it
+	}{
+		Nav:     s.nav(r, "feeds"),
+		Article: article,
+		Clip:    s.clipSourceOf(r, article, feed),
+		Saved:   saved,
+		Starred: starred,
+	}
+	if err := s.renderHTML(w, http.StatusOK, "clipping_remove.html", data); err != nil {
+		s.serverErrorHTML(w, r, err)
+	}
+}

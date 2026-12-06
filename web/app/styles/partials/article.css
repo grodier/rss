@@ -673,4 +673,10 @@
     padding-block-start: 1.25rem;
     border-block-start: 1px solid var(--border);
   }
+
+  /* A clipping's "Remove from Clippings", below Read on, set apart from
+     it as a danger zone is. */
+  .reader-remove {
+    margin-block-start: 2.5rem;
+  }
 }

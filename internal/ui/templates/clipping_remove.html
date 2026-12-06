@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"{{template "html-theme" .Nav}}>
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Paper Round - remove {{.Article.DisplayTitle}}</title>
+  {{template "assets" "account"}}
+  {{template "app-head" .Nav}}
+</head>
+
+<body>
+  <div class="shell">
+    {{template "app-nav" .Nav}}
+
+    <main class="column" id="main" tabindex="-1">
+      <header class="page-head">
+        <h1>Remove this clipping?</h1>
+      </header>
+
+      {{- /* The clipping as its row names it: its title, and where it's
+           from (clipSource). */}}
+      <div class="feed-row">
+        {{with .Clip}}{{template "avatar" (avatar .AvatarID .Name .Icon)}}{{end}}
+        <div>
+          <a class="feed-row-title" href="/articles/{{.Article.ID}}">{{.Article.DisplayTitle}}</a>
+          {{with .Clip}}<p>From {{.Name}}</p>{{end}}
+        </div>
+      </div>
+
+      {{- /* data-busy: a second press would find it gone, a 404. */}}
+      <form class="settings-form" action="/articles/{{.Article.ID}}/remove" method="post" data-busy>
+        {{- /* What else goes with it: nothing, when it was unsaved and
+             unstarred since, in another tab. */}}
+        {{if or .Saved .Starred}}<p class="form-intro">{{if and .Saved .Starred}}It's also saved and starred.{{else if .Saved}}It's also in Saved.{{else}}It's also starred.{{end}} Removing it removes it from there too.</p>{{end}}
+        {{- /* What the reader agrees to lose: anything else found when it's
+             posted asks again. */}}
+        {{if .Saved}}<input type="hidden" name="saved" value="true">{{end}}
+        {{if .Starred}}<input type="hidden" name="starred" value="true">{{end}}
+        <div class="form-actions">
+          <button class="btn-danger-quiet" type="submit" data-busy-label="Removing…"><span data-busy-text>Remove</span></button>
+          <a class="btn" href="/articles/{{.Article.ID}}">Cancel</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</body>
+
+</html>

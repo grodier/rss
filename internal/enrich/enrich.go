@@ -185,6 +185,13 @@ func (r *Runner) process(ctx context.Context, job rss.EnrichJob) {
 		err = r.Store.GiveUp(recCtx, job.ArticleID, res.err.Error())
 	}
 	host := urlHost(job.URL)
+	if errors.Is(err, rss.ErrNoRecord) {
+		// The job's article, or the job, went while it ran: a clipping its
+		// reader removed, or a feed nobody follows now. Nothing is left to
+		// record or retry, so nothing is counted.
+		r.Logger.Info("enrich: job gone", "article_id", job.ArticleID, "host", host)
+		return
+	}
 	if err != nil {
 		r.Logger.Error("enrich: record outcome", "article_id", job.ArticleID, "host", host, "error", err)
 		counted = outcomeRetry

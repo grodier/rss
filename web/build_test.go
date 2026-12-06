@@ -140,7 +140,7 @@ type manifestEntry struct {
 // again.
 const (
 	readingJSBudget  = 15470
-	readingCSSBudget = 12470
+	readingCSSBudget = 12480
 )
 
 // The admin's build has a manifest, with its page group's entry and the base

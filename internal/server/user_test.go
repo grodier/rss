@@ -1125,7 +1125,7 @@ func TestReturnTo(t *testing.T) {
 			if loc := do(t, c, tt.method, tt.target, nil, tt.referer); loc != "/login" {
 				t.Fatalf("%s %s: Location = %q, want /login", tt.method, tt.target, loc)
 			}
-			if body := getBody(t, c, "/login"); !strings.Contains(body, `<div class="flash">Log in to continue.</div>`) {
+			if body := getBody(t, c, "/login"); !strings.Contains(body, `<div class="flash" role="status" data-flash>Log in to continue.</div>`) {
 				t.Errorf("login page doesn't say why: %s", body)
 			}
 			if loc := do(t, c, http.MethodPost, "/login", login, ""); loc != tt.want {

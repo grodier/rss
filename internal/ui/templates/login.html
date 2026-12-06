@@ -15,9 +15,7 @@
       {{template "brand-solo"}}
       <h1>Log in</h1>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{$focus := .Form.FirstError "email" "password"}}
       <form action="/login" method="post" data-busy>

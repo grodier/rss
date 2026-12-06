@@ -86,7 +86,7 @@ func TestSettingsHandler(t *testing.T) {
 			flashLeft = s.sessionManager.Exists(r.Context(), "flash")
 		})).ServeHTTP(rr, requestWithSession(settingsSession))
 
-		assertBodyContains(t, rr.Body.String(), `<div class="flash">Your account was updated.</div>`)
+		assertBodyContains(t, rr.Body.String(), `<div class="flash" role="status" data-flash>Your account was updated.</div>`)
 		if flashLeft {
 			t.Error("flash is still in the session after the page showed it")
 		}
@@ -112,7 +112,7 @@ func TestSettingsCategoryFlash(t *testing.T) {
 			})).ServeHTTP(rr, requestWithSession(settingsSession))
 
 			assertBodyContains(t, rr.Body.String(),
-				`<div class="flash">Done.</div>`,
+				`<div class="flash" role="status" data-flash>Done.</div>`,
 				`<a class="rail-account" href="/settings" aria-current="page">`,
 			)
 		})
@@ -1281,6 +1281,6 @@ func TestDeleteAccountLogsOut(t *testing.T) {
 	}
 	assertBodyContains(t, string(b),
 		`Already have an account? <a href="/login">Log in</a>`,
-		`<div class="flash">Your account was deleted. Thanks for trying Paper Round.</div>`,
+		`<div class="flash" role="status" data-flash>Your account was deleted. Thanks for trying Paper Round.</div>`,
 	)
 }

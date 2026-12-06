@@ -13,15 +13,13 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Tags</h1>
         <a class="btn btn-sm" href="/feeds">My feeds</a>
       </header>
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{$focus := .Form.FirstError "name"}}
       <form class="settings-form" action="/tags" method="post">

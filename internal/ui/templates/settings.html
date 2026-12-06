@@ -13,16 +13,14 @@
   <div class="shell">
     {{template "app-nav" .Nav}}
 
-    <main class="column">
+    <main class="column" id="main" tabindex="-1">
       <header class="page-head">
         <h1>Settings</h1>
       </header>
 
       {{with .Notice}}{{template "waiting-notice" .}}{{end}}
 
-      {{with .Flash}}
-      <div class="flash">{{.}}</div>
-      {{end}}
+      {{template "flash" .Flash}}
 
       {{/* The account first, as the person it belongs to; then the other
            categories, each with a summary of what's inside. */}}

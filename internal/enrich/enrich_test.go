@@ -421,3 +421,37 @@ func TestRunnerExtractsClippings(t *testing.T) {
 		}
 	})
 }
+
+func TestRunnerExtractsFullArticles(t *testing.T) {
+	post, err := os.ReadFile(filepath.Join("testdata", "blog-post.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(t *testing.T, page string) call {
+		t.Helper()
+		store := &fakeStore{}
+		job := rss.EnrichJob{ArticleID: "article-1", URL: servePage(t, page), Attempts: 1, FullArticle: true}
+		newRunner(store).process(t.Context(), job)
+		if len(store.calls) != 1 || store.calls[0].method != "SavePage" {
+			t.Fatalf("Store calls = %+v; want one SavePage", store.calls)
+		}
+		return store.calls[0]
+	}
+
+	t.Run("stores the article, and no excerpt", func(t *testing.T) {
+		c := run(t, string(post))
+		if !c.page.FullArticle || !strings.Contains(c.page.Content, "For six seasons we grew everything") {
+			t.Errorf("page = %+v; want a full article with the post's body", c.page)
+		}
+		if c.page.Excerpt != "" {
+			t.Errorf("excerpt = %q; want none: a feed's article keeps its own", c.page.Excerpt)
+		}
+	})
+
+	t.Run("a page with no article", func(t *testing.T) {
+		c := run(t, `<html><head><title>Sign in</title></head><body><form><input name="email"></form></body></html>`)
+		if !c.page.FullArticle || c.page.Content != "" {
+			t.Errorf("page = %+v; want a full article with no content", c.page)
+		}
+	})
+}

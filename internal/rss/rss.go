@@ -268,8 +268,11 @@ type ArticlePage struct {
 	ImageURL    string
 	Title       string
 	Description string
-	Content     string // a clipping's article, extracted from the page (raw HTML); "" for a feed's article, or a page with no article
+	Content     string // the page's article, extracted (raw HTML) for a clipping or a full article job; "" otherwise, or for a page with no article
 	Excerpt     string // a clipping's excerpt, from the description else Content; "" for a feed's article
+	// FullArticle reports that the page's article was extracted for a full
+	// article job (EnrichJob.FullArticle), into Content.
+	FullArticle bool
 }
 
 // EnrichJob is an article whose web page is to be fetched.
@@ -278,7 +281,27 @@ type EnrichJob struct {
 	URL       string
 	Attempts  int  // including this one
 	Clipping  bool // the article is a clipping, whose page's article is extracted too
+	// FullArticle is set when a reader asked for the article's full text
+	// (Load full article): its page's article is extracted too.
+	FullArticle bool
 }
+
+// FullArticle is what a feed's article has of its text extracted from its
+// web page, which a reader asks for with Load full article.
+type FullArticle struct {
+	State   FullArticleState
+	Content string // raw HTML, when State is FullArticleLoaded
+}
+
+// FullArticleState is where an article's full text is.
+type FullArticleState int
+
+const (
+	FullArticleNone     FullArticleState = iota // never asked for
+	FullArticleFetching                         // its page is being fetched for the first time
+	FullArticleFailed                           // the page couldn't be fetched, or had no article; a retry may still come
+	FullArticleLoaded                           // Content is the page's article
+)
 
 // FeedWithArticles is a feed and articles to save for it.
 type FeedWithArticles struct {

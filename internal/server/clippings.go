@@ -127,7 +127,7 @@ func (s *Server) clipHandler(w http.ResponseWriter, r *http.Request) {
 // the same flash (/clippings' "Add a link"). A link they already have isn't
 // added again: /clip for it, without a flash, says where it is, wherever
 // it was posted from. Each
-// reader may clip clipLimiter's allowance, since each clip costs a page
+// reader may clip pageFetchLimiter's allowance, since each clip costs a page
 // fetch.
 func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	var form clipForm
@@ -145,7 +145,7 @@ func (s *Server) clipCreateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userID, _ := s.authenticatedUserID(r)
-	if ok, retryAfter := s.clipLimiter.AllowWithRetry(userID); !ok {
+	if ok, retryAfter := s.pageFetchLimiter.AllowWithRetry(userID); !ok {
 		ratelimit.SetRetryAfter(w, retryAfter)
 		data.Form.AddNonFieldError(clipLimitMessage)
 		data.Clip = newClipView(u, form.Title)

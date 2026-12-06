@@ -1,7 +1,8 @@
 // Package enrich fetches the web pages of articles whose feed left out their
 // image, title or excerpt, and stores what the pages' Open Graph and other
-// meta tags say, in the background; for a clipping, it also extracts the
-// page's article (Extract).
+// meta tags say, in the background; for a clipping, or an article whose
+// reader asked for its full text, it also extracts the page's article
+// (Extract).
 package enrich
 
 import (
@@ -208,8 +209,9 @@ func (r *Runner) observe(outcome string, start time.Time) {
 }
 
 // attempt fetches job.URL and reads the page's metadata, and, for a
-// clipping, extracts its article from the same body: a feed's article's
-// page is never extracted. A network error, 429 or 5xx is retried (see
+// clipping or a full article job, extracts its article from the same body:
+// a feed's article's page is extracted only when a reader asked for it
+// (Load full article). A network error, 429 or 5xx is retried (see
 // retryAt) until the job's MaxAttempts-th attempt; any other non-2xx
 // response, or one that isn't HTML, is given up.
 func (r *Runner) attempt(ctx context.Context, job rss.EnrichJob) result {
@@ -232,8 +234,11 @@ func (r *Runner) attempt(ctx context.Context, job rss.EnrichJob) result {
 
 	body := discovery.DecodePage(resp.Body, resp.Header.Get("Content-Type"))
 	page := PageOf(discovery.ParsePage(resp.URL, body))
-	if job.Clipping {
+	if job.Clipping || job.FullArticle {
 		page.Content, _ = Extract(resp.URL, body)
+		page.FullArticle = job.FullArticle
+	}
+	if job.Clipping {
 		page.Excerpt = clippingExcerpt(page)
 	}
 	return result{outcome: outcomeSaved, page: page}

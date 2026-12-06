@@ -17,11 +17,13 @@ import (
 //
 // Jobs exist only for wanted feeds (enrichWanted): a feed someone follows or one in
 // Discover's catalog, never a newsletter; a reader's Clippings is wanted, since its owner
-// follows it, and a new clipping's job goes first (enrichPriorityClipping). saveArticles
+// follows it, and a new clipping's job goes first (enrichPriorityWaiting). saveArticles
 // queues a wanted feed's new arrivals; a feed becoming wanted gets its backlog queued
 // (queueEnrichBacklog: a first follower, or entering the catalog), and one becoming
 // unwanted has its pending jobs dropped (dropUnwantedEnrichJobs: its last follower
 // leaving, or leaving the catalog), so no job is left that ClaimNext would never claim.
+// The exception is a full article job (ArticleRepository.LoadFullArticle): a reader
+// asked for it, so it's claimed and kept whatever the feed.
 type EnrichRepository struct {
 	DB *sql.DB
 }
@@ -42,10 +44,11 @@ func enrichWanted(feed string) string {
 }
 
 // enrichJobDue is true for a job j, of article a, that ClaimNext may
-// claim: due, and the article's feed is wanted. The admin's Overview
-// counts the enrichment queue with it (AdminOverviewRepository.Queues).
+// claim: due, and a full article job or the article's feed is wanted. The
+// admin's Overview counts the enrichment queue with it
+// (AdminOverviewRepository.Queues).
 var enrichJobDue = `j.next_attempt_at <= now()
-	AND ` + enrichWanted("a.feed_id")
+	AND (j.full_article OR ` + enrichWanted("a.feed_id") + `)`
 
 // enrichFirstWanted is how many of a feed's articles, the latest by
 // timeline position, get an enrichment job when the feed becomes wanted.
@@ -53,9 +56,9 @@ const enrichFirstWanted = 20
 
 // Priorities of enrichment jobs; lower goes first.
 const (
-	enrichPriorityClipping = -1 // a new clipping, whose reader is waiting for it (ClippingRepository.Add)
-	enrichPriorityNew      = 0  // new arrivals of a wanted feed
-	enrichPriorityBacklog  = 1  // a feed's latest articles when it becomes wanted
+	enrichPriorityWaiting = -1 // a reader is waiting for it: a new clipping (ClippingRepository.Add), or a full article (ArticleRepository.LoadFullArticle)
+	enrichPriorityNew     = 0  // new arrivals of a wanted feed
+	enrichPriorityBacklog = 1  // a feed's latest articles when it becomes wanted
 )
 
 // queueEnrichBacklog queues jobs for the enrichFirstWanted latest articles
@@ -81,13 +84,14 @@ func queueEnrichBacklog(ctx context.Context, q querier, feedID string) error {
 }
 
 // dropUnwantedEnrichJobs deletes the pending jobs of those of feedIDs that
-// are no longer wanted, after a change that may have made them so.
+// are no longer wanted, after a change that may have made them so, except
+// full article jobs, which a reader is waiting for.
 func dropUnwantedEnrichJobs(ctx context.Context, q querier, feedIDs []string) error {
 	if len(feedIDs) == 0 {
 		return nil
 	}
 	_, err := q.ExecContext(ctx, `DELETE FROM enrich_jobs j USING articles a
-		WHERE a.id = j.article_id AND a.feed_id = ANY($1::uuid[]) AND NOT `+enrichWanted("a.feed_id"),
+		WHERE a.id = j.article_id AND a.feed_id = ANY($1::uuid[]) AND NOT j.full_article AND NOT `+enrichWanted("a.feed_id"),
 		pq.Array(feedIDs))
 	return err
 }
@@ -96,7 +100,8 @@ func dropUnwantedEnrichJobs(ctx context.Context, q querier, feedIDs []string) er
 // is wanted, lowest priority then earliest next_attempt_at first: it
 // moves the job's next_attempt_at to now() + lease and counts the attempt.
 // If the claimer records nothing, the job is due again when the lease runs
-// out. The job's Clipping says whether its article is a clipping, whose
+// out. The job's Clipping says whether its article is a clipping, and
+// FullArticle whether a reader asked for its full text: either way its
 // page's article is extracted too. rss.ErrNoRecord when no job is due.
 func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (rss.EnrichJob, error) {
 	stmt := `WITH claimed AS (
@@ -109,15 +114,15 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 				FOR UPDATE OF j SKIP LOCKED
 				LIMIT 1
 			)
-			RETURNING article_id, attempts
+			RETURNING article_id, attempts, full_article
 		)
-		SELECT c.article_id, a.url, c.attempts, f.kind = 'clippings'
+		SELECT c.article_id, a.url, c.attempts, f.kind = 'clippings', c.full_article
 		FROM claimed c
 		JOIN articles a ON a.id = c.article_id
 		JOIN feeds f ON f.id = a.feed_id`
 
 	var job rss.EnrichJob
-	err := r.DB.QueryRowContext(ctx, stmt, lease.Seconds()).Scan(&job.ArticleID, &job.URL, &job.Attempts, &job.Clipping)
+	err := r.DB.QueryRowContext(ctx, stmt, lease.Seconds()).Scan(&job.ArticleID, &job.URL, &job.Attempts, &job.Clipping, &job.FullArticle)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return rss.EnrichJob{}, rss.ErrNoRecord
@@ -131,7 +136,10 @@ func (r *EnrichRepository) ClaimNext(ctx context.Context, lease time.Duration) (
 // job, in one transaction. A clipping's title becomes the page's too, when
 // the page has one, and its content and excerpt p's, when it has them: a
 // clipping has no feed values to protect, only the stand-in it was clipped
-// with. A feed's article's title, content and excerpt are never touched.
+// with. A feed's article's title, content and excerpt are never touched;
+// for a full article job, p's Content is its full_articles row (written
+// with ” when the page had no article, so it isn't fetched again; see
+// endEnrichJob).
 // rss.ErrNoRecord if the article doesn't exist.
 func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss.ArticlePage) error {
 	tx, err := r.DB.BeginTx(ctx, nil)
@@ -150,10 +158,39 @@ func (r *EnrichRepository) SavePage(ctx context.Context, articleID string, p rss
 	if err := execOne(ctx, tx, stmt, articleID, p.ImageURL, p.Title, p.Description, p.Content, p.Excerpt); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM enrich_jobs WHERE article_id = $1`, articleID); err != nil {
+	if _, err := endEnrichJob(ctx, tx, articleID, p.Content, p.FullArticle); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// endEnrichJob ends article articleID's job, if it has one, and reports
+// whether it had. A full article job also writes content as the article's
+// full_articles row, ” for none, when extracted says the attempt extracted
+// the page's article: a job made a full article job while an attempt that
+// didn't was running (ArticleRepository.LoadFullArticle) is due again
+// instead, so the next attempt extracts it.
+func endEnrichJob(ctx context.Context, q querier, articleID, content string, extracted bool) (bool, error) {
+	var fullArticle bool
+	err := q.QueryRowContext(ctx, `SELECT full_article FROM enrich_jobs WHERE article_id = $1 FOR UPDATE`, articleID).Scan(&fullArticle)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if fullArticle && !extracted {
+		_, err := q.ExecContext(ctx, `UPDATE enrich_jobs SET next_attempt_at = now(), last_error = '' WHERE article_id = $1`, articleID)
+		return true, err
+	}
+	if _, err := q.ExecContext(ctx, `DELETE FROM enrich_jobs WHERE article_id = $1`, articleID); err != nil {
+		return false, err
+	}
+	if fullArticle {
+		_, err = q.ExecContext(ctx, `INSERT INTO full_articles (article_id, content) VALUES ($1, $2)
+			ON CONFLICT (article_id) DO NOTHING`, articleID, content)
+	}
+	return true, err
 }
 
 // Retry records a failed attempt at article articleID's job: sets its
@@ -165,8 +202,23 @@ func (r *EnrichRepository) Retry(ctx context.Context, articleID, msg string, nex
 	return execOne(ctx, r.DB, stmt, articleID, textcut.Bytes(msg, maxErrorLen), next)
 }
 
-// GiveUp deletes article articleID's job, leaving its page_* columns empty.
-// The caller logs msg. rss.ErrNoRecord if the article has no job.
+// GiveUp deletes article articleID's job, leaving its page_* columns empty;
+// a full article job's article gets an empty full_articles row, so the page
+// isn't fetched again. The caller logs msg. rss.ErrNoRecord if the article
+// has no job.
 func (r *EnrichRepository) GiveUp(ctx context.Context, articleID, msg string) error {
-	return execOne(ctx, r.DB, `DELETE FROM enrich_jobs WHERE article_id = $1`, articleID)
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// The error after a successful Commit is expected and ignored.
+	defer tx.Rollback()
+	had, err := endEnrichJob(ctx, tx, articleID, "", true)
+	if err != nil {
+		return err
+	}
+	if !had {
+		return rss.ErrNoRecord
+	}
+	return tx.Commit()
 }

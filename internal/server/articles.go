@@ -9,9 +9,12 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/grodier/rss/internal/discovery"
+	"github.com/grodier/rss/internal/feedparse"
 	"github.com/grodier/rss/internal/httpserve"
+	"github.com/grodier/rss/internal/ratelimit"
 	"github.com/grodier/rss/internal/rss"
 	"github.com/grodier/rss/internal/sanitize"
 )
@@ -70,6 +73,22 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	raw := article.Content
 	if raw == "" {
 		raw = article.Summary
+	}
+
+	// A web feed's article whose reader asked for its full text shows it in
+	// place of the feed's, once it's here; one whose feed looks like it sent
+	// only a summary offers to get it.
+	var full rss.FullArticle
+	if !feed.IsOwned() && article.URL != "" {
+		full, err = s.services.ArticleService.FullArticle(r.Context(), article.ID)
+		if err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+	}
+	loadFull := full.State == rss.FullArticleNone && !feed.IsOwned() && article.URL != "" && summaryOnly(raw)
+	if full.State == rss.FullArticleLoaded {
+		raw = full.Content
 	}
 
 	// The card image goes above the text unless the text already shows it.
@@ -143,11 +162,19 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		// Clip is a clipping's source, which the header names in place of
 		// Clippings, as its row does; nil for any other article.
 		Clip *clipSource
-		// ClipFetching is set while a clipping with nothing to show yet has
-		// its page fetched for the first time: the page says it's getting
-		// it, and checks again (clip-fetching.ts, or a meta refresh).
-		ClipFetching bool
-		Debug        *articleDebugView
+		// LoadFull offers Load full article: a web feed's article that looks
+		// like its feed sent only a summary (summaryOnly), whose full text
+		// hasn't been asked for.
+		LoadFull bool
+		// Fetching is set while a page is fetched for the first time, for a
+		// clipping with nothing to show yet or for a full article asked
+		// for: the page says it's getting it, and checks again
+		// (page-fetching.ts, or a meta refresh).
+		Fetching bool
+		// FullFailed is set when the full article asked for couldn't be got
+		// (yet: a page that failed to load is tried again later).
+		FullFailed bool
+		Debug      *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
 		Article:           article,
@@ -161,6 +188,9 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Saved:             saved[article.ID],
 		Starred:           starred[article.ID],
 		ReturnTo:          r.URL.RequestURI(),
+		LoadFull:          loadFull,
+		Fetching:          full.State == rss.FullArticleFetching,
+		FullFailed:        full.State == rss.FullArticleFailed,
 		Debug:             debug,
 	}
 	if feed.IsNewsletter() {
@@ -179,7 +209,7 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				s.logError(r, err)
 			}
-			data.ClipFetching = fetching
+			data.Fetching = fetching
 		}
 	} else if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
@@ -188,6 +218,68 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	if err := s.renderHTML(w, http.StatusOK, "article.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)
 	}
+}
+
+// summaryLen is the fewest characters of text a feed's article has when its
+// feed sends the whole article: WordPress's excerpts are 55 words, about
+// 350 characters, and an article rarely fits in one paragraph.
+const summaryLen = 500
+
+// summaryOnly reports whether an article's HTML from its feed, raw (its
+// content, else its summary), looks like a summary rather than the whole
+// article: none, or under summaryLen characters of text.
+func summaryOnly(raw string) bool {
+	return utf8.RuneCountInString(feedparse.HTMLToText(raw)) < summaryLen
+}
+
+// articleLoadFullHandler asks for the article's full text, extracted from
+// its web page in the background, then sends the reader back to the
+// article page, which says it's getting it until it's there (Load full
+// article). Only a web feed's article with a URL can be loaded, once:
+// asking again, or for one already loaded or given up on, changes nothing.
+// Each request that queues a fetch counts against pageFetchLimiter, as a
+// clipping does.
+func (s *Server) articleLoadFullHandler(w http.ResponseWriter, r *http.Request) {
+	article, ok := s.visibleArticle(w, r)
+	if !ok {
+		return
+	}
+	back := "/articles/" + article.ID
+
+	userID, _ := s.authenticatedUserID(r)
+	feed, err := s.services.FeedService.GetVisible(r.Context(), userID, article.FeedID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	if feed.IsOwned() || article.URL == "" {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	full, err := s.services.ArticleService.FullArticle(r.Context(), article.ID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
+	if full.State != rss.FullArticleNone {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+
+	if ok, retryAfter := s.pageFetchLimiter.AllowWithRetry(userID); !ok {
+		ratelimit.SetRetryAfter(w, retryAfter)
+		s.errorHTML(w, r, http.StatusTooManyRequests, "Too many requests", "You've loaded a lot of articles in the last few minutes. Try again in a little while.")
+		return
+	}
+	if err := s.services.ArticleService.LoadFullArticle(r.Context(), article.ID); err != nil {
+		if errors.Is(err, rss.ErrNoRecord) {
+			s.notFoundResponse(w, r)
+		} else {
+			s.serverErrorHTML(w, r, err)
+		}
+		return
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 // outlineMin is how many section headings an article needs for its page to

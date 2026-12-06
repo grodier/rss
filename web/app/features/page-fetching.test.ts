@@ -6,10 +6,10 @@ isolate();
 const waitingPage = `
   <main class="column">
     <article class="reader">
-      <div class="reader-status" role="status" data-clip-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on example.com.">
+      <div class="reader-status" role="status" data-page-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on example.com.">
         <div class="spinner"></div>
         <div><p class="reader-status-lead">Getting this article from example.com…</p>
-        <p data-clip-fetching-line>It's usually here in a few seconds.</p></div>
+        <p data-page-fetching-line>It's usually here in a few seconds.</p></div>
       </div>
     </article>
   </main>`;
@@ -30,12 +30,12 @@ beforeEach(() => {
 });
 
 const setup = async () => {
-  const mod = await import("./clip-fetching");
+  const mod = await import("./page-fetching");
   mod.init();
   return mod;
 };
 
-describe("clip-fetching", () => {
+describe("page-fetching", () => {
   it("does nothing on a page that isn't waiting", async () => {
     document.body.innerHTML = textPage;
     await setup();
@@ -51,7 +51,7 @@ describe("clip-fetching", () => {
     await vi.advanceTimersByTimeAsync(INTERVAL);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(reload).not.toHaveBeenCalled();
-    expect(document.querySelector("[data-clip-fetching] .spinner")).not.toBeNull();
+    expect(document.querySelector("[data-page-fetching] .spinner")).not.toBeNull();
   });
 
   it("reloads once the page has something to show, and stops", async () => {
@@ -69,7 +69,7 @@ describe("clip-fetching", () => {
     expect(fetchMock).toHaveBeenCalledTimes(MAX_POLLS);
     expect(reload).not.toHaveBeenCalled();
     expect(document.querySelector(".spinner")).toBeNull();
-    expect(document.querySelector("[data-clip-fetching-line]")!.textContent).toBe(
+    expect(document.querySelector("[data-page-fetching-line]")!.textContent).toBe(
       "This is taking a while. Reload the page to check again, or read it on example.com.",
     );
   });

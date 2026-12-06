@@ -826,7 +826,7 @@ func clippingArticleServer(s *Server, fetching bool) {
 // description shows that.
 func TestArticleHandlerClipFetching(t *testing.T) {
 	fetchingMarks := []string{
-		"data-clip-fetching",
+		"data-page-fetching",
 		"Getting this article from known.example…",
 		`<noscript><meta http-equiv="refresh" content="3" /></noscript>`,
 	}

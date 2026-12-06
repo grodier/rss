@@ -1128,3 +1128,62 @@ func (e *timelineEntries) insert(ctx context.Context, q querier, feedID string) 
 	_, err := q.ExecContext(ctx, stmt, feedID, pq.Array(e.userIDs), pq.Array(e.articleIDs), pq.Array(e.positions))
 	return err
 }
+
+// LoadFullArticle queues the fetch of web feed article id's page for its
+// full text, at enrichPriorityWaiting, since a reader is waiting for it:
+// the job extracts the page's article into full_articles
+// (EnrichRepository.SavePage). An article without a URL, one in an owned
+// feed (a newsletter's links are personal, and a clipping's text is
+// already extracted), or one whose full text was got or given up on before
+// is left as it is. An article that already has a job keeps it, made a full
+// article job and moved up, without changing when it's next tried: one
+// being fetched isn't fetched twice, and one waiting to retry waits.
+// rss.ErrNoRecord if there's no article id.
+func (r *ArticleRepository) LoadFullArticle(ctx context.Context, id string) error {
+	stmt := `WITH queued AS (
+			INSERT INTO enrich_jobs (article_id, priority, full_article)
+			SELECT a.id, $2, true
+			FROM articles a
+			JOIN feeds f ON f.id = a.feed_id
+			WHERE a.id = $1 AND a.url <> '' AND f.kind = 'web'
+				AND NOT EXISTS (SELECT 1 FROM full_articles fa WHERE fa.article_id = a.id)
+			ON CONFLICT (article_id) DO UPDATE SET full_article = true, priority = LEAST(enrich_jobs.priority, EXCLUDED.priority)
+		)
+		SELECT EXISTS (SELECT 1 FROM articles WHERE id = $1)`
+	var exists bool
+	if err := r.DB.QueryRowContext(ctx, stmt, id, enrichPriorityWaiting).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return rss.ErrNoRecord
+	}
+	return nil
+}
+
+// FullArticle returns what article id has of its full text: loaded, or
+// failed when the page had none, once its full_articles row is written;
+// fetching while its full article job waits for or runs its first attempt;
+// and failed while it waits to retry, so the page doesn't promise text that
+// may never come.
+func (r *ArticleRepository) FullArticle(ctx context.Context, id string) (rss.FullArticle, error) {
+	var (
+		content          sql.NullString
+		queued, retrying bool
+	)
+	err := r.DB.QueryRowContext(ctx, `SELECT
+			(SELECT content FROM full_articles WHERE article_id = $1),
+			EXISTS (SELECT 1 FROM enrich_jobs WHERE article_id = $1 AND full_article),
+			EXISTS (SELECT 1 FROM enrich_jobs WHERE article_id = $1 AND full_article AND last_error <> '')`,
+		id).Scan(&content, &queued, &retrying)
+	switch {
+	case err != nil:
+		return rss.FullArticle{}, err
+	case content.Valid && content.String != "":
+		return rss.FullArticle{State: rss.FullArticleLoaded, Content: content.String}, nil
+	case content.Valid, retrying:
+		return rss.FullArticle{State: rss.FullArticleFailed}, nil
+	case queued:
+		return rss.FullArticle{State: rss.FullArticleFetching}, nil
+	}
+	return rss.FullArticle{}, nil
+}

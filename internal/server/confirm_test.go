@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -344,6 +345,17 @@ func TestConfirmResendHandler(t *testing.T) {
 		}
 		if n := len(queue.messages()); n != 3 {
 			t.Errorf("queued %d emails, want 3", n)
+		}
+	})
+
+	t.Run("email over the outbox's per-address cap", func(t *testing.T) {
+		s, _, queue := newServer()
+		queue.err = fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails)
+		rr, flash := resend(s, unconfirmedSession, "/feeds")
+
+		assertRedirect(t, rr, "/feeds")
+		if want := tooManyEmailsMessage("ada@example.com"); flash != want {
+			t.Errorf("flash = %q, want %q", flash, want)
 		}
 	})
 

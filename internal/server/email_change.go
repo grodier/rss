@@ -111,6 +111,11 @@ func (s *Server) settingsEmailFormHandler(w http.ResponseWriter, r *http.Request
 		URL:      s.absoluteURL("/email-change?token=" + plain),
 	})
 	if err != nil {
+		if errors.Is(err, rss.ErrTooManyEmails) {
+			form.AddNonFieldError(tooManyEmailsMessage(form.Email))
+			s.renderSettingsEmail(w, r, http.StatusTooManyRequests, form)
+			return
+		}
 		s.serverErrorHTML(w, r, err)
 		return
 	}
@@ -195,7 +200,7 @@ func (s *Server) emailChangeFormHandler(w http.ResponseWriter, r *http.Request) 
 		NewEmail: newEmail,
 	})
 	if err != nil {
-		s.logError(r, err)
+		s.logNoticeError(r, err)
 	}
 
 	if s.isAuthenticated(r) {

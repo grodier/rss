@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -181,6 +182,20 @@ func TestForgotPasswordFormHandler(t *testing.T) {
 			}
 		}
 		assertRateLimitedForm(t, post(t, s, "192.0.2.1:1234", "ada@example.com"), "ada@example.com")
+	})
+
+	t.Run("email over the outbox's per-address cap", func(t *testing.T) {
+		s, _, queue := newResetTestServer(t)
+		queue.err = fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails)
+		rr := post(t, s, "192.0.2.1:1234", "Ada@Example.com")
+
+		if rr.Code != http.StatusTooManyRequests {
+			t.Fatalf("status = %d, want %d", rr.Code, http.StatusTooManyRequests)
+		}
+		assertBodyContains(t, rr.Body.String(),
+			`<div class="error" role="alert">`+html.EscapeString(tooManyEmailsMessage("ada@example.com"))+`</div>`,
+			`name="email" value="Ada@Example.com"`,
+		)
 	})
 
 	t.Run("store error", func(t *testing.T) {

@@ -983,7 +983,14 @@ func TestLogoutDeletesSession(t *testing.T) {
 			req := tt.req
 			req.Method = http.MethodPost
 			rr := httptest.NewRecorder()
-			s.sessionManager.LoadAndSave(http.HandlerFunc(s.logoutHandler)).ServeHTTP(rr, req)
+			// Logging out after the session ended elsewhere forgets that it
+			// ended, so / shows the landing page, not Log in.
+			var ended bool
+			s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				s.sessionManager.Put(r.Context(), "sessionEnded", true)
+				s.logoutHandler(w, r)
+				ended = s.sessionManager.Exists(r.Context(), "sessionEnded")
+			})).ServeHTTP(rr, req)
 
 			if rr.Code != http.StatusSeeOther {
 				t.Fatalf("status = %d, want %d", rr.Code, http.StatusSeeOther)
@@ -994,7 +1001,30 @@ func TestLogoutDeletesSession(t *testing.T) {
 			if !slices.Equal(deleted, tt.wantDelete) {
 				t.Errorf("Delete called with %q, want %q", deleted, tt.wantDelete)
 			}
+			if ended {
+				t.Error("sessionEnded still in the session")
+			}
 		})
+	}
+}
+
+func TestStartSessionForgetsSessionEnded(t *testing.T) {
+	s := newTestServerWith(t, Services{SessionService: &fakeSessionStore{
+		createFn: func(context.Context, string, time.Time) (string, error) {
+			return "8f14e45f-ceea-4e7a-9b1d-3c2f0a1b2c3d", nil
+		},
+	}})
+	var ended bool
+	h := s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.sessionManager.Put(r.Context(), "sessionEnded", true)
+		if err := s.startSession(r, "user-1"); err != nil {
+			t.Error(err)
+		}
+		ended = s.sessionManager.Exists(r.Context(), "sessionEnded")
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/login", nil))
+	if ended {
+		t.Error("sessionEnded still in the session after login")
 	}
 }
 

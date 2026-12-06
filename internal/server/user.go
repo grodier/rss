@@ -397,6 +397,7 @@ func (s *Server) logoutHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.sessionManager.Remove(r.Context(), "sessionID")
+	s.sessionManager.Remove(r.Context(), "sessionEnded")
 	s.sessionManager.Put(r.Context(), "flash", "You've been logged out successfully!")
 
 	http.Redirect(w, r, "/login", http.StatusSeeOther)

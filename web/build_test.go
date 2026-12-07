@@ -139,7 +139,7 @@ type manifestEntry struct {
 // in a PR that says why in its description, so the next addition is weighed
 // again.
 const (
-	readingJSBudget  = 15470
+	readingJSBudget  = 15342
 	readingCSSBudget = 12513
 )
 

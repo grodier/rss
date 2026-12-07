@@ -89,7 +89,7 @@ const entries: Record<string, string[]> = {
     "flash",
   ],
   timelines: ["rum", "back-forward", "timeline-form", "reorder", "flash"],
-  account: ["rum", "local-times", "back-forward", "busy-forms", "import-status", "password-toggle"],
+  account: ["rum", "local-times", "back-forward", "busy-forms", "import-status", "password-toggle", "flash"],
   held: ["rum", "local-times", "flash"],
   login: ["rum", "back-forward", "busy-forms", "password-toggle", "recent-searches", "flash"],
   settings: ["rum", "local-times", "search-clear", "feeds-filter", "copy-field", "timeline-tabs", "flash"],

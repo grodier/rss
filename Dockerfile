@@ -28,7 +28,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}"
 # from Render's Shell: Render's Shell needs a login shell for the running user
 # and a ~/.ssh it owns, which distroless images don't have. See "Admin" in
 # docs/decisions.md.
-FROM alpine:3.24 AS admin
+FROM alpine:3.25 AS admin
 
 # Alpine's base already has the CA certificates (ca-certificates-bundle) the
 # admin's SMTP connection needs, so it installs no packages.

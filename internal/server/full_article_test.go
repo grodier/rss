@@ -58,7 +58,8 @@ func fullArticleServer(t *testing.T, article rss.Article, full rss.FullArticle) 
 // TestArticleHandlerFullArticle checks the article page offers Load full
 // article for a feed's article that looks like a summary, says it's
 // getting it while it's fetched, says it couldn't when it failed, and shows
-// it in place of the feed's text once it's here.
+// it in place of the feed's text once it's here, saying it came from the
+// page.
 func TestArticleHandlerFullArticle(t *testing.T) {
 	const (
 		offer    = `<form method="post" action="/articles/` + testArticleID + `/full" data-busy>`
@@ -67,6 +68,7 @@ func TestArticleHandlerFullArticle(t *testing.T) {
 		failed   = "We couldn't get the full article from its page, so read it on Example Site."
 		noText   = "This article has no text in its feed."
 		primary  = `class="btn btn-truncate btn-primary"`
+		source   = `<p class="reader-source">Full article loaded from its page on Example Site.</p>`
 	)
 	summary := "<p>Just a summary.</p>"
 	long := "<p>" + strings.Repeat("All of it. ", 60) + "</p>"
@@ -78,24 +80,24 @@ func TestArticleHandlerFullArticle(t *testing.T) {
 		unwant  []string
 	}{
 		{"a summary offers it", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{}, []string{summary, offer, "Load full article"}, []string{fetching, failed, primary}},
+			rss.FullArticle{}, []string{summary, offer, "Load full article"}, []string{fetching, failed, primary, source}},
 		{"no text offers it", rss.Article{Title: "T", URL: "https://example.com/a"},
 			rss.FullArticle{}, []string{noText, offer}, []string{fetching, failed}},
 		{"the whole article doesn't", rss.Article{Title: "T", URL: "https://example.com/a", Content: long},
-			rss.FullArticle{}, []string{"All of it."}, []string{offer, fetching, failed}},
+			rss.FullArticle{}, []string{"All of it."}, []string{offer, fetching, failed, source}},
 		{"no URL doesn't", rss.Article{Title: "T", Summary: summary},
 			rss.FullArticle{}, []string{summary}, []string{offer, "Read on"}},
 		{"fetching", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{State: rss.FullArticleFetching}, []string{summary, fetching, "data-page-fetching", refresh}, []string{offer, failed, primary}},
+			rss.FullArticle{State: rss.FullArticleFetching}, []string{summary, fetching, "data-page-fetching", refresh}, []string{offer, failed, primary, source}},
 		{"fetching without text", rss.Article{Title: "T", URL: "https://example.com/a"},
 			rss.FullArticle{State: rss.FullArticleFetching}, []string{fetching}, []string{noText, offer}},
 		{"failed", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{State: rss.FullArticleFailed}, []string{summary, failed, primary}, []string{offer, fetching, refresh}},
+			rss.FullArticle{State: rss.FullArticleFailed}, []string{summary, failed, primary}, []string{offer, fetching, refresh, source}},
 		{"failed without text", rss.Article{Title: "T", URL: "https://example.com/a"},
 			rss.FullArticle{State: rss.FullArticleFailed}, []string{failed, primary}, []string{noText, offer}},
 		{"loaded, in place of the summary", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
 			rss.FullArticle{State: rss.FullArticleLoaded, Content: `<p>The whole <a href="/b">story</a>.</p><script>x()</script>`},
-			[]string{`<p>The whole <a href="https://example.com/b"`, "story</a>.</p>"}, []string{summary, "<script>", offer, fetching, failed, primary}},
+			[]string{`<p>The whole <a href="https://example.com/b"`, "story</a>.</p>", source}, []string{summary, "<script>", offer, fetching, failed, primary}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rr := serveArticle(t, fullArticleServer(t, tt.article, tt.full), testArticleID)

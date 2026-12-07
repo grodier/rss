@@ -174,6 +174,9 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		// FullFailed is set when the full article asked for couldn't be got
 		// (yet: a page that failed to load is tried again later).
 		FullFailed bool
+		// FullLoaded is set when the text shown is the full article, from
+		// its page rather than its feed: the page says so.
+		FullLoaded bool
 		Debug      *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
@@ -191,6 +194,7 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		LoadFull:          loadFull,
 		Fetching:          full.State == rss.FullArticleFetching,
 		FullFailed:        full.State == rss.FullArticleFailed,
+		FullLoaded:        full.State == rss.FullArticleLoaded,
 		Debug:             debug,
 	}
 	if feed.IsNewsletter() {

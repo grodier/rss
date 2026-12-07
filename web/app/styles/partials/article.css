@@ -35,7 +35,10 @@
     text-decoration: underline;
   }
 
-  .reader-dateline {
+  /* The dateline, and below the actions a full article's line saying it
+     came from its page. */
+  .reader-dateline,
+  .reader-source {
     margin-block-start: 0.5rem;
     color: var(--text-2);
     font-size: 0.9375rem;

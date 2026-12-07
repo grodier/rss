@@ -1121,6 +1121,7 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
   It's offered when the feed's content, else its summary, has under 500 characters of text (WordPress's excerpts are about 350), only for a web feed's article with a link: a newsletter's links are personal, and a clipping is extracted already.
   Not for a post (no title in its feed: a social post is short because it's whole) or an episode (audio or video: its text is its show notes).
   The text is kept once per article (`full_articles`), shared by every reader, as the article is, and shown in place of the feed's, sanitized like it; the feed's own summary and content are never overwritten, since every fetch rewrites them.
+  A quiet line below the actions says it was loaded from the article's page on its site (the owner's call), since it isn't the feed's text.
   The page says it's getting it, checking again as a clipping's does, and when the page had no article or couldn't be fetched, says so with Read on as the primary button; a failed article isn't fetched again, and the job's retries are enrichment's.
   Each load counts against the same per-reader limit as clipping, since each costs a page fetch.
   Rejected: fetching while the reader waits on the POST (enrichment already fetches politely, retries and decodes pages), and storing the text in `articles.content` (every changed fetch of the feed rewrites it).

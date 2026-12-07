@@ -46,6 +46,9 @@
         <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}
           {{- with .Reply}}<a class="reply-button" href="{{.}}" aria-label="Reply by email" title="Reply by email">{{template "icon-reply"}}</a>{{end -}}
         </div>
+        {{- /* A full article got from its page says so, a quiet line above
+             it as the dateline: its text isn't the feed's. */}}
+        {{if .FullLoaded}}<p class="reader-source">Full article loaded from its page on {{.ReadOn}}.</p>{{end}}
         {{with .Debug}}
         <details class="debug" id="debug"{{if .Open}} open{{end}}>
           <summary>Debug: article</summary>

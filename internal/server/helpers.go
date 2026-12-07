@@ -3,6 +3,8 @@ package server
 import (
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/grodier/rss/internal/httpserve"
@@ -60,6 +62,16 @@ func fetched(r *http.Request) bool {
 func scripted(r *http.Request) bool {
 	m := r.Header.Get("Sec-Fetch-Mode")
 	return m != "" && m != "navigate"
+}
+
+// refererPath returns the path and query of r's Referer if it's a local
+// path of this site (httpserve.SafeReturnPath), else "".
+func refererPath(r *http.Request) string {
+	u, err := url.Parse(r.Referer())
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !strings.EqualFold(u.Host, r.Host) {
+		return ""
+	}
+	return httpserve.SafeReturnPath(u.RequestURI(), "")
 }
 
 // returnForm is a form whose only field says where to go back to: the

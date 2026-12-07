@@ -296,7 +296,7 @@ func (s *Server) settingsPasswordFormHandler(w http.ResponseWriter, r *http.Requ
 	// The password has changed either way, so a failure to queue the notice
 	// doesn't fail the page.
 	if err := s.sendPasswordChanged(r.Context(), user); err != nil {
-		s.logError(r, err)
+		s.logNoticeError(r, err)
 	}
 
 	s.sessionManager.Put(r.Context(), "flash", "Your password was changed. Other devices were logged out.")
@@ -383,7 +383,7 @@ func (s *Server) settingsDeleteFormHandler(w http.ResponseWriter, r *http.Reques
 	if m, err := s.accountEmails.AccountDeleted(old); err != nil {
 		s.logError(r, err)
 	} else if err := s.queueEmail(r.Context(), "account_deleted", m); err != nil {
-		s.logError(r, err)
+		s.logNoticeError(r, err)
 	}
 
 	// The user_sessions row went with the account; this forgets it in the

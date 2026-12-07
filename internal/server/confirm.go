@@ -143,11 +143,15 @@ func (s *Server) confirmResendHandler(w http.ResponseWriter, r *http.Request) {
 	case !s.confirmResendLimiter.Allow(user.ID):
 		flash = "We've already sent you several links. Check your spam folder, or try again in an hour."
 	default:
-		if err := s.sendConfirmation(r.Context(), user); err != nil {
+		switch err := s.sendConfirmation(r.Context(), user); {
+		case errors.Is(err, rss.ErrTooManyEmails):
+			flash = tooManyEmailsMessage(user.Email)
+		case err != nil:
 			s.serverErrorHTML(w, r, err)
 			return
+		default:
+			flash = "We sent a new link to " + user.Email + "."
 		}
-		flash = "We sent a new link to " + user.Email + "."
 	}
 
 	s.sessionManager.Put(r.Context(), "flash", flash)

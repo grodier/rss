@@ -983,7 +983,14 @@ func TestLogoutDeletesSession(t *testing.T) {
 			req := tt.req
 			req.Method = http.MethodPost
 			rr := httptest.NewRecorder()
-			s.sessionManager.LoadAndSave(http.HandlerFunc(s.logoutHandler)).ServeHTTP(rr, req)
+			// Logging out after the session ended elsewhere forgets that it
+			// ended, so / shows the landing page, not Log in.
+			var ended bool
+			s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				s.sessionManager.Put(r.Context(), "sessionEnded", true)
+				s.logoutHandler(w, r)
+				ended = s.sessionManager.Exists(r.Context(), "sessionEnded")
+			})).ServeHTTP(rr, req)
 
 			if rr.Code != http.StatusSeeOther {
 				t.Fatalf("status = %d, want %d", rr.Code, http.StatusSeeOther)
@@ -994,7 +1001,30 @@ func TestLogoutDeletesSession(t *testing.T) {
 			if !slices.Equal(deleted, tt.wantDelete) {
 				t.Errorf("Delete called with %q, want %q", deleted, tt.wantDelete)
 			}
+			if ended {
+				t.Error("sessionEnded still in the session")
+			}
 		})
+	}
+}
+
+func TestStartSessionForgetsSessionEnded(t *testing.T) {
+	s := newTestServerWith(t, Services{SessionService: &fakeSessionStore{
+		createFn: func(context.Context, string, time.Time) (string, error) {
+			return "8f14e45f-ceea-4e7a-9b1d-3c2f0a1b2c3d", nil
+		},
+	}})
+	var ended bool
+	h := s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.sessionManager.Put(r.Context(), "sessionEnded", true)
+		if err := s.startSession(r, "user-1"); err != nil {
+			t.Error(err)
+		}
+		ended = s.sessionManager.Exists(r.Context(), "sessionEnded")
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/login", nil))
+	if ended {
+		t.Error("sessionEnded still in the session after login")
 	}
 }
 
@@ -1029,14 +1059,18 @@ func TestReturnTo(t *testing.T) {
 			return http.ErrUseLastResponse
 		}}
 	}
-	// do sends a request and returns its Location header, checking for a 303.
-	do := func(t *testing.T, c *http.Client, method, target string, form url.Values) string {
+	// do sends a request, with referer as its Referer unless it's "", and
+	// returns its Location header, checking for a 303.
+	do := func(t *testing.T, c *http.Client, method, target string, form url.Values, referer string) string {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), method, ts.URL+target, strings.NewReader(form.Encode()))
 		if err != nil {
 			t.Fatal(err)
 		}
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if referer != "" {
+			req.Header.Set("Referer", strings.ReplaceAll(referer, "{app}", ts.URL))
+		}
 		resp, err := c.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -1047,29 +1081,57 @@ func TestReturnTo(t *testing.T) {
 		}
 		return resp.Header.Get("Location")
 	}
+	// getBody GETs target and returns its body, checking for a 200.
+	getBody := func(t *testing.T, c *http.Client, target string) string {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL+target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s: status = %d, want 200", target, resp.StatusCode)
+		}
+		return string(b)
+	}
 	login := url.Values{"email": {"user@example.com"}, "password": {"correct-horse-battery"}}
 
 	tests := []struct {
-		name   string
-		method string
-		target string
-		want   string
+		name    string
+		method  string
+		target  string
+		referer string // {app} is the test server's origin
+		want    string
 	}{
-		{"GET", http.MethodGet, feedPath, feedPath},
-		{"GET with a query", http.MethodGet, "/discover?q=go", "/discover?q=go"},
-		{"HEAD", http.MethodHead, feedPath, feedPath},
-		{"POST isn't remembered", http.MethodPost, feedPath + "/subscribe", "/"},
+		{"GET", http.MethodGet, feedPath, "", feedPath},
+		{"GET with a query", http.MethodGet, "/discover?q=go", "", "/discover?q=go"},
+		{"HEAD", http.MethodHead, feedPath, "", feedPath},
+		{"POST without a Referer", http.MethodPost, feedPath + "/subscribe", "", "/"},
+		{"POST returns to the page it was sent from", http.MethodPost, feedPath + "/subscribe", "{app}/sites/abc?tab=feeds", "/sites/abc?tab=feeds"},
+		{"POST from another site", http.MethodPost, feedPath + "/subscribe", "https://evil.example/sites/abc", "/"},
+		{"POST, Referer with a protocol-relative path", http.MethodPost, feedPath + "/subscribe", "{app}//evil.example/", "/"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := newClient(t)
-			if loc := do(t, c, tt.method, tt.target, nil); loc != "/login" {
+			if loc := do(t, c, tt.method, tt.target, nil, tt.referer); loc != "/login" {
 				t.Fatalf("%s %s: Location = %q, want /login", tt.method, tt.target, loc)
 			}
-			if loc := do(t, c, http.MethodPost, "/login", login); loc != tt.want {
+			if body := getBody(t, c, "/login"); !strings.Contains(body, `<div class="flash" role="status" data-flash>Log in to continue.</div>`) {
+				t.Errorf("login page doesn't say why: %s", body)
+			}
+			if loc := do(t, c, http.MethodPost, "/login", login, ""); loc != tt.want {
 				t.Errorf("login: Location = %q, want %q", loc, tt.want)
 			}
-			if loc := do(t, c, http.MethodPost, "/login", login); loc != "/" {
+			if loc := do(t, c, http.MethodPost, "/login", login, ""); loc != "/" {
 				t.Errorf("second login: Location = %q, want / (returnTo should be forgotten)", loc)
 			}
 		})
@@ -1077,14 +1139,14 @@ func TestReturnTo(t *testing.T) {
 
 	t.Run("signup", func(t *testing.T) {
 		c := newClient(t)
-		do(t, c, http.MethodGet, feedPath, nil)
+		do(t, c, http.MethodGet, feedPath, nil, "")
 		signup := url.Values{
 			"invite":   {testInviteToken},
 			"name":     {"Test User"},
 			"email":    {"new@example.com"},
 			"password": {"correct-horse-battery"},
 		}
-		if loc := do(t, c, http.MethodPost, "/signup", signup); loc != feedPath {
+		if loc := do(t, c, http.MethodPost, "/signup", signup, ""); loc != feedPath {
 			t.Errorf("signup: Location = %q, want %q", loc, feedPath)
 		}
 	})

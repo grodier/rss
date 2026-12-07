@@ -788,6 +788,7 @@ type fakeTimelineStore struct {
 	listFn   func(ctx context.Context, userID string) ([]rss.Timeline, error)
 	// listWithFiltersFn falls back to listFn when nil.
 	listWithFiltersFn func(ctx context.Context, userID string) ([]rss.Timeline, error)
+	listByFeedFn      func(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error)
 	updateFn          func(ctx context.Context, userID string, t rss.Timeline) error
 	deleteFn          func(ctx context.Context, userID, id string) error
 	moveFn            func(ctx context.Context, userID, id string, up bool) error
@@ -827,6 +828,13 @@ func (f *fakeTimelineStore) ListWithFilters(ctx context.Context, userID string) 
 		return f.List(ctx, userID)
 	}
 	return f.listWithFiltersFn(ctx, userID)
+}
+
+func (f *fakeTimelineStore) ListByFeed(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error) {
+	if f.listByFeedFn == nil {
+		return nil, nil
+	}
+	return f.listByFeedFn(ctx, userID, feedID)
 }
 
 func (f *fakeTimelineStore) Update(ctx context.Context, userID string, t rss.Timeline) error {

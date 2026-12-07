@@ -182,7 +182,7 @@ func (s *Server) signupFormHandler(w http.ResponseWriter, r *http.Request) {
 	// signup.
 	if !bound {
 		if err := s.sendConfirmation(r.Context(), rss.User{ID: id, Name: form.Name, Email: form.Email}); err != nil {
-			s.logError(r, err)
+			s.logNoticeError(r, err)
 		}
 	}
 
@@ -378,6 +378,7 @@ func (s *Server) startSession(r *http.Request, userID string) error {
 	}
 
 	s.sessionManager.Put(r.Context(), "sessionID", id)
+	s.sessionManager.Remove(r.Context(), "sessionEnded")
 	return nil
 }
 
@@ -396,6 +397,7 @@ func (s *Server) logoutHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.sessionManager.Remove(r.Context(), "sessionID")
+	s.sessionManager.Remove(r.Context(), "sessionEnded")
 	s.sessionManager.Put(r.Context(), "flash", "You've been logged out successfully!")
 
 	http.Redirect(w, r, "/login", http.StatusSeeOther)

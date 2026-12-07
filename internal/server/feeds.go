@@ -517,8 +517,11 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		Next           string
 		Follow         followButton // posted as a plain form: Edit shows only while following
 		RefreshPending bool
-		Flash          string
-		Debug          []debugField
+		// FailingThreshold is the failures in a row after which the page
+		// suggests looking for a replacement feed.
+		FailingThreshold int
+		Flash            string
+		Debug            []debugField
 	}{
 		Nav:    s.nav(r, ""),
 		Feed:   feed,
@@ -531,9 +534,10 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 			FeedID: feed.ID, Label: cmp.Or(sub.Title, feedLabel(feed)), ReturnTo: "/feeds/" + feed.ID,
 			Following: subscribed, Manage: true, Reload: true,
 		},
-		RefreshPending: pending,
-		Flash:          flash,
-		Debug:          debug,
+		RefreshPending:   pending,
+		FailingThreshold: failingThreshold,
+		Flash:            flash,
+		Debug:            debug,
 	}
 	if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
@@ -572,8 +576,8 @@ func (s *Server) feedSubscribeHandler(w http.ResponseWriter, r *http.Request) {
 
 // feedUnsubscribeHandler removes the user's subscription to a feed, including
 // a gone one. Unsubscribing when not subscribed is a no-op with the same
-// message. A newsletter, or a subscription with a name or tags, which
-// unfollowing would lose, goes to the confirmation (feedUnfollowHandler)
+// message. A newsletter, or a subscription with something unfollowing would
+// lose (unfollowConfirms), goes to the confirmation (feedUnfollowHandler)
 // instead, unless the form is that confirmation's, or Edit subscription's,
 // whose Unfollow says so (confirm=true). With fetch (save-star.ts) that's
 // the same redirect, which save-star.ts doesn't follow: it submits the
@@ -596,14 +600,14 @@ func (s *Server) feedUnsubscribeHandler(w http.ResponseWriter, r *http.Request) 
 
 	userID, _ := s.authenticatedUserID(r)
 	if !form.Confirm {
-		sub, err := s.services.SubscriptionService.Get(r.Context(), userID, feed.ID)
-		switch {
-		case err == nil && losesOnUnfollow(sub):
+		confirm, err := s.unfollowConfirms(r.Context(), userID, feed.ID)
+		if err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		if confirm {
 			u := "/feeds/" + feed.ID + "/unfollow?" + url.Values{"return_to": {httpserve.SafeReturnPath(form.ReturnTo, "/feeds/"+feed.ID)}}.Encode()
 			http.Redirect(w, r, u, http.StatusSeeOther)
-			return
-		case err != nil && !errors.Is(err, rss.ErrNoRecord):
-			s.serverErrorHTML(w, r, err)
 			return
 		}
 	}
@@ -689,11 +693,23 @@ func urlHost(rawURL string) string {
 	return u.Host
 }
 
-// losesOnUnfollow reports whether unfollowing sub needs confirming first:
-// it's a newsletter, whose confirmation offers to unsubscribe from it too,
-// or it loses something the reader made, its name or tags.
-func losesOnUnfollow(sub rss.Subscription) bool {
-	return sub.Feed.IsNewsletter() || unfollowLoses(sub) != ""
+// unfollowConfirms reports whether unfollowing userID's feedID needs
+// confirming first: it's a newsletter, whose confirmation offers to
+// unsubscribe from it too, or it loses something the reader made, its name,
+// its tags or its place in their timelines. Not following it is false.
+func (s *Server) unfollowConfirms(ctx context.Context, userID, feedID string) (bool, error) {
+	sub, err := s.services.SubscriptionService.Get(ctx, userID, feedID)
+	if errors.Is(err, rss.ErrNoRecord) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if sub.Feed.IsNewsletter() || unfollowLoses(sub) != "" {
+		return true, nil
+	}
+	timelines, err := s.services.TimelineService.ListByFeed(ctx, userID, feedID)
+	return len(timelines) > 0, err
 }
 
 // unfollowLoses is what unfollowing sub loses, as the confirmation says it
@@ -712,7 +728,9 @@ func unfollowLoses(sub rss.Subscription) string {
 }
 
 // feedUnfollowHandler is the confirmation before unfollowing a newsletter,
-// or a feed whose subscription has a name or tags: what goes, then
+// or a feed whose subscription has a name or tags or is in the reader's
+// timelines: what goes (the timelines by name, and which of them are
+// shared or are left with no feeds), then
 // Unfollow, which posts to feedUnsubscribeHandler with confirm=true, and
 // Cancel, back to return_to. Not following the feed (unfollowed in another
 // tab) is a 404.
@@ -731,21 +749,29 @@ func (s *Server) feedUnfollowHandler(w http.ResponseWriter, r *http.Request) {
 		s.notFoundResponse(w, r)
 		return
 	}
+	userID, _ := s.authenticatedUserID(r)
+	timelines, err := s.services.TimelineService.ListByFeed(r.Context(), userID, sub.Feed.ID)
+	if err != nil {
+		s.serverErrorHTML(w, r, err)
+		return
+	}
 	data := struct {
 		Nav         navData
 		Sub         rss.Subscription
 		Name        string
 		Loses       string // unfollowLoses
+		Timelines   []rss.FeedTimeline
 		Unsubscribe newsletterUnsubscribe
 		Icons       map[string]string
 		ReturnTo    string
 	}{
-		Nav:      s.nav(r, "feeds"),
-		Sub:      sub,
-		Name:     cmp.Or(sub.Title, feedLabel(sub.Feed)),
-		Loses:    unfollowLoses(sub),
-		Icons:    s.pageIcons(r, []string{sub.Site.ID}),
-		ReturnTo: httpserve.SafeReturnPath(r.URL.Query().Get("return_to"), "/feeds/"+sub.Feed.ID),
+		Nav:       s.nav(r, "feeds"),
+		Sub:       sub,
+		Name:      cmp.Or(sub.Title, feedLabel(sub.Feed)),
+		Loses:     unfollowLoses(sub),
+		Timelines: timelines,
+		Icons:     s.pageIcons(r, []string{sub.Site.ID}),
+		ReturnTo:  httpserve.SafeReturnPath(r.URL.Query().Get("return_to"), "/feeds/"+sub.Feed.ID),
 	}
 	if sub.Feed.IsNewsletter() {
 		data.Unsubscribe = unsubscribeChoice(sub.Feed)
@@ -993,20 +1019,34 @@ func (s *Server) renderSubscriptionEdit(w http.ResponseWriter, r *http.Request, 
 	for i, tag := range tags {
 		options[i] = tagOption{Tag: tag, Checked: slices.Contains(form.Tags, tag.ID)}
 	}
+	// A feed in the reader's timelines unfollows by way of the
+	// confirmation, which names them, as a newsletter's does.
+	var inTimelines bool
+	if !sub.Feed.IsClippings() && !sub.Feed.IsNewsletter() {
+		userID, _ := s.authenticatedUserID(r)
+		timelines, err := s.services.TimelineService.ListByFeed(r.Context(), userID, sub.Feed.ID)
+		if err != nil {
+			s.serverErrorHTML(w, r, err)
+			return
+		}
+		inTimelines = len(timelines) > 0
+	}
 	data := struct {
-		Nav      navData
-		Sub      rss.Subscription
-		Icons    map[string]string
-		Tags     []tagOption
-		Form     subscriptionForm
-		ReturnTo string
+		Nav         navData
+		Sub         rss.Subscription
+		Icons       map[string]string
+		Tags        []tagOption
+		Form        subscriptionForm
+		InTimelines bool
+		ReturnTo    string
 	}{
-		Nav:      s.nav(r, "feeds"),
-		Sub:      sub,
-		Icons:    s.pageIcons(r, []string{sub.Site.ID}),
-		Tags:     options,
-		Form:     form,
-		ReturnTo: httpserve.SafeReturnPath(form.ReturnTo, "/feeds"),
+		Nav:         s.nav(r, "feeds"),
+		Sub:         sub,
+		Icons:       s.pageIcons(r, []string{sub.Site.ID}),
+		Tags:        options,
+		Form:        form,
+		InTimelines: inTimelines,
+		ReturnTo:    httpserve.SafeReturnPath(form.ReturnTo, "/feeds"),
 	}
 	if err := s.renderHTML(w, status, "subscription_edit.html", data); err != nil {
 		s.serverErrorHTML(w, r, err)
@@ -1019,6 +1059,26 @@ func feedLabel(feed rss.Feed) string {
 		return feed.Title
 	}
 	return feed.Url
+}
+
+// fetchProblem says why a feed's last fetch failed, for readers: a
+// sentence, or "" for no problem.
+func fetchProblem(p rss.FetchProblem) string {
+	switch p {
+	case rss.FetchUnreachable:
+		return "We couldn't reach its site."
+	case rss.FetchTimeout:
+		return "Its site took too long to answer."
+	case rss.FetchNotFound:
+		return "Its site says there's nothing at the feed's address."
+	case rss.FetchForbidden:
+		return "Its site won't let us read the feed."
+	case rss.FetchError:
+		return "Its site answered with an error."
+	case rss.FetchNotFeed:
+		return "The feed's address no longer returns a feed we can read."
+	}
+	return ""
 }
 
 // postingRate describes a feed's posting rate for people.

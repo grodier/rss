@@ -312,6 +312,9 @@ type TimelineStore interface {
 	List(ctx context.Context, userID string) ([]rss.Timeline, error)
 	// ListWithFilters is List with each timeline's filter.
 	ListWithFilters(ctx context.Context, userID string) ([]rss.Timeline, error)
+	// ListByFeed returns the user's custom timelines that name feedID as a
+	// source, shown or left out, in tab order.
+	ListByFeed(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error)
 	// Update replaces the name, description and filter of the user's custom
 	// timeline t.ID. rss.ErrNoRecord as Create, or if there's no such
 	// timeline.

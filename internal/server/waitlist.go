@@ -191,8 +191,14 @@ func (s *Server) waitlistJoinHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Without the email the entry can't be confirmed; joining again sends a
-	// new one.
+	// new one. Over the per-address cap the earlier email's link no longer
+	// works (Join replaced the token), so the message doesn't point to it.
 	if err := s.sendWaitlistConfirmation(r.Context(), entry, plain); err != nil {
+		if errors.Is(err, rss.ErrTooManyEmails) {
+			form.AddNonFieldError("We've sent several emails to " + entry.Email + " in the last hour, so we didn't send another. Join again in an hour to get a new link.")
+			s.renderWaitlistHost(w, r, http.StatusTooManyRequests, newWaitlistFormData(form, sections))
+			return
+		}
 		s.serverErrorHTML(w, r, err)
 		return
 	}

@@ -39,6 +39,23 @@
            nothing. */}}
       <form class="settings-form" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post" data-busy>
         {{with .Loses}}<p class="form-intro">Your {{.}} for it will be removed.</p>{{end}}
+        {{- /* The reader's timelines that name it, shown or left out:
+             unfollowing takes it out of them for good, and following again
+             doesn't put it back. */}}
+        {{with .Timelines}}
+        <p class="form-intro">It will be taken out of {{if eq (len .) 1}}this timeline{{else}}these timelines{{end}}:</p>
+        <ul class="unfollow-timelines" role="list">
+          {{range .}}
+          <li>
+            <a href="/timelines/{{.ID}}">{{.Name}}</a>{{if and .Shared (not .Excluded)}} <span class="chip">Shared</span>{{end}}
+            {{if .Excluded}}<p class="hint">It leaves this feed out, so it would show it if you followed it again.</p>
+            {{else if and .OnlyFeed .Shared}}<p class="hint">It's the only feed this timeline shows, so the timeline and its shared page and feed will be empty.</p>
+            {{else if .OnlyFeed}}<p class="hint">It's the only feed this timeline shows, so the timeline will be empty.</p>
+            {{else if .Shared}}<p class="hint">Its shared page and feed will stop showing this feed's articles.</p>{{end}}
+          </li>
+          {{end}}
+        </ul>
+        {{end}}
         {{- /* A newsletter: what happens to its mail. */}}
         {{if .Sub.Feed.IsNewsletter}}
         {{if .Unsubscribe.OneClick}}

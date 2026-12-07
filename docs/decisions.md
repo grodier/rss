@@ -31,6 +31,7 @@ Planned work is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770)
   (#50, #137, #156, #258)
 - **Errors stored for debugging are never shown to users** (`lookups.error`, `feeds.last_error`).
   Pages say what happened in plain words.
+  A failing feed says why in one of a few kinds (`feeds.fetch_problem`), stored with the error when the fetch classifies it, so no page reads the error's text; once it has failed a few times in a row, or is gone, its page points to its site's check for new feeds, the usual way to find where a feed moved.
   Debug mode's panels show them, to allowed accounts only (see "Debug mode").
   (#50, #129, #327)
 
@@ -405,6 +406,12 @@ Planned in #50 (issues #51–#67).
   That adds the feed without renaming the site: only a site's home page describes it, so details read from a feed or another page (an article, `medium.com/@alice`) only fill in what an existing site lacks, and name a new one (#716).
   Only the home page (its root with no query, see below) of a site found from its home page keeps the cached result, so `npr.org` and `www.npr.org/` still go straight to the site page; a site found from another address re-runs for its home page at once, and its site page offers "Check for new feeds" at once (#716).
   A lookup in progress is never re-queued, so two people typing different addresses don't keep restarting each other's lookup, and re-runs need no limit of their own: each is a lookup the per-user limit already counts.
+- **A lookup that failed or found no feeds offers Try again**, which re-runs it on the address it ran on without waiting out the hour, since a reader who asks again deliberately shouldn't meet the same cached failure.
+  So it can't be used to make the server hammer a site or fill the lookup queue, it re-runs a lookup at most once every 10 seconds however many readers press it (measured from the lookup's own row, so it holds across accounts), never one in progress or one that found a site, and each re-run counts against the reader's lookup limit; clicks it refuses or that re-run nothing aren't counted.
+  10 seconds, not a minute, so a reader who presses Try again on reading the failure is rarely refused; a site still gets at most 6 retry fetches a minute from everyone together.
+  The hour stays for Look up itself, so an address many readers type that's down isn't fetched for each of them.
+  The page tells the two failures apart: a site that couldn't be reached may be down or mistyped, and one with no feeds may have a feed at an address its pages don't link to, which Look up takes, or the article can be clipped instead.
+  A refused lookup says how long to wait where it was asked for, as the other limits do: under the search box with the address kept, or on the lookup's page.
 - **`POST /lookups` waits about 3 seconds**, then redirects to the site page if the lookup found the site, else to a status page that updates in place while the lookup runs (#515).
   With JavaScript it fetches its own URL every 2 s, as live search fetches its own, so it needs no new route, and moves on when the answer changes; the 2 s interval was kept, and polling stops while the page is hidden, so the server sees no more requests than the meta refresh made.
   It doesn't reload itself, which restarted the spinner, sent focus back to the top and had screen readers read the page again every 2 s (WCAG failure F41); without JavaScript it falls back to `<meta http-equiv="refresh">` inside `<noscript>`.
@@ -566,11 +573,12 @@ Planned in #126, with issues #128–#133.
 
 Planned in #139 (issues #135–#138).
 
-- **Subscribing and unsubscribing redirect back to the page they were posted from**; unsubscribing asks first only when it would lose a name or tags (#752, below).
+- **Subscribing and unsubscribing redirect back to the page they were posted from**; unsubscribing asks first only when it would lose a name, tags or a place in a timeline (#752, below).
 - **Following a feed: a toggle where the feed is managed, Follow then "✓ Following" in lists for finding feeds, and a confirmation before unfollowing loses a name or tags** (#752, the owner's pick, a hybrid of options 1 and 2 of three at its design checkpoint, after looking at how other products do it).
   On a feed's page and its site's page, Follow becomes a pressed "Following" that unfollows; in Discover's rows, a section's Feeds and Recent posts, and search, Follow becomes "✓ Following", a quiet link to the feed's page, both in place and after a reload (search's is text then, its row being the feed's own, which opens it).
   Pressing "Following" to unfollow is the common pattern (X, Instagram, YouTube, Spotify), but where unfollowing loses something most products add a safeguard: Instagram's sheet, YouTube's dialog, Mastodon's optional confirmation, X's red "Unfollow" on hover.
   Here a subscription can hold the reader's name and tags, so unfollowing one that has either goes to a page that says which will be removed, with a red Unfollow and Cancel; without them it unfollows at once, so an accidental follow is undone in one tap.
+  A place in the reader's timelines counts too, since unfollowing takes the feed out of them and following again doesn't put it back: the page names each timeline, and says when it's shared (its public page and feed change), the feed is the only one it shows (it will be empty), or it leaves the feed out (following again would show it there).
   Unfollowing is rare and deliberate, so it belongs on the pages that manage a feed; in a list for finding feeds a "Following" button on every followed row was bulky (on Recent posts it repeated on every post of the feed), and unfollowing from Discover felt out of place, while the label still says what you follow.
   Before, a section's row showed a pressed button after following in place and a link after a reload, and a site's page unfollowed in one tap with no warning, losing the name and tags, while the feed page had the red Unfollow; #752's review found the four looks.
   Visible text changes from Follow to Following, but the accessible name stays "Follow {feed}" with `aria-pressed`, as ARIA's toggle buttons require.
@@ -1833,6 +1841,9 @@ In these flows, trade-offs favor the user's experience.
   No "Remember me" checkbox: it asks a question most people ignore, and logs out everyone who didn't tick it.
   Logout deletes this device's row and only that one; changing or resetting your password deletes the others, and so does logging out other devices in Settings (#263).
   A list of devices comes later.
+- **Log in says why the reader is there, and brings them back**: one message for a login-only page opened while logged out, another when this device's session has just ended (its row gone or idle), as only that case surprises.
+  A post that finds the session ended returns, after login, to the page it was sent from (its same-origin Referer), never to the post itself: replaying it would act without the reader seeing it, and the post's URL often has no GET; what was typed is lost, which 90 days without use makes rare.
+  `/` just after a session ended goes to Log in too, once, rather than the landing page: that reader came for their timeline.
 - **No password confirmation field** (#257).
   A show/hide toggle (JavaScript) catches typos instead, and reset covers the rest.
 - **Passwords: 8 to 256 characters, not a common password, not your email** (#256), normalized to NFKC.
@@ -1858,6 +1869,9 @@ In these flows, trade-offs favor the user's experience.
   Bodies are cleared once sent.
   About 20 emails to one address an hour: a backstop under each flow's own limit, so nobody can use the app to flood an inbox.
   It's a count before the insert, so simultaneous requests can slightly exceed it (#260); a backstop doesn't need a per-address lock.
+  A page that sends a link says so when the cap stopped it, rather than that it was sent: someone locked out who waits for a reset that never comes has no way on.
+  This reveals nothing about which addresses have accounts that "Helpful errors" doesn't already: a reset only reaches the outbox for an address with an account, and the waitlist only for one without (the other pages that send a link need a login).
+  Joining the waitlist replaces the entry's link, so there it says to join again in an hour rather than to look for an earlier email.
   On shutdown the mail runner finishes the send in flight instead of aborting it (#260): an aborted send can still be delivered, then sent again on the retry, and it delays the email by the lease.
 - **`rss.georgerodier.com` served the app and sent its email** (#254) until the move to the app's own domain (#389).
   A subdomain keeps the email provider's records away from the personal mail on `georgerodier.com`.

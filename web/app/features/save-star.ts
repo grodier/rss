@@ -30,12 +30,13 @@ import { announce } from "../../shared/lib/announce";
 // page is still there when the running request ends, the wanted state is
 // sent once more.
 //
-// Follow waits for the server, since unfollowing a feed with a name or
-// tags redirects to a confirmation. While its request runs the button is
-// aria-disabled (not disabled, so focus stays on it) and further presses
-// are ignored. Follow in a list for finding feeds (form[data-follow-once])
-// isn't flipped: the hidden "✓ Following" link it holds takes the form's
-// place, focused, as the list shows a followed feed after a reload.
+// Follow waits for the server, since unfollowing a feed with a name, tags
+// or a place in a timeline redirects to a confirmation. While its request
+// runs the button is aria-disabled (not disabled, so focus stays on it)
+// and further presses are ignored. Follow in a list for finding feeds
+// (form[data-follow-once]) isn't flipped: the hidden "✓ Following" link it
+// holds takes the form's place, focused, as the list shows a followed feed
+// after a reload.
 //
 // A button whose form is submitted stays aria-disabled while the page
 // loads; a page restored from the back/forward cache, such as coming Back

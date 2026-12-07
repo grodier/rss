@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -163,6 +165,27 @@ func TestSettingsEmailForm(t *testing.T) {
 		}
 		if d := time.Until(tok.ExpiresAt); d < 23*time.Hour || d > 24*time.Hour {
 			t.Errorf("ExpiresAt is %v from now, want 24 hours", d)
+		}
+	})
+
+	t.Run("email over the outbox's per-address cap", func(t *testing.T) {
+		s, _, queue := newChangeEmailTestServer(t)
+		queue.err = fmt.Errorf("enqueue: %w", rss.ErrTooManyEmails)
+		rr, flash := postSettingsEmail(t, s, "new@example.com", changeEmailPassword)
+
+		if rr.Code != http.StatusTooManyRequests {
+			t.Fatalf("status = %d, want %d", rr.Code, http.StatusTooManyRequests)
+		}
+		body := rr.Body.String()
+		assertBodyContains(t, body,
+			`<div class="error" role="alert">`+html.EscapeString(tooManyEmailsMessage("new@example.com"))+`</div>`,
+			`name="email" value="new@example.com"`,
+		)
+		if strings.Contains(body, changeEmailPassword) {
+			t.Error("the page echoes the password back")
+		}
+		if flash != "" {
+			t.Errorf("flash = %q, want none", flash)
 		}
 	})
 

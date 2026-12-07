@@ -143,6 +143,12 @@
     font-size: 0.875rem;
   }
 
+  /* Its next step, in its own color: the accent is too faint on
+     --danger-bg in dark. */
+  .profile .fetch-error a {
+    color: inherit;
+  }
+
   .profile-actions {
     display: flex;
     flex-wrap: wrap;

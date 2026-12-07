@@ -761,6 +761,25 @@ func TestHomeHandlerStartTab(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("session just ended: the login page, then back", func(t *testing.T) {
+		s := newTestServerWith(t, Services{TimelineService: store(home)})
+		var returnTo, flash string
+		h := s.sessionManager.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			s.sessionManager.Put(r.Context(), "sessionEnded", true)
+			s.homeHandler(w, r)
+			returnTo = s.sessionManager.GetString(r.Context(), "returnTo")
+			flash = s.sessionManager.GetString(r.Context(), "flash")
+		}))
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+		if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/login" {
+			t.Errorf("status = %d, Location = %q, want 303 to /login", rr.Code, rr.Header().Get("Location"))
+		}
+		if returnTo != "/" || flash != "You were logged out. Log in again to continue." {
+			t.Errorf("returnTo = %q, flash = %q", returnTo, flash)
+		}
+	})
 }
 
 func TestTimelineTabCookie(t *testing.T) {

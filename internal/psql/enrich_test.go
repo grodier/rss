@@ -145,7 +145,7 @@ func TestEnrichRepositoryClaimNext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	setEnrichJob(t, db, clipID, enrichPriorityClipping, longAgo)
+	setEnrichJob(t, db, clipID, enrichPriorityWaiting, longAgo)
 	if got := claim(t); got.ArticleID != clipID || !got.Clipping {
 		t.Errorf("clipping's claim = %+v; want %s, a clipping", got, clipID)
 	}

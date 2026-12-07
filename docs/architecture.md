@@ -83,7 +83,7 @@ On shutdown most runners record nothing and the job is retried; the mail runner 
 | `lookup` | Pending lookups, readers' before the seed list's | `discovery.Discoverer`, then `DiscoveryRepository.Save` |
 | `importer` | Pending OPML rows, oldest import first | Finds or discovers each feed, then subscribes |
 | `siteicon` | Due sites that are new or have a subscribed feed | Finds and stores an icon |
-| `enrich` | Due jobs whose feed is followed or in the catalog | Fetches the article's page for what the feed lacked |
+| `enrich` | Due jobs whose feed is followed or in the catalog, and full articles a reader asked for | Fetches the article's page for what the feed lacked, or its text |
 | `mail` | Due pending emails | Sends one; retried with backoff, at least once |
 | `newsletter` | Due inbound emails | `Parse`, `Decide`, `SaveNewsletter`, then deletes the row |
 

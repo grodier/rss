@@ -35,7 +35,10 @@
     text-decoration: underline;
   }
 
-  .reader-dateline {
+  /* The dateline, and below the actions a full article's line saying it
+     came from its page. */
+  .reader-dateline,
+  .reader-source {
     margin-block-start: 0.5rem;
     color: var(--text-2);
     font-size: 0.9375rem;
@@ -64,14 +67,21 @@
     text-align: start;
   }
 
-  /* A clipping's page being fetched: at the column's start, as the
+  /* A page being fetched, a clipping's or a full article's: where the
      text it waits for will be, with a small spinner centred on the lead's
-     line, which goes when clip-fetching.ts gives up. */
+     line, which goes when page-fetching.ts gives up. */
   .reader-status {
     display: flex;
     gap: 0.75rem;
     padding-block: 2.5rem;
     color: var(--text-2);
+  }
+
+  /* Below the feed's text (a full article being got, or not got), a line
+     after it rather than a page's empty state. */
+  .article-body ~ :is(.empty, .reader-status) {
+    margin-block-start: 1.5rem;
+    padding-block: 0;
   }
 
   .reader-status > .spinner {
@@ -668,7 +678,12 @@
     text-decoration: underline;
   }
 
+  /* Read on, after Load full article when it's offered, wrapping onto its
+     own line where both don't fit. */
   .reader-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin-block-start: 2rem;
     padding-block-start: 1.25rem;
     border-block-start: 1px solid var(--border);

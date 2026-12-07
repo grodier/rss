@@ -203,7 +203,7 @@ func (r *ClippingRepository) Add(ctx context.Context, userID string, u *url.URL,
 	}
 	// A reader is waiting for this page, so it goes before new arrivals.
 	if _, err := tx.ExecContext(ctx, `INSERT INTO enrich_jobs (article_id, priority) VALUES ($1, $2)
-		ON CONFLICT (article_id) DO UPDATE SET priority = EXCLUDED.priority`, articleID, enrichPriorityClipping); err != nil {
+		ON CONFLICT (article_id) DO UPDATE SET priority = EXCLUDED.priority`, articleID, enrichPriorityWaiting); err != nil {
 		return "", rss.ClipMatch{}, err
 	}
 	if err := tx.Commit(); err != nil {

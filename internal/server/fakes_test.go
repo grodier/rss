@@ -369,6 +369,8 @@ type fakeArticleStore struct {
 	listTimelineFn func(ctx context.Context, userID string, filter rss.TimelineFilter, before rss.ArticleCursor, limit int) ([]rss.ArticleWithFeed, error)
 	listSharedFn   func(ctx context.Context, ownerID string, filter rss.TimelineFilter, limit int) ([]rss.SharedArticle, error)
 	reportImageFn  func(ctx context.Context, id string) error
+	loadFullFn     func(ctx context.Context, id string) error
+	fullArticleFn  func(ctx context.Context, id string) (rss.FullArticle, error)
 }
 
 // GetVisible returns an article with just its ID when getVisibleFn is nil.
@@ -409,6 +411,18 @@ func (f *fakeArticleStore) ListShared(ctx context.Context, ownerID string, filte
 
 func (f *fakeArticleStore) ReportImageFailed(ctx context.Context, id string) error {
 	return f.reportImageFn(ctx, id)
+}
+
+func (f *fakeArticleStore) LoadFullArticle(ctx context.Context, id string) error {
+	return f.loadFullFn(ctx, id)
+}
+
+// FullArticle returns none when fullArticleFn is nil.
+func (f *fakeArticleStore) FullArticle(ctx context.Context, id string) (rss.FullArticle, error) {
+	if f.fullArticleFn == nil {
+		return rss.FullArticle{}, nil
+	}
+	return f.fullArticleFn(ctx, id)
 }
 
 type fakeReadStore struct {

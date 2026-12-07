@@ -127,8 +127,8 @@ func TestClippingRepositoryAdd(t *testing.T) {
 		if placedFor > 1 {
 			t.Errorf("timeline_at is %.1fs from now, want within a second", placedFor)
 		}
-		if priority != enrichPriorityClipping {
-			t.Errorf("job priority = %d, want enrichPriorityClipping", priority)
+		if priority != enrichPriorityWaiting {
+			t.Errorf("job priority = %d, want enrichPriorityWaiting", priority)
 		}
 	})
 

@@ -200,6 +200,12 @@ type ArticleStore interface {
 	// article's feed image, and queues its web page for enrichment.
 	// rss.ErrNoRecord if there's no such article.
 	ReportImageFailed(ctx context.Context, id string) error
+	// LoadFullArticle queues the fetch of a web feed's article's page for
+	// its full text, unless it was got or given up on before.
+	// rss.ErrNoRecord if there's no such article.
+	LoadFullArticle(ctx context.Context, id string) error
+	// FullArticle returns what the article has of its full text.
+	FullArticle(ctx context.Context, id string) (rss.FullArticle, error)
 }
 
 // SubscriptionStore is the subscription persistence the server depends on.
@@ -603,9 +609,9 @@ type Server struct {
 	// refreshLimiter caps feed refreshes per user (keyed by user ID).
 	refreshLimiter *ratelimit.Limiter
 
-	// clipLimiter caps clippings per user (keyed by user ID): each costs a
-	// page fetch.
-	clipLimiter *ratelimit.Limiter
+	// pageFetchLimiter caps clippings and full article loads per user
+	// (keyed by user ID), together: each costs a page fetch.
+	pageFetchLimiter *ratelimit.Limiter
 
 	// loginLimiter caps login attempts per client IP (keyed by clientip.RateLimitKey).
 	loginLimiter *ratelimit.Limiter
@@ -699,7 +705,7 @@ func NewServer(logger *slog.Logger, cfg Config, services Services, sessionManage
 		lookupLimiter:         ratelimit.New(10, 10*time.Minute),
 		importLimiter:         ratelimit.New(5, time.Hour),
 		refreshLimiter:        ratelimit.New(10, 10*time.Minute),
-		clipLimiter:           ratelimit.New(30, 10*time.Minute),
+		pageFetchLimiter:      ratelimit.New(30, 10*time.Minute),
 		loginLimiter:          ratelimit.New(20, 10*time.Minute),
 		loginFailureLimiter:   ratelimit.New(10, 15*time.Minute),
 		signupLimiter:         ratelimit.New(10, time.Hour),

@@ -9,12 +9,12 @@ import * as codeCopy from "../features/code-copy";
 import * as contents from "../features/contents";
 import * as copyField from "../features/copy-field";
 import * as backForward from "../features/back-forward";
-import * as clipFetching from "../features/clip-fetching";
 import * as dividerDraw from "../features/divider-draw";
 import * as flash from "../features/flash";
 import * as homeFetching from "../features/home-fetching";
 import * as imageFallback from "../features/image-fallback";
 import * as infiniteScroll from "../features/infinite-scroll";
+import * as pageFetching from "../features/page-fetching";
 import { enhancePings, initReadMarks } from "../features/read-pings";
 import { setupRUM } from "../features/rum";
 import * as saveStar from "../features/save-star";
@@ -42,5 +42,5 @@ seenBeacon.init();
 dividerDraw.init(); // before infiniteScroll, which draws the dividers it appends
 infiniteScroll.init();
 homeFetching.init(); // after dividerDraw: it draws the dividers it swaps in
-clipFetching.init();
+pageFetching.init();
 flash.init(); // last, so nothing set up after it moves focus

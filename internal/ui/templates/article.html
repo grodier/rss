@@ -8,7 +8,7 @@
   {{template "assets" "reading"}}
   {{template "app-head" .Nav}}
   {{template "reading-font"}}
-  {{if .ClipFetching}}<noscript><meta http-equiv="refresh" content="3" /></noscript>{{end}}
+  {{if .Fetching}}<noscript><meta http-equiv="refresh" content="3" /></noscript>{{end}}
 </head>
 
 <body>
@@ -46,6 +46,9 @@
         <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}
           {{- with .Reply}}<a class="reply-button" href="{{.}}" aria-label="Reply by email" title="Reply by email">{{template "icon-reply"}}</a>{{end -}}
         </div>
+        {{- /* A full article got from its page says so, a quiet line above
+             it as the dateline: its text isn't the feed's. */}}
+        {{if .FullLoaded}}<p class="reader-source">Full article loaded from its page on {{.ReadOn}}.</p>{{end}}
         {{with .Debug}}
         <details class="debug" id="debug"{{if .Open}} open{{end}}>
           <summary>Debug: article</summary>
@@ -107,27 +110,34 @@
         <template data-code-copy><button class="code-copy" type="button" aria-label="Copy code">{{template "icon-copy"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button></template>
         {{else if .Article.PageDescription}}
         <div class="article-body"><p>{{.Article.PageDescription}}</p></div>
-        {{else if .ClipFetching}}
-        {{- /* A clipping whose page is still being fetched:
-             clip-fetching.ts reloads the page once it has something to
-             show (a meta refresh without JavaScript), and after about half
-             a minute stops, and says so. In the reading column, at its
-             start, with a small spinner before the lead (article.css,
-             .reader-status); a status, so the line it changes to is read
-             out. */}}
-        <div class="reader-status" role="status" data-clip-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on {{.ReadOn}}.">
-          <div class="spinner"></div>
-          <div>
-            <p class="reader-status-lead">Getting this article from {{.ReadOn}}…</p>
-            <p data-clip-fetching-line>It's usually here in a few seconds.</p>
-          </div>
-        </div>
         {{else if .Clip}}
         {{- /* A clipping whose page gave no description: the site is where
-             to read it, so its button is the primary one. */}}
-        <p class="empty">We couldn't get this article's text from its page, so read it on {{.ReadOn}}.</p>
-        {{else}}
+             to read it, so its button is the primary one. While its page is
+             being fetched, the status below says so instead. */}}
+        {{if not .Fetching}}<p class="empty">We couldn't get this article's text from its page, so read it on {{.ReadOn}}.</p>{{end}}
+        {{else if not (or .Fetching .FullFailed)}}
         <p class="empty">This article has no text in its feed.</p>
+        {{end}}
+        {{if .Fetching}}
+        {{- /* A page still being fetched, for a clipping with nothing to
+             show or a full article asked for (below the feed's summary):
+             page-fetching.ts reloads the page once it has something to show
+             (a meta refresh without JavaScript), and after about half a
+             minute stops, and says so. In the reading column, with a small
+             spinner before the lead (article.css, .reader-status); a
+             status, so the line it changes to is read out. */}}
+        <div class="reader-status" role="status" data-page-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on {{.ReadOn}}.">
+          <div class="spinner"></div>
+          <div>
+            <p class="reader-status-lead">Getting {{if .Clip}}this{{else}}the full{{end}} article from {{.ReadOn}}…</p>
+            <p data-page-fetching-line>It's usually here in a few seconds.</p>
+          </div>
+        </div>
+        {{else if .FullFailed}}
+        {{- /* The full article couldn't be got (a paywall, a login, a page
+             built by scripts, or a site that didn't answer): the site is
+             where to read it, so its button is the primary one. */}}
+        <p class="empty">We couldn't get the full article from its page, so read it on {{.ReadOn}}.</p>
         {{end}}
         {{if not .Article.URL}}
         {{else if .Feed.IsNewsletter}}
@@ -135,7 +145,17 @@
              internal one, which has no page to name. */}}
         <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
         {{else}}
-        <p class="reader-foot"><a class="btn btn-truncate{{if and .Clip (not .Body) (not .Article.PageDescription) (not .ClipFetching)}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a></p>
+        {{- /* Load full article, for a feed that looks like it sent only a
+             summary (articleHandler's LoadFull), is the primary button
+             beside Read on: a form, so it works without JavaScript. */}}
+        <div class="reader-foot">
+          {{- if .LoadFull}}
+          <form method="post" action="/articles/{{.Article.ID}}/full" data-busy>
+            <button class="btn btn-primary" type="submit" data-busy-label="Loading…"><span data-busy-text>Load full article</span></button>
+          </form>
+          {{- end}}
+          <a class="btn btn-truncate{{if or .FullFailed (and .Clip (not .Body) (not .Article.PageDescription) (not .Fetching))}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a>
+        </div>
         {{end}}
         {{- /* The reader's own clipping can be removed: a quiet button
              after everything else, as Edit subscription's Unfollow. A

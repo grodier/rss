@@ -1117,7 +1117,7 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
 - **`/clippings` is a feed page with Add a link**, and `/clip` names Clippings as its way up, the head's kicker (#908), which other pages below a top-level one can share (`docs/backlog.md`).
 - **A clipping's text is extracted when it's clipped, automatically** (#909, the owner's call): a clipping that showed only its description would send the reader to the site, which is what clipping is for avoiding.
   It's one reader's private copy of a page they asked for, as in Instapaper, Pocket and Feedbin, and it's never shown to anyone else (no shared timeline, Atom, Discover, search across readers or the admin).
-  Feeds' articles stay as "Enrichment" says: no full text, except on demand (a backlog item).
+  Feeds' articles stay as "Enrichment" says: no full text, except on demand (Load full article, below).
   When extraction finds no article (paywalls, logins, pages built by scripts), the clipping keeps its description and links to the site.
 - **Extracted with a library, `codeberg.org/readeck/go-readability/v2`** (#909): the maintained fork of `go-shiori/go-readability`, a Go port of Mozilla's Readability.js, by Readeck, a read-later app; MIT.
   Finding the article in a whole page is a different job from `sanitize`'s clean-up of a feed's article HTML, which is why #718 chose not to use a library there.
@@ -1125,6 +1125,14 @@ How it looks isn't decided here: #907, #908, #910, #911 and #913 have design che
 - **A clipping's excerpt is its page's description, else the article's start** (#909): `ingest.Excerpt`'s rule, summary else content, with the description as the summary the page's author wrote, as Readability.js and Pocket do.
   It keeps the row text #907 showed, and puts the description where search looks.
   Rejected: the article's first 300 characters even when there's a description (the issue's first plan), since datelines, captions and bylines lead many articles.
+- **A feed's article that looks like a summary offers Load full article** (the backlog item, on demand only, never automatic: storage, failed extractions, and the copyright question of storing publishers' text): a POST, so it works without JavaScript, that queues the article's page on the enrichment queue ahead of feeds' jobs, as a clipping's is, and extracts it with the same extractor.
+  It's offered when the feed's content, else its summary, has under 500 characters of text (WordPress's excerpts are about 350), only for a web feed's article with a link: a newsletter's links are personal, and a clipping is extracted already.
+  Not for a post (no title in its feed: a social post is short because it's whole) or an episode (audio or video: its text is its show notes).
+  The text is kept once per article (`full_articles`), shared by every reader, as the article is, and shown in place of the feed's, sanitized like it; the feed's own summary and content are never overwritten, since every fetch rewrites them.
+  A quiet line below the actions says it was loaded from the article's page on its site (the owner's call), since it isn't the feed's text.
+  The page says it's getting it, checking again as a clipping's does, and when the page had no article or couldn't be fetched, says so with Read on as the primary button; a failed article isn't fetched again, and the job's retries are enrichment's.
+  Each load counts against the same per-reader limit as clipping, since each costs a page fetch.
+  Rejected: fetching while the reader waits on the POST (enrichment already fetches politely, retries and decodes pages), and storing the text in `articles.content` (every changed fetch of the feed rewrites it).
 - **Only clippings can be removed**, by their owner, after a confirmation when they're saved or starred (#910): a feed's articles are the feed's, but a clipping is the reader's.
 - **A bookmarklet first, and only that, for adding from outside the app** (#911, the owner's call): it works in every browser, Safari on iOS included, with nothing to install.
   Rejected for now: a share target (Android only, since iOS web apps can't be one), adding by email, and a browser extension; an iOS app would need an authenticated way to add a link, planned with it (all in the backlog).
@@ -1300,7 +1308,8 @@ Planned in #309 (issues #298, #306, #307).
 
 - **Articles missing an image, title or excerpt get their web page fetched once**, in the background, for its `og:image` (else `twitter:image`), `og:title` (else `<title>`) and description.
   Articles complete from their feed cost nothing, unless a reader's browser reports their feed image broken (below).
-  No full text (an on-demand "Load full article" is a backlog item, never automatic: storage, failed extractions, and the copyright question of storing publishers' text) and no AI; clippings are the one exception, a reader's private copies (see "Clippings" under "Reading").
+  No full text unless a reader asks (Load full article, under "Clippings" in "Reading"), never automatic: storage, failed extractions, and the copyright question of storing publishers' text; and no AI.
+  Clippings are extracted as they're clipped, a reader's private copies.
 - **Enriched values have their own `page_*` columns** and only fill gaps: the feed's own image, title and excerpt always win.
   `saveArticles` overwrites the feed's fields on every changed fetch, so enrichment never writes them.
 - **A feed image that fails to load in a reader's browser gets the article's page fetched once** (changing "complete from their feed cost nothing"; asked for by the owner after a feed whose every declared image was a 404).

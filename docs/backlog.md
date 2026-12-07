@@ -601,10 +601,7 @@ The states it and later passes left open, each with how to reproduce it:
 - [ ] **F14 Login: rate limited per email** (to reproduce: 11 wrong passwords for one email in 15 minutes): as F13.
 - [ ] **F16 Malformed form body** (to reproduce: `curl` a post with body `name=%zz` (with an `Origin` matching the app)): HTTP jargon as the heading (see H1).
 - [ ] **F17 Form body over 64 KiB** (to reproduce: `curl` a post with a 70,000-character field): HTTP jargon as the heading (see H1).
-- [ ] **S1 Login-only page while logged out** (to reproduce: Open `/feeds` in a private window): nothing says the page needs logging in.
-- [ ] **S2 Session ended mid-action** (to reproduce: Open Settings → Account → Name, then `DELETE FROM user_sessions WHERE user_id = '{A}'` (or "Log them out" under Other devices elsewhere), then save): say they were logged out; return to the page the form was on.
-- [ ] **S3 Session idle for 90 days** (to reproduce: `UPDATE user_sessions SET last_seen_at = now() - interval '91 days' WHERE user_id = '{A}'`, open `/`): as S2.
-- [ ] **S4 Save or Star after the session ended (JavaScript)** (to reproduce: Open Home, run S2's `DELETE`, click Save on a row): changed in #775 (was "ok (saying they were logged out is S2's)"), not reviewed.
+- [ ] **S4 Save or Star after the session ended (JavaScript)** (to reproduce: Open Home, run `DELETE FROM user_sessions WHERE user_id = '{A}'`, click Save on a row): changed in #775 (was "ok (saying they were logged out is S2's)"), not reviewed.
 - [ ] **S5 Older articles after the session ended (JavaScript)** (to reproduce: Log out in another tab, then scroll down a timeline: infinite scroll gets a redirect): changed in #514 (was a silent stop), not reviewed.
 - [ ] **E13 An email over the outbox's hourly cap** (to reproduce: `INSERT INTO emails (to_address, subject, text_body, html_body) SELECT '{email}', 'x', 'x', 'x' FROM generate_series(1, 20)`, then ask for a reset): pages say an email was sent when the cap dropped it; same for Resend (E6) and the email change (E17).
 - [ ] **E15 Change password: same as current, or empty** (to reproduce: New password = current; or submit empty): two styles of "required" message on one form (see N2).

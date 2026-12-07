@@ -150,9 +150,6 @@ The decisions are under "Admin" and "Observability" in decisions.md.
 - [ ] **Decode site pages before reading them.**
   Lookups (`discovery`'s `discover.go`), site icons (`siteicon`) and the site inspector pass `ParsePage` the raw body, so a home page in a legacy encoding gives a garbled title and description, and invalid UTF-8, which Postgres refuses when the site is saved.
   #909 decodes pages for enrichment with `discovery.DecodePage`; these callers would do the same, each with a test of a Latin-1 page.
-- [ ] **`appLinkMessage` to `lookups.go`.**
-  It's defined in `internal/server/discover.go` but only `lookups.go` uses it; move it in the next PR that touches either.
-  Found by the second refactor review (#807–#810).
 - [ ] **Live updates for feed refreshes.**
   Update a feed page in place once the background refresh it requested (#137) finishes: the request is pending while `feeds.refresh_requested_at` is set.
   The lookup page's polling (#515) is the pattern, but polling the feed page itself would run `feedHandler`'s upkeep (queuing a refresh of a stale feed) on every poll, so this likely needs a small status endpoint: server work, deferred from #507.
@@ -608,7 +605,6 @@ The states it and later passes left open, each with how to reproduce it:
 - [ ] **H5 405** (to reproduce: `curl localhost:8080/logout`): see H1.
 - [ ] **H8 500 from a handler** (to reproduce: Code read: any store error): see H1.
 - [ ] **H9 Database down, with a session cookie** (to reproduce: Stop Postgres, reload a logged-in page): scs's default error handler answers before ours; set `sessionManager.ErrorFunc`.
-- [ ] **L4 Lookup fails** (to reproduce: Look up `nonexistent.invalid` (also: a timeout, too many redirects, a blocked or huge or non-HTML response, or a page that answers with an error status, unless it's on a platform whose own feed for the site answers: a Medium author's page that refuses the server succeeds from `/feed/@name`, #849)): one message for every cause, and "later" means an hour.
 - [ ] **O6 Rate limited** (to reproduce: A 6th import in an hour): say how long, like the other limits.
 - [ ] **O10 Malformed upload** (to reproduce: `curl` a post that isn't multipart): see H1.
 - [ ] **P3 Invalid `before` cursor** (to reproduce: `/?before=garbage`, `/feeds/{feed}?before=garbage`, `/saved?before=garbage`): see H1.

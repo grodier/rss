@@ -242,6 +242,49 @@ func TestLookupRepositoryRequest(t *testing.T) {
 		})
 	}
 
+	// A retry (the server's Try again) requests the same address with the
+	// failed TTL cut to its cooldown: that re-runs a failed or empty result
+	// past the cooldown, but never one within it, nor a site it found.
+	t.Run("short failed TTL bypasses only failed or empty results", func(t *testing.T) {
+		const cooldown = 10 * time.Second
+		tests := []struct {
+			name       string
+			status     rss.LookupStatus
+			withSite   bool
+			finishedAt string
+			want       rss.LookupStatus
+		}{
+			{"failed past the cooldown", rss.LookupFailed, false, "now() - interval '20 seconds'", rss.LookupPending},
+			{"no feeds past the cooldown", rss.LookupDone, false, "now() - interval '20 seconds'", rss.LookupPending},
+			{"failed within the cooldown", rss.LookupFailed, false, "now() - interval '2 seconds'", rss.LookupFailed},
+			{"found a site", rss.LookupDone, true, "now() - interval '2 minutes'", rss.LookupDone},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				key := newLookupKey(t, repo)
+				url := "https://" + key + "/"
+				l, err := repo.Request(t.Context(), key, url, true, testDoneTTL, testFailedTTL)
+				if err != nil {
+					t.Fatalf("Request: %v", err)
+				}
+				var siteID any
+				if tt.withSite {
+					siteID = newTestSite(t, repo.DB)
+				}
+				execSQL(t, repo, `UPDATE lookups SET status = $2, site_id = $3, finished_at = `+tt.finishedAt+` WHERE id = $1`,
+					l.ID, tt.status, siteID)
+
+				got, err := repo.Request(t.Context(), key, url, true, testDoneTTL, cooldown)
+				if err != nil {
+					t.Fatalf("Request: %v", err)
+				}
+				if got.ID != l.ID || got.Status != tt.want {
+					t.Errorf("got id %q status %q; want id %q status %q", got.ID, got.Status, l.ID, tt.want)
+				}
+			})
+		}
+	})
+
 	t.Run("Get missing returns ErrNoRecord", func(t *testing.T) {
 		if _, err := repo.GetByID(t.Context(), missingID); !errors.Is(err, rss.ErrNoRecord) {
 			t.Errorf("GetByID err = %v; want ErrNoRecord", err)

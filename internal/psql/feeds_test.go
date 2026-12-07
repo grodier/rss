@@ -359,7 +359,7 @@ func TestFeedRepositoryOutcomesClearRefreshRequest(t *testing.T) {
 		record func(f rss.Feed) error
 	}{
 		{"SaveFetch", func(f rss.Feed) error { _, err := repo.SaveFetch(ctx, f, nil, f.NextFetch); return err }},
-		{"RecordFailure", func(f rss.Feed) error { return repo.RecordFailure(ctx, f.ID, "boom", next) }},
+		{"RecordFailure", func(f rss.Feed) error { return repo.RecordFailure(ctx, f.ID, "boom", rss.FetchUnreachable, next) }},
 		{"RecordNotModified", func(f rss.Feed) error { return repo.RecordNotModified(ctx, f.ID, next) }},
 		{"MarkGone", func(f rss.Feed) error { return repo.MarkGone(ctx, f.ID) }},
 	}
@@ -398,18 +398,22 @@ func TestFeedRepositoryRecordFailure(t *testing.T) {
 			t.Fatalf("GetByID: %v", err)
 		}
 
-		for i, msg := range []string{"first failure", "second failure"} {
+		for i, f := range []struct {
+			msg     string
+			problem rss.FetchProblem
+		}{{"first failure", rss.FetchTimeout}, {"second failure", rss.FetchNotFound}} {
 			next := time.Date(2030, 1, 2, 3, i, 0, 0, time.UTC)
 			before := dbNow(t, db)
-			if err := repo.RecordFailure(ctx, feed.ID, msg, next); err != nil {
+			if err := repo.RecordFailure(ctx, feed.ID, f.msg, f.problem, next); err != nil {
 				t.Fatalf("RecordFailure %d: %v", i, err)
 			}
 			got, err := repo.GetByID(ctx, feed.ID)
 			if err != nil {
 				t.Fatalf("GetByID: %v", err)
 			}
-			if got.ConsecutiveFailures != i+1 || got.LastError != msg {
-				t.Errorf("got ConsecutiveFailures %d, LastError %q; want %d, %q", got.ConsecutiveFailures, got.LastError, i+1, msg)
+			if got.ConsecutiveFailures != i+1 || got.LastError != f.msg || got.FetchProblem != f.problem {
+				t.Errorf("got ConsecutiveFailures %d, LastError %q, FetchProblem %q; want %d, %q, %q",
+					got.ConsecutiveFailures, got.LastError, got.FetchProblem, i+1, f.msg, f.problem)
 			}
 			if !got.NextFetch.Equal(next) {
 				t.Errorf("got NextFetch %v; want %v", got.NextFetch, next)
@@ -425,7 +429,7 @@ func TestFeedRepositoryRecordFailure(t *testing.T) {
 
 	t.Run("truncates a long message", func(t *testing.T) {
 		feed := newTestFeed(t, db)
-		if err := repo.RecordFailure(ctx, feed.ID, strings.Repeat("é", maxErrorLen), time.Now()); err != nil {
+		if err := repo.RecordFailure(ctx, feed.ID, strings.Repeat("é", maxErrorLen), rss.FetchUnreachable, time.Now()); err != nil {
 			t.Fatalf("RecordFailure: %v", err)
 		}
 		got, err := repo.GetByID(ctx, feed.ID)
@@ -438,7 +442,7 @@ func TestFeedRepositoryRecordFailure(t *testing.T) {
 	})
 
 	t.Run("unknown feed", func(t *testing.T) {
-		err := repo.RecordFailure(ctx, "00000000-0000-4000-8000-000000000000", "boom", time.Now())
+		err := repo.RecordFailure(ctx, "00000000-0000-4000-8000-000000000000", "boom", rss.FetchUnreachable, time.Now())
 		if !errors.Is(err, rss.ErrNoRecord) {
 			t.Errorf("got %v; want rss.ErrNoRecord", err)
 		}
@@ -458,7 +462,7 @@ func TestFeedRepositoryRecordNotModified(t *testing.T) {
 		if _, err := repo.SaveFetch(ctx, feed, nil, feed.NextFetch); err != nil {
 			t.Fatalf("SaveFetch: %v", err)
 		}
-		if err := repo.RecordFailure(ctx, feed.ID, "boom", time.Now()); err != nil {
+		if err := repo.RecordFailure(ctx, feed.ID, "boom", rss.FetchUnreachable, time.Now()); err != nil {
 			t.Fatalf("RecordFailure: %v", err)
 		}
 
@@ -478,8 +482,8 @@ func TestFeedRepositoryRecordNotModified(t *testing.T) {
 		if got.LastAttempt.Before(before) || !got.LastAttempt.Equal(got.LastFetched) {
 			t.Errorf("got LastAttempt %v, LastFetched %v; want both the same, not before %v", got.LastAttempt, got.LastFetched, before)
 		}
-		if got.LastError != "" || got.ConsecutiveFailures != 0 {
-			t.Errorf("got LastError %q, ConsecutiveFailures %d; want cleared", got.LastError, got.ConsecutiveFailures)
+		if got.LastError != "" || got.FetchProblem != "" || got.ConsecutiveFailures != 0 {
+			t.Errorf("got LastError %q, FetchProblem %q, ConsecutiveFailures %d; want cleared", got.LastError, got.FetchProblem, got.ConsecutiveFailures)
 		}
 		if got.ETag != feed.ETag || got.Title != feed.Title {
 			t.Errorf("got ETag %q, Title %q; want unchanged %q, %q", got.ETag, got.Title, feed.ETag, feed.Title)
@@ -721,7 +725,7 @@ func TestFeedRepositoryUnfollowedSchedule(t *testing.T) {
 			}
 		},
 		"RecordFailure": func(t *testing.T, feed rss.Feed, next time.Time) {
-			if err := repo.RecordFailure(ctx, feed.ID, "boom", next); err != nil {
+			if err := repo.RecordFailure(ctx, feed.ID, "boom", rss.FetchUnreachable, next); err != nil {
 				t.Fatalf("RecordFailure: %v", err)
 			}
 		},
@@ -886,6 +890,13 @@ func TestFeedRepositoryMarkGone(t *testing.T) {
 			t.Fatalf("new feed has GoneAt %v; want zero", stored.GoneAt)
 		}
 
+		if err := repo.RecordFailure(ctx, feed.ID, "boom", rss.FetchTimeout, stored.NextFetch); err != nil {
+			t.Fatalf("RecordFailure: %v", err)
+		}
+		if stored, err = repo.GetByID(ctx, feed.ID); err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+
 		before := dbNow(t, db)
 		if err := repo.MarkGone(ctx, feed.ID); err != nil {
 			t.Fatalf("MarkGone: %v", err)
@@ -893,6 +904,9 @@ func TestFeedRepositoryMarkGone(t *testing.T) {
 		got, err := repo.GetByID(ctx, feed.ID)
 		if err != nil {
 			t.Fatalf("GetByID: %v", err)
+		}
+		if got.FetchProblem != "" {
+			t.Errorf("got FetchProblem %q; want cleared", got.FetchProblem)
 		}
 		if got.GoneAt.Before(before) || !got.GoneAt.Equal(got.LastAttempt) {
 			t.Errorf("got GoneAt %v, LastAttempt %v; want both the same, not before %v", got.GoneAt, got.LastAttempt, before)

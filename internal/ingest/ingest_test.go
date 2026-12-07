@@ -208,6 +208,7 @@ type notModified struct {
 
 type failure struct {
 	id, msg string
+	problem rss.FetchProblem
 	next    time.Time
 	ctxErr  error // the context's error when RecordFailure was called
 }
@@ -220,8 +221,8 @@ func (s *fakeStore) SaveFetch(_ context.Context, f rss.Feed, articles []rss.Arti
 	return s.result, s.err
 }
 
-func (s *fakeStore) RecordFailure(ctx context.Context, id, msg string, next time.Time) error {
-	s.failures = append(s.failures, failure{id, msg, next, ctx.Err()})
+func (s *fakeStore) RecordFailure(ctx context.Context, id, msg string, problem rss.FetchProblem, next time.Time) error {
+	s.failures = append(s.failures, failure{id, msg, problem, next, ctx.Err()})
 	return s.recordErr
 }
 
@@ -468,22 +469,39 @@ func TestRefresh(t *testing.T) {
 	})
 
 	errorTests := []struct {
-		name    string
-		feedURL func(t *testing.T) string
-		wantErr error
-		wantMsg string // substring of the recorded message
+		name        string
+		feedURL     func(t *testing.T) string
+		wantErr     error
+		wantMsg     string // substring of the recorded message
+		wantProblem rss.FetchProblem
 	}{
 		{
-			name:    "404",
-			feedURL: func(t *testing.T) string { return serve(t, http.StatusNotFound, "text/plain", "not found").URL },
-			wantErr: ErrUnreachable,
-			wantMsg: "status 404",
+			name:        "404",
+			feedURL:     func(t *testing.T) string { return serve(t, http.StatusNotFound, "text/plain", "not found").URL },
+			wantErr:     ErrUnreachable,
+			wantMsg:     "status 404",
+			wantProblem: rss.FetchNotFound,
 		},
 		{
-			name:    "HTML page",
-			feedURL: func(t *testing.T) string { return serve(t, http.StatusOK, "text/html", testHTML).URL },
-			wantErr: ErrNotFeed,
-			wantMsg: ErrNotFeed.Error(),
+			name:        "403",
+			feedURL:     func(t *testing.T) string { return serve(t, http.StatusForbidden, "text/plain", "no").URL },
+			wantErr:     ErrUnreachable,
+			wantMsg:     "status 403",
+			wantProblem: rss.FetchForbidden,
+		},
+		{
+			name:        "500",
+			feedURL:     func(t *testing.T) string { return serve(t, http.StatusInternalServerError, "text/plain", "oops").URL },
+			wantErr:     ErrUnreachable,
+			wantMsg:     "status 500",
+			wantProblem: rss.FetchError,
+		},
+		{
+			name:        "HTML page",
+			feedURL:     func(t *testing.T) string { return serve(t, http.StatusOK, "text/html", testHTML).URL },
+			wantErr:     ErrNotFeed,
+			wantMsg:     ErrNotFeed.Error(),
+			wantProblem: rss.FetchNotFeed,
 		},
 		{
 			name: "server down",
@@ -492,8 +510,9 @@ func TestRefresh(t *testing.T) {
 				srv.Close()
 				return srv.URL
 			},
-			wantErr: ErrUnreachable,
-			wantMsg: ErrUnreachable.Error(),
+			wantErr:     ErrUnreachable,
+			wantMsg:     ErrUnreachable.Error(),
+			wantProblem: rss.FetchUnreachable,
 		},
 	}
 	for _, tt := range errorTests {
@@ -518,6 +537,9 @@ func TestRefresh(t *testing.T) {
 			}
 			if f.msg != err.Error() || !strings.Contains(f.msg, tt.wantMsg) {
 				t.Errorf("RecordFailure msg = %q, want %q (containing %q)", f.msg, err.Error(), tt.wantMsg)
+			}
+			if f.problem != tt.wantProblem {
+				t.Errorf("RecordFailure problem = %q, want %q", f.problem, tt.wantProblem)
 			}
 			// Third failure in a row: RetryAt(now, 3).
 			checkWithin(t, "RecordFailure next", f.next, before, after, 4*RefreshInterval)
@@ -716,6 +738,83 @@ func (f *stubFetcher) Get(_ context.Context, rawURL string, _ http.Header) (*fet
 		return nil, err
 	}
 	return &fetch.Response{StatusCode: f.status, URL: u, Header: http.Header{}}, nil
+}
+
+func TestProblem(t *testing.T) {
+	status := func(code int) *fetch.Response { return &fetch.Response{StatusCode: code} }
+	tests := []struct {
+		name string
+		resp *fetch.Response
+		err  error
+		want rss.FetchProblem
+	}{
+		{"not a feed", status(http.StatusOK), fmt.Errorf("%w: bad xml", ErrNotFeed), rss.FetchNotFeed},
+		{"too large", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrTooLarge), rss.FetchNotFeed},
+		{"404", status(http.StatusNotFound), fmt.Errorf("%w: status 404", ErrUnreachable), rss.FetchNotFound},
+		{"401", status(http.StatusUnauthorized), fmt.Errorf("%w: status 401", ErrUnreachable), rss.FetchForbidden},
+		{"403", status(http.StatusForbidden), fmt.Errorf("%w: status 403", ErrUnreachable), rss.FetchForbidden},
+		{"429", status(http.StatusTooManyRequests), fmt.Errorf("%w: status 429", ErrUnreachable), rss.FetchError},
+		{"503", status(http.StatusServiceUnavailable), fmt.Errorf("%w: status 503", ErrUnreachable), rss.FetchError},
+		{"deadline", nil, fmt.Errorf("%w: %w", ErrUnreachable, context.DeadlineExceeded), rss.FetchTimeout},
+		{"blocked address", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrBlockedAddress), rss.FetchUnreachable},
+		{"too many redirects", nil, fmt.Errorf("%w: %w", ErrUnreachable, fetch.ErrTooManyRedirects), rss.FetchError},
+		{"refused", nil, fmt.Errorf("%w: connection refused", ErrUnreachable), rss.FetchUnreachable},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Problem(tt.resp, tt.err); got != tt.want {
+				t.Errorf("Problem = %q, want %q", got, tt.want)
+			}
+		})
+	}
+
+	// Errors as the real client returns them.
+	clientTests := []struct {
+		name string
+		opts fetch.Options
+		h    http.HandlerFunc
+		want rss.FetchProblem
+	}{
+		{"blocked address from the client", fetch.Options{}, func(http.ResponseWriter, *http.Request) {}, rss.FetchUnreachable},
+		{"redirect loop from the client", fetch.Options{AllowPrivate: true}, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, r.URL.Path, http.StatusFound)
+		}, rss.FetchError},
+	}
+	for _, tt := range clientTests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(tt.h)
+			t.Cleanup(srv.Close)
+			store := &fakeStore{}
+			r := &Refresher{Fetcher: fetch.New(tt.opts), Store: store}
+			if _, err := r.Refresh(context.Background(), rss.Feed{ID: "feed-1", Url: srv.URL}); !errors.Is(err, ErrUnreachable) {
+				t.Fatalf("err = %v, want %v", err, ErrUnreachable)
+			}
+			if len(store.failures) != 1 || store.failures[0].problem != tt.want {
+				t.Errorf("failures = %+v, want one with problem %q", store.failures, tt.want)
+			}
+		})
+	}
+
+	// The client's own time limit, not the caller's deadline.
+	t.Run("client timeout", func(t *testing.T) {
+		release := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}))
+		t.Cleanup(srv.Close)
+		t.Cleanup(func() { close(release) })
+		store := &fakeStore{}
+		r := &Refresher{Fetcher: fetch.New(fetch.Options{AllowPrivate: true, Timeout: 50 * time.Millisecond}), Store: store}
+		if _, err := r.Refresh(context.Background(), rss.Feed{ID: "feed-1", Url: srv.URL}); !errors.Is(err, ErrUnreachable) {
+			t.Fatalf("err = %v, want %v", err, ErrUnreachable)
+		}
+		if len(store.failures) != 1 || store.failures[0].problem != rss.FetchTimeout {
+			t.Errorf("failures = %+v, want one with problem %q", store.failures, rss.FetchTimeout)
+		}
+	})
 }
 
 // A YouTube video's description, in its media:group, is its excerpt, so it

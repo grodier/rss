@@ -760,7 +760,9 @@ func TestFeedsHandler(t *testing.T) {
 		wantNot []string
 	}{
 		{"gone", rss.Feed{GoneAt: latest}, []string{"This feed no longer exists."}, []string{"failing to update"}},
-		{"3 failures", rss.Feed{ConsecutiveFailures: 3}, []string{"This feed is failing to update."}, []string{"no longer exists"}},
+		{"3 failures", rss.Feed{ConsecutiveFailures: 3}, []string{`<p class="fetch-error">This feed is failing to update.</p>`}, []string{"no longer exists"}},
+		{"3 failures with a problem", rss.Feed{ConsecutiveFailures: 3, FetchProblem: rss.FetchNotFound, LastError: "ingest: feed unreachable: status 404"},
+			[]string{`<p class="fetch-error">This feed is failing to update. Its site says there&#39;s nothing at the feed&#39;s address.</p>`}, []string{"status 404"}},
 		{"2 failures", rss.Feed{ConsecutiveFailures: 2}, nil, []string{"failing to update", "no longer exists"}},
 		{"gone wins over failing", rss.Feed{GoneAt: latest, ConsecutiveFailures: 5}, []string{"This feed no longer exists."}, []string{"failing to update"}},
 	}
@@ -1114,20 +1116,28 @@ func TestFeedHandlerRefreshControls(t *testing.T) {
 func TestFeedHandlerFetchStatus(t *testing.T) {
 	attempt := time.Date(2026, 1, 2, 11, 4, 0, 0, time.FixedZone("EDT", -4*60*60)) // 15:04 UTC
 	next := time.Date(2099, 1, 3, 9, 30, 0, 0, time.UTC)                           // future, so no refresh is requested
+	recheck := `If its site has moved it, <a href="/sites/` + testSiteID + `#site-recheck">check example.com for new feeds</a>.`
 	tests := []struct {
 		name     string
 		failures int
+		problem  rss.FetchProblem
 		want     []string
 		notWant  []string
 	}{
-		{"no failures", 0, []string{`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`}, []string{"fetch-error"}},
-		{"one failure", 1, []string{
-			`The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). We'll keep trying.`,
+		{"no failures", 0, "", []string{`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`}, []string{"fetch-error"}},
+		{"one failure", 1, rss.FetchTimeout, []string{
+			`<p class="fetch-error">The last attempt to fetch this feed failed (<time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>). Its site took too long to answer. We'll keep trying.</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
-		}, []string{"The last 1 attempts"}},
-		{"three failures", 3, []string{
-			`The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>.`,
+		}, []string{"The last 1 attempts", "#site-recheck"}},
+		{"two failures", 2, rss.FetchUnreachable, []string{
+			`<p class="fetch-error">The last 2 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. We couldn&#39;t reach its site. We'll keep trying.</p>`,
+		}, []string{"#site-recheck"}},
+		{"three failures", 3, rss.FetchNotFeed, []string{
+			`<p class="fetch-error">The last 3 attempts to fetch this feed failed, most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. The feed&#39;s address no longer returns a feed we can read. We'll keep trying. ` + recheck + `</p>`,
 			`Next check around <time data-local datetime="2099-01-03T09:30:00Z">3 Jan 2099 09:30 UTC</time>.`,
+		}, nil},
+		{"three failures without a problem", 3, "", []string{
+			`most recently <time data-local datetime="2026-01-02T15:04:00Z">2 Jan 2026 15:04 UTC</time>. We'll keep trying. ` + recheck + `</p>`,
 		}, nil},
 	}
 	for _, tt := range tests {
@@ -1140,7 +1150,7 @@ func TestFeedHandlerFetchStatus(t *testing.T) {
 				FeedService: &fakeFeedStore{getVisibleFn: func(ctx context.Context, _, id string) (rss.Feed, error) {
 					return rss.Feed{
 						ID: id, Title: "T", Url: "https://example.com/feed.xml", SiteID: testSiteID,
-						LastAttempt: attempt, NextFetch: next, ConsecutiveFailures: tt.failures,
+						LastAttempt: attempt, NextFetch: next, ConsecutiveFailures: tt.failures, FetchProblem: tt.problem,
 						LastError: "dial tcp 10.0.0.1: secret detail",
 					}, nil
 				}},
@@ -1181,7 +1191,8 @@ func TestFeedHandlerGoneFeed(t *testing.T) {
 		}},
 	})
 	body := serveFeed(t, s, testFeedID).Body.String()
-	want := `<p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it.</p>`
+	want := `<p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it. ` +
+		`If its site has a new one, <a href="/sites/` + testSiteID + `#site-recheck">check example.com for new feeds</a>.</p>`
 	if !strings.Contains(body, want) {
 		t.Errorf("body does not contain %q: %s", want, body)
 	}
@@ -1304,6 +1315,18 @@ func TestRefreshFlash(t *testing.T) {
 		if got := refreshFlash(tt.res); got != tt.want {
 			t.Errorf("refreshFlash(%+v) = %q, want %q", tt.res, got, tt.want)
 		}
+	}
+}
+
+// Every problem a fetch records has a sentence for readers.
+func TestFetchProblem(t *testing.T) {
+	for _, p := range []rss.FetchProblem{rss.FetchUnreachable, rss.FetchTimeout, rss.FetchNotFound, rss.FetchForbidden, rss.FetchError, rss.FetchNotFeed} {
+		if fetchProblem(p) == "" {
+			t.Errorf("fetchProblem(%q) = \"\"", p)
+		}
+	}
+	if got := fetchProblem(""); got != "" {
+		t.Errorf("fetchProblem(\"\") = %q, want \"\"", got)
 	}
 }
 
@@ -1852,6 +1875,77 @@ func TestFeedUnsubscribeConfirmation(t *testing.T) {
 	}
 }
 
+// TestFeedUnsubscribeTimelines checks that a feed in the reader's
+// timelines, which unfollowing takes it out of, confirms first, even
+// without a name or tags.
+func TestFeedUnsubscribeTimelines(t *testing.T) {
+	feed := rss.Feed{Title: "Example Feed", Url: "https://example.com/feed.xml"}
+	inOne := []rss.FeedTimeline{{ID: "tl-1", Name: "Football"}}
+	back := url.Values{"return_to": {"/sites/" + testSiteID}}
+	confirmURL := "/feeds/" + testFeedID + "/unfollow?" + back.Encode()
+	tests := []struct {
+		name      string
+		sub       rss.Subscription
+		getErr    error
+		timelines []rss.FeedTimeline
+		listErr   error
+		confirm   bool
+		wantCode  int
+		wantLoc   string
+		wantCalls int  // Unsubscribe calls
+		wantList  bool // whether ListByFeed is asked
+	}{
+		{"in a timeline goes to the confirmation", rss.Subscription{}, nil, inOne, nil, false, http.StatusSeeOther, confirmURL, 0, true},
+		{"left out of a timeline goes there too", rss.Subscription{}, nil, []rss.FeedTimeline{{ID: "tl-1", Name: "All but", Excluded: true}}, nil, false, http.StatusSeeOther, confirmURL, 0, true},
+		{"in none unfollows at once", rss.Subscription{}, nil, nil, nil, false, http.StatusSeeOther, "/sites/" + testSiteID, 1, true},
+		{"a name confirms without asking", rss.Subscription{Title: "Mine"}, nil, nil, errors.New("not asked"), false, http.StatusSeeOther, confirmURL, 0, false},
+		{"not following doesn't ask", rss.Subscription{}, rss.ErrNoRecord, nil, errors.New("not asked"), false, http.StatusSeeOther, "/sites/" + testSiteID, 1, false},
+		{"confirmed doesn't ask", rss.Subscription{}, nil, inOne, errors.New("not asked"), true, http.StatusSeeOther, "/sites/" + testSiteID, 1, false},
+		{"a failed read", rss.Subscription{}, nil, nil, errors.New("db down"), false, http.StatusInternalServerError, "", 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls []subscriptionCall
+			s := subscriptionServer(t, feed, nil, &fakeSubscriptionStore{
+				getFn: func(ctx context.Context, userID, feedID string) (rss.Subscription, error) {
+					return tt.sub, tt.getErr
+				},
+				unsubscribeFn: func(ctx context.Context, userID, feedID string) error {
+					calls = append(calls, subscriptionCall{userID, feedID})
+					return nil
+				},
+			})
+			var listed bool
+			s.services.TimelineService = &fakeTimelineStore{listByFeedFn: func(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error) {
+				listed = true
+				if userID != "user-1" || feedID != testFeedID {
+					t.Errorf("ListByFeed(%q, %q), want (user-1, %s)", userID, feedID, testFeedID)
+				}
+				return tt.timelines, tt.listErr
+			}}
+			form := url.Values{"return_to": back["return_to"]}
+			if tt.confirm {
+				form.Set("confirm", "true")
+			}
+
+			rr, _ := postUnsubscribe(t, s, testFeedID, form, "")
+
+			if rr.Code != tt.wantCode {
+				t.Fatalf("status = %d, want %d", rr.Code, tt.wantCode)
+			}
+			if loc := rr.Header().Get("Location"); loc != tt.wantLoc {
+				t.Errorf("Location = %q, want %q", loc, tt.wantLoc)
+			}
+			if len(calls) != tt.wantCalls {
+				t.Errorf("Unsubscribe calls = %+v, want %d", calls, tt.wantCalls)
+			}
+			if listed != tt.wantList {
+				t.Errorf("ListByFeed asked = %t, want %t", listed, tt.wantList)
+			}
+		})
+	}
+}
+
 func TestFeedUnfollowHandler(t *testing.T) {
 	serve := func(t *testing.T, sub rss.Subscription, getErr error, query string) *httptest.ResponseRecorder {
 		t.Helper()
@@ -1976,6 +2070,125 @@ func TestFeedUnfollowHandler(t *testing.T) {
 
 	t.Run("not following", func(t *testing.T) {
 		assertNotFoundHTML(t, serve(t, rss.Subscription{}, rss.ErrNoRecord, ""))
+	})
+}
+
+// TestFeedUnfollowTimelines checks that the confirmation names the
+// reader's timelines that unfollowing takes the feed out of, which of them
+// are shared, and which are left with no feeds to show.
+func TestFeedUnfollowTimelines(t *testing.T) {
+	serve := func(t *testing.T, sub rss.Subscription, timelines []rss.FeedTimeline, listErr error) *httptest.ResponseRecorder {
+		t.Helper()
+		sub.Feed.ID, sub.Feed.SiteID = testFeedID, testSiteID
+		sub.Site = rss.Site{ID: testSiteID, Host: "example.com", Title: "Example Site"}
+		s := newTestServerWith(t, Services{
+			SubscriptionService: &fakeSubscriptionStore{getFn: func(ctx context.Context, userID, feedID string) (rss.Subscription, error) {
+				return sub, nil
+			}},
+			TimelineService: &fakeTimelineStore{listByFeedFn: func(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error) {
+				if userID != "user-1" || feedID != testFeedID {
+					t.Errorf("ListByFeed(%q, %q), want (user-1, %s)", userID, feedID, testFeedID)
+				}
+				return timelines, listErr
+			}},
+		})
+		req := httptest.NewRequest(http.MethodGet, "/feeds/x/unfollow?return_to=/discover", nil)
+		rctx := chi.NewRouteContext()
+		rctx.URLParams.Add("id", testFeedID)
+		ctx := context.WithValue(req.Context(), chi.RouteCtxKey, rctx)
+		req = req.WithContext(context.WithValue(ctx, authenticatedUserIDContextKey, "user-1"))
+		rr := httptest.NewRecorder()
+		s.feedUnfollowHandler(rr, req)
+		return rr
+	}
+	feed := rss.Feed{Title: "NBC Sports", Url: "https://example.com/feed.xml"}
+	const (
+		sharedHint   = "Its shared page and feed will stop showing this feed's articles."
+		emptyHint    = "It's the only feed this timeline shows, so the timeline will be empty."
+		bothHint     = "It's the only feed this timeline shows, so the timeline and its shared page and feed will be empty."
+		leftOutHint  = "It leaves this feed out, so it would show it if you followed it again."
+		sharedChip   = `<span class="chip">Shared</span>`
+		hintOpen     = `<p class="hint">`
+		oneTimeline  = "It will be taken out of this timeline:"
+		twoTimelines = "It will be taken out of these timelines:"
+	)
+
+	tests := []struct {
+		name      string
+		sub       rss.Subscription
+		timelines []rss.FeedTimeline
+		want      []string
+		notWant   []string
+	}{
+		{
+			name:      "one timeline, without a name or tags",
+			sub:       rss.Subscription{Feed: feed},
+			timelines: []rss.FeedTimeline{{ID: "tl-1", Name: "Football"}},
+			want: []string{
+				"<h1>Unfollow NBC Sports?</h1>",
+				oneTimeline,
+				`<a href="/timelines/tl-1">Football</a>`,
+			},
+			notWant: []string{"for it will be removed", sharedChip, hintOpen},
+		},
+		{
+			name: "several, after the name and tags, each saying what it does",
+			sub:  rss.Subscription{Title: "Pro Football Talk", Feed: feed, Tags: []rss.Tag{{ID: "t1", Name: "Sports"}}},
+			timelines: []rss.FeedTimeline{
+				{ID: "tl-1", Name: "Football"},
+				{ID: "tl-2", Name: "Picks <3", Shared: true},
+				{ID: "tl-3", Name: "Just PFT", OnlyFeed: true},
+				{ID: "tl-4", Name: "Just PFT, shared", Shared: true, OnlyFeed: true},
+				{ID: "tl-5", Name: "All but PFT", Excluded: true},
+			},
+			want: []string{
+				"Your name and tags for it will be removed.",
+				twoTimelines,
+				`<a href="/timelines/tl-1">Football</a>`,
+				`<a href="/timelines/tl-2">Picks &lt;3</a> ` + sharedChip,
+				hintOpen + sharedHint + `</p>`,
+				`<a href="/timelines/tl-3">Just PFT</a>`,
+				hintOpen + emptyHint + `</p>`,
+				`<a href="/timelines/tl-4">Just PFT, shared</a> ` + sharedChip,
+				hintOpen + bothHint + `</p>`,
+				`<a href="/timelines/tl-5">All but PFT</a>`,
+				hintOpen + leftOutHint + `</p>`,
+			},
+		},
+		{
+			name:      "left out of a shared one",
+			sub:       rss.Subscription{Feed: feed},
+			timelines: []rss.FeedTimeline{{ID: "tl-1", Name: "All but PFT", Shared: true, Excluded: true}},
+			want: []string{
+				oneTimeline,
+				`<a href="/timelines/tl-1">All but PFT</a>`,
+				hintOpen + leftOutHint + `</p>`,
+			},
+			// Leaving it out of a shared timeline changes nothing it shows.
+			notWant: []string{sharedChip, sharedHint},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rr := serve(t, tt.sub, tt.timelines, nil)
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", rr.Code, http.StatusOK)
+			}
+			body := rr.Body.String()
+			assertBodyContains(t, body, tt.want...)
+			for _, w := range tt.notWant {
+				if strings.Contains(body, w) {
+					t.Errorf("body contains %q", w)
+				}
+			}
+		})
+	}
+
+	t.Run("a failed read", func(t *testing.T) {
+		rr := serve(t, rss.Subscription{Feed: feed}, nil, errors.New("db down"))
+		if rr.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want %d", rr.Code, http.StatusInternalServerError)
+		}
 	})
 }
 
@@ -2320,6 +2533,39 @@ func TestSubscriptionEdit(t *testing.T) {
         <input type="hidden" name="return_to" value="/feeds">`,
 			`aria-label="Unfollow Pro Football Talk">Unfollow</button>`,
 		)
+	})
+
+	t.Run("in a timeline, Unfollow goes to the confirmation, which names it", func(t *testing.T) {
+		s := editSubscriptionServer(t, sub, &renames)
+		s.services.TimelineService = &fakeTimelineStore{listByFeedFn: func(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error) {
+			if userID != "user-1" || feedID != testFeedID {
+				t.Errorf("ListByFeed(%q, %q), want (user-1, %s)", userID, feedID, testFeedID)
+			}
+			return []rss.FeedTimeline{{ID: "tl-1", Name: "Football"}}, nil
+		}}
+		rr, _ := serveSubscriptionEdit(t, s, s.subscriptionEditHandler, testFeedID, "", nil)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rr.Code, http.StatusOK)
+		}
+		body := rr.Body.String()
+		assertBodyContains(t, body,
+			`href="/feeds/`+testFeedID+`/unfollow?return_to=%2Ffeeds" aria-label="Unfollow Pro Football Talk">Unfollow</a>`,
+			"Unfollowing also removes your name and tags for this feed, and takes it out of your timelines.",
+		)
+		if strings.Contains(body, `name="confirm"`) {
+			t.Error("Edit subscription posts confirm=true, skipping the timelines")
+		}
+	})
+
+	t.Run("reading its timelines fails", func(t *testing.T) {
+		s := editSubscriptionServer(t, sub, &renames)
+		s.services.TimelineService = &fakeTimelineStore{listByFeedFn: func(context.Context, string, string) ([]rss.FeedTimeline, error) {
+			return nil, errors.New("boom")
+		}}
+		rr, _ := serveSubscriptionEdit(t, s, s.subscriptionEditHandler, testFeedID, "", nil)
+		if rr.Code != http.StatusInternalServerError {
+			t.Errorf("status = %d, want %d", rr.Code, http.StatusInternalServerError)
+		}
 	})
 
 	t.Run("checkboxes for the user's tags, the subscription's ticked", func(t *testing.T) {

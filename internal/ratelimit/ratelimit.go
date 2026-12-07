@@ -112,12 +112,18 @@ func SetRetryAfter(w http.ResponseWriter, d time.Duration) {
 	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(d.Seconds()))))
 }
 
-// TooManyAttemptsMessage tells a rate-limited user how long to wait,
-// in whole minutes rounded up (at least 1).
+// TooManyAttemptsMessage tells a rate-limited user how long to wait
+// (TryAgainIn).
 func TooManyAttemptsMessage(retryAfter time.Duration) string {
+	return "Too many attempts. " + TryAgainIn(retryAfter)
+}
+
+// TryAgainIn says how long to wait, in whole minutes rounded up (at least
+// 1), for a message that first says what was refused.
+func TryAgainIn(retryAfter time.Duration) string {
 	minutes := max(int(math.Ceil(retryAfter.Minutes())), 1)
 	if minutes == 1 {
-		return "Too many attempts. Try again in 1 minute."
+		return "Try again in 1 minute."
 	}
-	return fmt.Sprintf("Too many attempts. Try again in %d minutes.", minutes)
+	return fmt.Sprintf("Try again in %d minutes.", minutes)
 }

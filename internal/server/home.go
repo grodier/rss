@@ -30,10 +30,16 @@ const tabCookie = "tab"
 // logged in, the start tab: the one the tab cookie names, if it's still one
 // of the user's tabs, else the first. It's rendered in place, without a
 // redirect, so opening the app costs one request; its own address stays its
-// tab's (see renderTimeline).
+// tab's (see renderTimeline). A reader whose session has just ended
+// (endSession) is sent to log in instead of to the landing page.
 func (s *Server) homeHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := s.authenticatedUserID(r)
 	if !ok {
+		// They came for their timeline.
+		if s.sessionManager.GetBool(r.Context(), "sessionEnded") {
+			s.redirectToLogin(w, r)
+			return
+		}
 		sections, err := s.services.DiscoverService.ListSections(r.Context())
 		if err != nil {
 			s.serverErrorHTML(w, r, err)

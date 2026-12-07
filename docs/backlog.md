@@ -150,9 +150,6 @@ The decisions are under "Admin" and "Observability" in decisions.md.
 - [ ] **Decode site pages before reading them.**
   Lookups (`discovery`'s `discover.go`), site icons (`siteicon`) and the site inspector pass `ParsePage` the raw body, so a home page in a legacy encoding gives a garbled title and description, and invalid UTF-8, which Postgres refuses when the site is saved.
   #909 decodes pages for enrichment with `discovery.DecodePage`; these callers would do the same, each with a test of a Latin-1 page.
-- [ ] **`appLinkMessage` to `lookups.go`.**
-  It's defined in `internal/server/discover.go` but only `lookups.go` uses it; move it in the next PR that touches either.
-  Found by the second refactor review (#807–#810).
 - [ ] **Live updates for feed refreshes.**
   Update a feed page in place once the background refresh it requested (#137) finishes: the request is pending while `feeds.refresh_requested_at` is set.
   The lookup page's polling (#515) is the pattern, but polling the feed page itself would run `feedHandler`'s upkeep (queuing a refresh of a stale feed) on every poll, so this likely needs a small status endpoint: server work, deferred from #507.
@@ -270,9 +267,6 @@ Each with when it pays off:
   #836 records a site's newsletter when the site is next looked up, which only happens when someone asks; queueing a re-lookup of the catalog's sites at the seed list's priority would fill them in.
 - [ ] **Newsletters in Discover's catalog.**
   Sites with a newsletter #836 found could be listed in Discover's sections as newsletters, with the same copy-and-sign-up row.
-- [ ] **Unfollowing also takes the feed out of the reader's custom timelines, without saying so** (found in #752).
-  `timeline_feeds` cascades from the subscription, so a timeline that names the feed loses it; the confirmation before unfollowing (#752) asks only about a name or tags, and a feed in a timeline but with neither unfollows at once.
-  Decide whether being in a timeline counts as something lost (one more condition in `losesOnUnfollow`, and a line on the confirmation), and whether following again should put it back.
 - [ ] **A Follow that fails after Discover's results were swapped out says nothing** (found in #775's review).
   On anything but a `204`, `save-star.ts` calls `form.submit()`, which does nothing on a form no longer in the page; live search (`live-search.ts`) and recent searches (`recent-searches.ts`) replace Discover's results, Follow forms included, as the reader types or focuses the box.
   So a Follow pressed after the session ended, followed by more typing before the redirect returns, neither follows nor shows Login.
@@ -601,12 +595,9 @@ The states it and later passes left open, each with how to reproduce it:
 - [ ] **F14 Login: rate limited per email** (to reproduce: 11 wrong passwords for one email in 15 minutes): as F13.
 - [ ] **F16 Malformed form body** (to reproduce: `curl` a post with body `name=%zz` (with an `Origin` matching the app)): HTTP jargon as the heading (see H1).
 - [ ] **F17 Form body over 64 KiB** (to reproduce: `curl` a post with a 70,000-character field): HTTP jargon as the heading (see H1).
-- [ ] **S1 Login-only page while logged out** (to reproduce: Open `/feeds` in a private window): nothing says the page needs logging in.
-- [ ] **S2 Session ended mid-action** (to reproduce: Open Settings → Account → Name, then `DELETE FROM user_sessions WHERE user_id = '{A}'` (or "Log them out" under Other devices elsewhere), then save): say they were logged out; return to the page the form was on.
-- [ ] **S3 Session idle for 90 days** (to reproduce: `UPDATE user_sessions SET last_seen_at = now() - interval '91 days' WHERE user_id = '{A}'`, open `/`): as S2.
-- [ ] **S4 Save or Star after the session ended (JavaScript)** (to reproduce: Open Home, run S2's `DELETE`, click Save on a row): changed in #775 (was "ok (saying they were logged out is S2's)"), not reviewed.
+- [ ] **S4 Save or Star after the session ended (JavaScript)** (to reproduce: Open Home, run `DELETE FROM user_sessions WHERE user_id = '{A}'`, click Save on a row): changed in #775 (was "ok (saying they were logged out is S2's)"), not reviewed.
 - [ ] **S5 Older articles after the session ended (JavaScript)** (to reproduce: Log out in another tab, then scroll down a timeline: infinite scroll gets a redirect): changed in #514 (was a silent stop), not reviewed.
-- [ ] **E13 An email over the outbox's hourly cap** (to reproduce: `INSERT INTO emails (to_address, subject, text_body, html_body) SELECT '{email}', 'x', 'x', 'x' FROM generate_series(1, 20)`, then ask for a reset): pages say an email was sent when the cap dropped it; same for Resend (E6) and the email change (E17).
+- [ ] **E13 Signup with an address over the outbox's hourly cap** (to reproduce: `INSERT INTO emails (to_address, subject, text_body, html_body) SELECT '{email}', 'x', 'x', 'x' FROM generate_series(1, 20)`, then sign up with that address on an open invite): the confirmation notice says a link was sent when the cap dropped it (Resend then says so).
 - [ ] **E15 Change password: same as current, or empty** (to reproduce: New password = current; or submit empty): two styles of "required" message on one form (see N2).
 - [ ] **E19 Change-email link, address taken since** (to reproduce: Request a change, then give another account that address (`UPDATE users SET email = '{new}' WHERE id = '{B}'`), then confirm): add a way on (Settings).
 - [ ] **E23 Account deleted** (to reproduce: Delete with the right password): says "rss", not "Paper Round" (#419).
@@ -614,7 +605,6 @@ The states it and later passes left open, each with how to reproduce it:
 - [ ] **H5 405** (to reproduce: `curl localhost:8080/logout`): see H1.
 - [ ] **H8 500 from a handler** (to reproduce: Code read: any store error): see H1.
 - [ ] **H9 Database down, with a session cookie** (to reproduce: Stop Postgres, reload a logged-in page): scs's default error handler answers before ours; set `sessionManager.ErrorFunc`.
-- [ ] **L4 Lookup fails** (to reproduce: Look up `nonexistent.invalid` (also: a timeout, too many redirects, a blocked or huge or non-HTML response, or a page that answers with an error status, unless it's on a platform whose own feed for the site answers: a Medium author's page that refuses the server succeeds from `/feed/@name`, #849)): one message for every cause, and "later" means an hour.
 - [ ] **O6 Rate limited** (to reproduce: A 6th import in an hour): say how long, like the other limits.
 - [ ] **O10 Malformed upload** (to reproduce: `curl` a post that isn't multipart): see H1.
 - [ ] **P3 Invalid `before` cursor** (to reproduce: `/?before=garbage`, `/feeds/{feed}?before=garbage`, `/saved?before=garbage`): see H1.

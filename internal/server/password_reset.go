@@ -96,6 +96,11 @@ func (s *Server) forgotPasswordFormHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := s.sendPasswordReset(r.Context(), user); err != nil {
+		if errors.Is(err, rss.ErrTooManyEmails) {
+			form.AddNonFieldError(tooManyEmailsMessage(user.Email))
+			s.renderForgotPassword(w, r, http.StatusTooManyRequests, form)
+			return
+		}
 		s.serverErrorHTML(w, r, err)
 		return
 	}
@@ -215,7 +220,7 @@ func (s *Server) resetPasswordFormHandler(w http.ResponseWriter, r *http.Request
 	// The password has changed either way, so a failure to queue the notice
 	// doesn't fail the page.
 	if err := s.sendPasswordChanged(r.Context(), user); err != nil {
-		s.logError(r, err)
+		s.logNoticeError(r, err)
 	}
 
 	s.sessionManager.Put(r.Context(), "flash", "Your password was changed, and you're logged in.")

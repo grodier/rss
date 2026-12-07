@@ -184,6 +184,48 @@ func (r *TimelineRepository) ListWithFilters(ctx context.Context, userID string)
 	return timelines, nil
 }
 
+// ListByFeed returns userID's custom timelines that name feedID as a source,
+// shown or left out, in tab order, in one statement: what unfollowing the
+// feed takes it out of (its timeline_feeds rows go with the subscription).
+//
+// OnlyFeed ignores what the timeline leaves out: it's set when no other
+// feed is among the timeline's chosen feeds or has one of its chosen tags,
+// as the feed's own tags go with it too.
+func (r *TimelineRepository) ListByFeed(ctx context.Context, userID, feedID string) ([]rss.FeedTimeline, error) {
+	stmt := `SELECT t.id, t.name, t.share_token IS NOT NULL, tf.exclude,
+			NOT tf.exclude AND NOT t.all_feeds
+			AND NOT EXISTS (
+				SELECT 1 FROM timeline_feeds o
+				WHERE o.timeline_id = t.id AND o.feed_id <> tf.feed_id AND NOT o.exclude)
+			AND NOT EXISTS (
+				SELECT 1 FROM timeline_tags tt
+				JOIN subscription_tags st ON st.tag_id = tt.tag_id AND st.user_id = tt.user_id
+				WHERE tt.timeline_id = t.id AND NOT tt.exclude AND st.feed_id <> tf.feed_id)
+		FROM timeline_feeds tf
+		JOIN timelines t ON t.id = tf.timeline_id AND t.user_id = tf.user_id
+		WHERE tf.user_id = $1 AND tf.feed_id = $2
+		ORDER BY t.position, t.created_at`
+
+	rows, err := r.DB.QueryContext(ctx, stmt, userID, feedID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var timelines []rss.FeedTimeline
+	for rows.Next() {
+		var t rss.FeedTimeline
+		if err := rows.Scan(&t.ID, &t.Name, &t.Shared, &t.Excluded, &t.OnlyFeed); err != nil {
+			return nil, err
+		}
+		timelines = append(timelines, t)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return timelines, nil
+}
+
 // Update replaces the name, description and filter of userID's custom
 // timeline t.ID, in one transaction. rss.ErrNoRecord if it isn't one of the
 // user's custom timelines, or a tag or feed isn't the user's.

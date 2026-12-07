@@ -24,10 +24,6 @@ const (
 	importOfferBelow = 10
 )
 
-// appLinkMessage is shown in place of a lookup for an address on the app
-// itself.
-const appLinkMessage = "That's a Paper Round link. To follow a shared timeline, paste its link into another feed reader."
-
 type searchForm struct {
 	Q                   string
 	validator.Validator `form:"-"`

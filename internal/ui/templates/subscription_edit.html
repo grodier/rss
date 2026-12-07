@@ -78,6 +78,13 @@
         <a class="btn btn-sm btn-danger-quiet" href="/feeds/{{.Sub.Feed.ID}}/unfollow?return_to=%2Ffeeds" aria-label="Unfollow {{or .Sub.Title .Sub.Feed.Title .Sub.Feed.Url}}">Unfollow</a>
         <p class="hint">Unfollowing also removes your name and tags for this newsletter, and offers to unsubscribe from it.</p>
       </div>
+      {{else if .InTimelines}}
+      {{- /* So is a feed in the reader's timelines: its confirmation names
+           the timelines it's taken out of. */}}
+      <div class="danger-zone">
+        <a class="btn btn-sm btn-danger-quiet" href="/feeds/{{.Sub.Feed.ID}}/unfollow?return_to=%2Ffeeds" aria-label="Unfollow {{or .Sub.Title .Sub.Feed.Title .Sub.Feed.Url}}">Unfollow</a>
+        <p class="hint">Unfollowing also removes your name and tags for this feed, and takes it out of your timelines.</p>
+      </div>
       {{else}}
       <form class="danger-zone" action="/feeds/{{.Sub.Feed.ID}}/unsubscribe" method="post">
         <input type="hidden" name="return_to" value="/feeds">

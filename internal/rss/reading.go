@@ -48,6 +48,18 @@ type Timeline struct {
 	UpdatedAt   time.Time
 }
 
+// FeedTimeline is a user's custom timeline that names one of their feeds
+// as a source, which unfollowing the feed takes out of it.
+type FeedTimeline struct {
+	ID       string
+	Name     string
+	Shared   bool // it has a public link and feed
+	Excluded bool // it leaves the feed out, rather than showing it
+	// OnlyFeed: it shows only some feeds, and the feed is the only one
+	// among them, so without it the timeline has none to show.
+	OnlyFeed bool
+}
+
 // TimelineFilter says which of a user's articles a timeline shows. The zero
 // value shows every subscription, as Home does.
 type TimelineFilter struct {

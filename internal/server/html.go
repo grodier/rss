@@ -36,13 +36,14 @@ var templateFuncs = template.FuncMap{
 	"followButton": func(feedID, label, returnTo string, following bool) followButton {
 		return followButton{FeedID: feedID, Label: label, ReturnTo: returnTo, Following: following}
 	},
-	"homeName":    func() string { return homeName },
-	"monogram":    monogram,
-	"postingRate": postingRate,
-	"sinceDate":   func(t time.Time) sinceView { return newSinceView(t, time.Now()) },
-	"siteName":    siteName,
-	"platform":    discovery.Platform,
-	"wayUp":       func(href, label string) wayUpLink { return wayUpLink{Href: href, Label: label} },
+	"fetchProblem": fetchProblem,
+	"homeName":     func() string { return homeName },
+	"monogram":     monogram,
+	"postingRate":  postingRate,
+	"sinceDate":    func(t time.Time) sinceView { return newSinceView(t, time.Now()) },
+	"siteName":     siteName,
+	"platform":     discovery.Platform,
+	"wayUp":        func(href, label string) wayUpLink { return wayUpLink{Href: href, Label: label} },
 }
 
 // wayUpLink is the way-up partial's link: the page above this one, named

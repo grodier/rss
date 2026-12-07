@@ -31,6 +31,7 @@ Planned work is the [Roadmap 2 issue](https://github.com/grodier/rss/issues/770)
   (#50, #137, #156, #258)
 - **Errors stored for debugging are never shown to users** (`lookups.error`, `feeds.last_error`).
   Pages say what happened in plain words.
+  A failing feed says why in one of a few kinds (`feeds.fetch_problem`), stored with the error when the fetch classifies it, so no page reads the error's text; once it has failed a few times in a row, or is gone, its page points to its site's check for new feeds, the usual way to find where a feed moved.
   Debug mode's panels show them, to allowed accounts only (see "Debug mode").
   (#50, #129, #327)
 

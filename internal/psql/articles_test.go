@@ -456,7 +456,7 @@ func TestSaveFetch(t *testing.T) {
 	})
 
 	t.Run("schedules and records a successful attempt", func(t *testing.T) {
-		if err := feeds.RecordFailure(ctx, feed.ID, "boom", time.Now()); err != nil {
+		if err := feeds.RecordFailure(ctx, feed.ID, "boom", rss.FetchUnreachable, time.Now()); err != nil {
 			t.Fatalf("RecordFailure: %v", err)
 		}
 		update := feed
@@ -476,8 +476,8 @@ func TestSaveFetch(t *testing.T) {
 		if f.LastAttempt.Before(before) || !f.LastAttempt.Equal(f.LastFetched) {
 			t.Errorf("got LastAttempt %v, LastFetched %v; want both the same, not before %v", f.LastAttempt, f.LastFetched, before)
 		}
-		if f.LastError != "" || f.ConsecutiveFailures != 0 {
-			t.Errorf("got LastError %q, ConsecutiveFailures %d; want cleared", f.LastError, f.ConsecutiveFailures)
+		if f.LastError != "" || f.FetchProblem != "" || f.ConsecutiveFailures != 0 {
+			t.Errorf("got LastError %q, FetchProblem %q, ConsecutiveFailures %d; want cleared", f.LastError, f.FetchProblem, f.ConsecutiveFailures)
 		}
 	})
 

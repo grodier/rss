@@ -55,12 +55,17 @@
         {{end}}
         {{if .Feed.IsOwned}}
         {{else if not .Feed.GoneAt.IsZero}}
-        <p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it.</p>
+        <p class="fetch-error">This feed no longer exists: its publisher removed it. We've stopped checking it. If its site has a new one, <a href="/sites/{{.Site.ID}}#site-recheck">check {{.Site.Host}} for new feeds</a>.</p>
         {{else}}
-        {{if eq .Feed.ConsecutiveFailures 1}}
-        <p class="fetch-error">The last attempt to fetch this feed failed ({{template "local-time" .Feed.LastAttempt}}). We'll keep trying.</p>
-        {{else if gt .Feed.ConsecutiveFailures 1}}
-        <p class="fetch-error">The last {{.Feed.ConsecutiveFailures}} attempts to fetch this feed failed, most recently {{template "local-time" .Feed.LastAttempt}}. We'll keep trying.</p>
+        {{- /* Why it failed, and once it has failed a few times in a row,
+             where a replacement might be. */}}
+        {{if .Feed.ConsecutiveFailures}}
+        <p class="fetch-error">
+          {{- if eq .Feed.ConsecutiveFailures 1}}The last attempt to fetch this feed failed ({{template "local-time" .Feed.LastAttempt}}).
+          {{- else}}The last {{.Feed.ConsecutiveFailures}} attempts to fetch this feed failed, most recently {{template "local-time" .Feed.LastAttempt}}.{{end}}
+          {{- with fetchProblem .Feed.FetchProblem}} {{.}}{{end}} We'll keep trying.
+          {{- if ge .Feed.ConsecutiveFailures .FailingThreshold}} If its site has moved it, <a href="/sites/{{.Site.ID}}#site-recheck">check {{.Site.Host}} for new feeds</a>.{{end -}}
+        </p>
         {{end}}
         <div class="profile-actions">
           <form action="/feeds/{{.Feed.ID}}/refresh" method="post" data-busy>

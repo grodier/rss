@@ -14,7 +14,7 @@
   "devDependencies": {
     "happy-dom": "^21.0.4",
     "oxlint": "^1.96.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "stylelint": "^18.2.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

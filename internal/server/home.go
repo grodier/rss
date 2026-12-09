@@ -359,6 +359,7 @@ func (s *Server) timelineRows(r *http.Request, userID string, filter rss.Timelin
 		for i, item := range items {
 			rows[i] = articleRow{Article: item.Article, Feed: item.Feed, Starred: true, ReturnTo: r.URL.RequestURI()}
 		}
+		s.fillPublicURLs(r, rows)
 		return rows, next, nil
 	}
 
@@ -378,5 +379,6 @@ func (s *Server) timelineRows(r *http.Request, userID string, filter rss.Timelin
 	if err := s.fillStarred(r.Context(), userID, rows); err != nil {
 		return nil, "", err
 	}
+	s.fillPublicURLs(r, rows)
 	return rows, next, nil
 }

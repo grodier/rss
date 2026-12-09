@@ -763,6 +763,13 @@
     text-decoration: underline;
   }
 
+  /* A newsletter's offer of the web feed with the same posts
+     (partials/feed_offer.html), where the text stops: in the text's
+     width, as the end below it is, not inset as on Home. */
+  .reader .notice {
+    margin-inline: 0;
+  }
+
   /* The end of the text: one rule where the text we have stops, in every
      state, with what we know on it (article.html): the offer, its stand-in
      while it's got, the brand's end mark, or nothing. Whatever there is to

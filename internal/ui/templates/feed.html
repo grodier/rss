@@ -91,6 +91,8 @@
       {{end}}
       {{end}}
 
+      {{with .FeedOffer}}{{template "feed-offer" .}}{{end}}
+
       <div class="list-head">
         <h2>Recent posts</h2>
         {{if .Before}}<a href="/feeds/{{.Feed.ID}}">Back to newest</a>{{end}}

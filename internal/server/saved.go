@@ -54,6 +54,7 @@ func (s *Server) savedHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.fillSources(r, rows)
+	s.fillPublicURLs(r, rows)
 	s.fillDebug(r, rows)
 	if before.IsZero() {
 		markFirstImageEager(rows)

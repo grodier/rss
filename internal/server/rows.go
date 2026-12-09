@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,6 +38,10 @@ type articleRow struct {
 	// OnClippings marks a row of /clippings, which leaves out the clip
 	// mark: every row there is a clipping.
 	OnClippings bool
+	// PublicURL is a newsletter article's canonical URL when a web feed
+	// has the same post (fillPublicURLs), which Share may share; "" for
+	// none.
+	PublicURL string
 }
 
 // clipSource is where a clipping is from: the site its address keys to
@@ -107,13 +112,53 @@ func (r articleRow) IsNewsletter() bool {
 }
 
 // ShareURL is the link the row's Share button shares (the share-button
-// partial): the article's canonical URL, or "" for no Share, as for a
-// newsletter's article, whose links can be personal.
+// partial): the article's canonical URL, or "" for no Share. A newsletter's
+// article, whose links can be personal, shares only a post a web feed has
+// too (PublicURL).
 func (r articleRow) ShareURL() string {
 	if r.IsNewsletter() {
-		return ""
+		return r.PublicURL
 	}
 	return r.Article.CanonicalURL
+}
+
+// fillPublicURLs sets PublicURL on each newsletter row whose post a web
+// feed has too, looked up together.
+func (s *Server) fillPublicURLs(r *http.Request, rows []articleRow) {
+	var urls []string
+	for _, row := range rows {
+		if row.IsNewsletter() && row.Article.CanonicalURL != "" {
+			urls = append(urls, row.Article.CanonicalURL)
+		}
+	}
+	public := s.publicURLs(r, urls)
+	for i := range rows {
+		if rows[i].IsNewsletter() {
+			rows[i].PublicURL = public[rows[i].Article.CanonicalURL]
+		}
+	}
+}
+
+// publicURLs returns, of newsletter articles' canonicalURLs, each one a
+// web feed's article has too, keyed by itself, for Share. Share is
+// decoration: on a store error it logs, and there's none.
+func (s *Server) publicURLs(r *http.Request, canonicalURLs []string) map[string]string {
+	urls := map[string]string{}
+	canonicalURLs = slices.DeleteFunc(slices.Clone(canonicalURLs), func(u string) bool { return u == "" })
+	if len(canonicalURLs) == 0 {
+		return urls
+	}
+	public, err := s.services.ArticleService.PublicCopies(r.Context(), canonicalURLs)
+	if err != nil {
+		s.logError(r, err)
+		return urls
+	}
+	for u, ok := range public {
+		if ok {
+			urls[u] = u
+		}
+	}
+	return urls
 }
 
 // Byline returns the row's authors for its kicker (rss.Article.ShortByline),

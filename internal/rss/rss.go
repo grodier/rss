@@ -47,6 +47,13 @@ type Feed struct {
 	UnsubscribeOneClick bool   // whether it allowed RFC 8058 one-click unsubscribe
 	Forwarded           bool   // its latest email came forwarded from the reader's own inbox: never unsubscribe it from here
 	LastEmailNote       string // how its latest email was authenticated and sorted, for debug mode
+	// SameAsFeedID is the web feed whose posts a newsletter's emails turned
+	// out to be (psql's matchSameAsFeed), "" until one matched; its articles
+	// offer to follow that feed instead.
+	SameAsFeedID string
+	// FeedOfferDismissedAt is when the reader chose Keep the emails, zero
+	// until then: the offer is gone for good.
+	FeedOfferDismissedAt time.Time
 
 	CreatedAt time.Time
 }
@@ -83,6 +90,13 @@ func (f Feed) IsNewsletter() bool { return f.Kind == FeedKindNewsletter }
 
 // IsClippings reports whether the feed is a reader's Clippings feed.
 func (f Feed) IsClippings() bool { return f.Kind == FeedKindClippings }
+
+// OffersFeed reports whether a newsletter feed offers to follow the web feed
+// it's the same as instead: it matched one, and the reader hasn't chosen to
+// keep the emails.
+func (f Feed) OffersFeed() bool {
+	return f.IsNewsletter() && f.SameAsFeedID != "" && f.FeedOfferDismissedAt.IsZero()
+}
 
 // FeedFacts is what a site's page shows about one of its feeds beyond the
 // feed itself.

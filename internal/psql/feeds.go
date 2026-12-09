@@ -19,7 +19,7 @@ var feedColumnNames = []string{
 	"last_attempt_at", "last_error", "fetch_problem", "consecutive_failures", "next_fetch_at", "etag", "last_modified", "gone_at",
 	"refresh_requested_at", "posts_per_week", "kind", "owner_id",
 	"sender", "sender_address", "reply_to", "unsubscribe_url", "unsubscribe_one_click", "forwarded", "last_email_note",
-	"created_at",
+	"same_as_feed_id", "feed_offer_dismissed_at", "created_at",
 }
 
 var (
@@ -63,16 +63,19 @@ const postsPerWeek = `(SELECT count(*) * 7.0 / GREATEST(7, LEAST(30,
 func scanFeed(row interface{ Scan(...any) error }) (rss.Feed, error) {
 	var feed rss.Feed
 	var lastFetched, lastAttempt, goneAt, refreshRequested sql.NullTime
-	var ownerID sql.NullString
+	var ownerID, sameAs sql.NullString
+	var offerDismissed sql.NullTime
 	err := row.Scan(&feed.ID, &feed.SiteID, &feed.Url, &feed.SiteUrl, &feed.Title, &feed.Description, &lastFetched,
 		&lastAttempt, &feed.LastError, &feed.FetchProblem, &feed.ConsecutiveFailures, &feed.NextFetch,
 		&feed.ETag, &feed.LastModified, &goneAt, &refreshRequested, &feed.PostsPerWeek, &feed.Kind, &ownerID,
 		&feed.Sender, &feed.SenderAddress, &feed.ReplyTo, &feed.UnsubscribeURL, &feed.UnsubscribeOneClick, &feed.Forwarded, &feed.LastEmailNote,
-		&feed.CreatedAt)
+		&sameAs, &offerDismissed, &feed.CreatedAt)
 	if err != nil {
 		return rss.Feed{}, err
 	}
 	feed.OwnerID = ownerID.String
+	feed.SameAsFeedID = sameAs.String
+	feed.FeedOfferDismissedAt = offerDismissed.Time
 	feed.LastFetched = lastFetched.Time
 	feed.LastAttempt = lastAttempt.Time
 	feed.GoneAt = goneAt.Time

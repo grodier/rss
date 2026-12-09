@@ -43,6 +43,14 @@ func (r *SubscriptionRepository) Subscribe(ctx context.Context, userID, feedID s
 	// The error after a successful Commit is expected and ignored.
 	defer tx.Rollback()
 
+	if err := subscribe(ctx, tx, userID, feedID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// subscribe is Subscribe in the caller's transaction.
+func subscribe(ctx context.Context, tx *sql.Tx, userID, feedID string) error {
 	stmt := `INSERT INTO subscriptions (user_id, feed_id) VALUES ($1, $2)
 		ON CONFLICT DO NOTHING`
 
@@ -85,7 +93,7 @@ func (r *SubscriptionRepository) Subscribe(ctx context.Context, userID, feedID s
 	var seenUpTo, now time.Time
 	err = tx.QueryRowContext(ctx, `SELECT seen_up_to, now() FROM timeline_marks WHERE user_id = $1`, userID).Scan(&seenUpTo, &now)
 	if errors.Is(err, sql.ErrNoRows) {
-		return tx.Commit() // no mark: shared positions
+		return nil // no mark: shared positions
 	}
 	if err != nil {
 		return err
@@ -123,10 +131,7 @@ func (r *SubscriptionRepository) Subscribe(ctx context.Context, userID, feedID s
 
 	var entries timelineEntries
 	entries.add(userID, ids, raisePositions(positions, seenUpTo, now))
-	if err := entries.insert(ctx, tx, feedID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return entries.insert(ctx, tx, feedID)
 }
 
 // keepCopiesInPlace gives userID their own position for each of feedID's
@@ -192,16 +197,86 @@ func (r *SubscriptionRepository) Unsubscribe(ctx context.Context, userID, feedID
 	}
 	defer tx.Rollback()
 
+	if err := unsubscribe(ctx, tx, userID, feedID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// unsubscribe is Unsubscribe in the caller's transaction.
+func unsubscribe(ctx context.Context, tx *sql.Tx, userID, feedID string) error {
 	stmt := `DELETE FROM subscriptions WHERE user_id = $1 AND feed_id = $2`
 	if _, err := tx.ExecContext(ctx, stmt, userID, feedID); err != nil {
 		return err
 	}
 	// Its last follower leaving makes a feed outside the catalog unwanted:
 	// drop its pending enrichment jobs.
-	if err := dropUnwantedEnrichJobs(ctx, tx, []string{feedID}); err != nil {
+	return dropUnwantedEnrichJobs(ctx, tx, []string{feedID})
+}
+
+// FollowInstead follows the web feed userID's newsletter feed newsletterID
+// is the same as (its same_as_feed_id), and unfollows the newsletter, which
+// mutes it, in one transaction, returning the web feed. The newsletter's
+// one-click unsubscribe, if any, is the caller's to send, outside this
+// transaction. rss.ErrNoRecord when newsletterID isn't one of userID's
+// newsletter feeds or matched no web feed.
+func (r *SubscriptionRepository) FollowInstead(ctx context.Context, userID, newsletterID string) (rss.Feed, error) {
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return rss.Feed{}, err
+	}
+	// The error after a successful Commit is expected and ignored.
+	defer tx.Rollback()
+
+	// The newsletter's row is locked, so a match cleared meanwhile (its web
+	// feed deleted) is seen.
+	var webID string
+	err = tx.QueryRowContext(ctx, `SELECT same_as_feed_id FROM feeds
+		WHERE id = $1 AND owner_id = $2 AND kind = 'newsletter' AND same_as_feed_id IS NOT NULL
+		FOR UPDATE`, newsletterID, userID).Scan(&webID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.Feed{}, rss.ErrNoRecord
+	}
+	if err != nil {
+		return rss.Feed{}, err
+	}
+	web, err := scanFeed(tx.QueryRowContext(ctx, `SELECT `+feedColumns+` FROM feeds WHERE id = $1 AND owner_id IS NULL`, webID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return rss.Feed{}, rss.ErrNoRecord
+	}
+	if err != nil {
+		return rss.Feed{}, err
+	}
+	if err := subscribe(ctx, tx, userID, webID); err != nil {
+		return rss.Feed{}, err
+	}
+	if err := unsubscribe(ctx, tx, userID, newsletterID); err != nil {
+		return rss.Feed{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return rss.Feed{}, err
+	}
+	return web, nil
+}
+
+// KeepEmails records that userID chose to keep their newsletter feed
+// feedID's emails rather than follow the web feed it's the same as, so it
+// offers that no more. Choosing again keeps the first time.
+// rss.ErrNoRecord when feedID isn't one of userID's newsletter feeds.
+func (r *SubscriptionRepository) KeepEmails(ctx context.Context, userID, feedID string) error {
+	res, err := r.DB.ExecContext(ctx, `UPDATE feeds SET feed_offer_dismissed_at = COALESCE(feed_offer_dismissed_at, now())
+		WHERE id = $1 AND owner_id = $2 AND kind = 'newsletter'`, feedID, userID)
+	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return rss.ErrNoRecord
+	}
+	return nil
 }
 
 // Count returns how many feeds userID follows.

@@ -85,6 +85,32 @@ func (r *ArticleRepository) GetByID(ctx context.Context, id string) (rss.Article
 	return a, nil
 }
 
+// PublicCopies returns which of canonicalURLs an article of a web feed
+// (owner_id IS NULL) has: a newsletter's article with one is a public post,
+// which Share may share by that URL. Empty URLs are never public.
+func (r *ArticleRepository) PublicCopies(ctx context.Context, canonicalURLs []string) (map[string]bool, error) {
+	public := map[string]bool{}
+	if len(canonicalURLs) == 0 {
+		return public, nil
+	}
+	rows, err := r.DB.QueryContext(ctx, `SELECT DISTINCT a.canonical_url
+		FROM articles a
+		JOIN feeds f ON f.id = a.feed_id AND f.owner_id IS NULL
+		WHERE a.canonical_url = ANY($1) AND a.canonical_url <> ''`, pq.Array(canonicalURLs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		public[u] = true
+	}
+	return public, rows.Err()
+}
+
 // GetVisible returns article id as reader userID sees it: rss.ErrNoRecord
 // if there's no such article or it's in another reader's owned feed
 // (see FeedRepository.GetVisible). Every reader route that takes an article

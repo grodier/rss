@@ -1,0 +1,33 @@
+{{/* feed-offer is a newsletter's offer to follow, instead, the web feed
+     whose posts its emails turned out to be: at the end of each of
+     its articles, before Open web version, and on its feed's page above its
+     posts. The same outlined frame as what waits for the reader (.notice):
+     a sentence, then its actions on a line of their own. The sentence says
+     what happens to the emails: unsubscribed, dropped as they arrive, or,
+     for a newsletter forwarded from the reader's inbox, stopped only here,
+     since its unsubscribe would be their inbox's. Follow the feed instead
+     may wait on the sender's unsubscribe (up to 10 s), so it's data-busy.
+     Data: a *feedOffer. */}}
+{{define "feed-offer"}}
+<section class="notice feed-offer" aria-label="{{.Name}} also has a feed">
+  <div class="notice-part">
+    <p>
+      {{- if .FollowsWeb}}<strong>You follow <a href="/feeds/{{.Web.ID}}">{{.WebName}}</a></strong>, which has the same posts as {{.Name}}.
+      {{- else}}<strong><a href="/feeds/{{.Web.ID}}">{{.Name}} also has a feed</a></strong> with the same posts.{{end}}
+      {{- if .FollowsWeb}} Stop the emails, and{{else}} Follow it instead, and{{end}}
+      {{- if .Unsubscribe.Forwarded}} we'll stop {{.Name}} here; to stop the emails, unsubscribe from your inbox.
+      {{- else if .Unsubscribe.OneClick}} we'll unsubscribe this address from them.
+      {{- else}} we'll drop them when they arrive.{{end -}}
+    </p>
+    <div class="notice-actions">
+      <form action="/feeds/{{.NewsletterID}}/follow-instead" method="post" data-busy>
+        <button class="btn-sm btn-primary" type="submit" data-busy-label="{{if .FollowsWeb}}Stopping…{{else}}Following…{{end}}"><span data-busy-text>{{if .FollowsWeb}}Stop the emails{{else}}Follow the feed instead{{end}}</span></button>
+      </form>
+      <form action="/feeds/{{.NewsletterID}}/keep-emails" method="post">
+        <input type="hidden" name="return_to" value="{{.ReturnTo}}" />
+        <button class="btn-sm" type="submit">Keep the emails</button>
+      </form>
+    </div>
+  </div>
+</section>
+{{end}}

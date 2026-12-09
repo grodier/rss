@@ -157,6 +157,9 @@
              article nobody has seen, and Read on as the primary button.
              Once the end is known, the brand's end mark, and a quiet Read
              on. Read on is also in the actions under the title. */}}
+        {{- /* A newsletter whose emails are a web feed's posts offers
+             that feed at the end, before its web version (feed-offer). */}}
+        {{with .FeedOffer}}{{template "feed-offer" .}}{{end}}
         {{if not .Article.URL}}
         {{else if .Feed.IsNewsletter}}
         {{- /* A newsletter's link is its view-online page: its site is the

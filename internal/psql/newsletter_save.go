@@ -37,6 +37,7 @@ import (
 // as news at its PublishedAt, the time received (placeAsNews), never as
 // backlog. A view-online link an earlier issue of the feed already has is
 // dropped from it, so issues never collapse into each other as copies.
+// Then the feed is checked for being a web feed's posts (matchSameAsFeed).
 //
 // It returns rss.ErrNoRecord when d needs storing and the reader no longer
 // exists, and an error for a decision to store without a Sender, which
@@ -146,7 +147,54 @@ func sortNewsletter(ctx context.Context, tx *sql.Tx, userID string, d rss.Newsle
 	if _, err := savePlacedArticles(ctx, tx, feedID, []rss.Article{article}, placeAsNews); err != nil {
 		return "", err
 	}
+	if err := matchSameAsFeed(ctx, tx, feedID); err != nil {
+		return "", err
+	}
 	return rss.OutcomeNewsletter, nil
+}
+
+const (
+	// sameAsLatest and sameAsNeeded: a newsletter is a web feed's posts
+	// when sameAsNeeded of its latest sameAsLatest articles have copies in
+	// that feed (matchSameAsFeed).
+	sameAsLatest = 3
+	sameAsNeeded = 2
+	// sameAsGiveUp is how many of a newsletter's first articles are
+	// checked: one that hasn't matched by then isn't checked again.
+	sameAsGiveUp = 10
+)
+
+// matchSameAsFeed sets newsletter feed feedID's same_as_feed_id when its
+// emails turn out to be one web feed's posts: sameAsNeeded of its latest
+// sameAsLatest articles share a canonical URL with articles of that feed,
+// and of no other. Feeds of the web only (owner_id IS NULL), so one reader's
+// mail is never matched with another's. It does nothing once the feed has
+// matched, or once it has more than sameAsGiveUp articles. Run after each
+// article SaveNewsletter adds; the lookup is by articles_canonical_url_idx.
+//
+// Two feeds both matching (a site's main feed and one of its sections, say)
+// match neither: the offer names one feed, and we don't guess which.
+func matchSameAsFeed(ctx context.Context, q querier, feedID string) error {
+	_, err := q.ExecContext(ctx, `WITH nl AS (
+			SELECT id FROM feeds
+			WHERE id = $1 AND same_as_feed_id IS NULL
+				AND (SELECT count(*) FROM (SELECT 1 FROM articles WHERE feed_id = $1 LIMIT $4 + 1) n) <= $4
+		), latest AS (
+			SELECT a.canonical_url FROM articles a JOIN nl ON a.feed_id = nl.id
+			ORDER BY COALESCE(a.published_at, a.created_at) DESC, a.id DESC
+			LIMIT $2
+		), matched AS (
+			SELECT w.feed_id
+			FROM latest l
+			JOIN articles w ON w.canonical_url = l.canonical_url AND w.canonical_url <> ''
+			JOIN feeds f ON f.id = w.feed_id AND f.owner_id IS NULL
+			GROUP BY w.feed_id
+			HAVING count(DISTINCT l.canonical_url) >= $3
+		)
+		UPDATE feeds SET same_as_feed_id = (SELECT feed_id FROM matched)
+		WHERE id = (SELECT id FROM nl) AND (SELECT count(*) FROM matched) = 1`,
+		feedID, sameAsLatest, sameAsNeeded, sameAsGiveUp)
+	return err
 }
 
 // dropRepeatedLink drops a's view-online link when an earlier issue of

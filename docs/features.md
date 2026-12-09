@@ -115,6 +115,7 @@ Waiting confirmations also show as a notice on Home and in My feeds.
 A newsletter's article renders through `sanitize.Email`, which flattens layout tables into one column, drops tracking pixels and relative URLs and sets the footer apart.
 Unfollowing a newsletter can send its one-click unsubscribe, the app's only outbound POST.
 A site whose home page offers a newsletter sign-up shows it on its page, and a confirmation arriving after the reader signed up there is shown as expected.
+When a newsletter's issues turn out to be a web feed's posts (2 of its latest 3 share a canonical URL with that one feed's articles), its articles and feed page offer Follow the feed instead, which follows the feed, unsubscribes where it can and unfollows the newsletter, or Keep the emails; its matched articles get Share back, with the public post's URL.
 
 **Start at:**
 1. `internal/server/newsletters.go` (`requireFeature`) and `internal/psql/newsletters.go`.
@@ -123,6 +124,7 @@ A site whose home page offers a newsletter sign-up shows it on its page, and a c
 4. Held mail: `internal/server/held_emails.go`, `waiting.go` and `internal/psql/held_emails.go`.
 5. `internal/sanitize/email.go`, with a made-up email per platform in `testdata/email`.
 6. Unsubscribing: `unsubscribeNewsletter` in `internal/server/feeds.go` and `fetch.Client.PostForm`.
+7. The feed offer: `matchSameAsFeed` in `internal/psql/newsletter_save.go`, `newsletter.PostURL`, `internal/server/feed_offer.go` and `FollowInstead` in `internal/psql/subscriptions.go`.
 
 **Why:** "Newsletters" in decisions.md.
 

@@ -87,7 +87,10 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	loadFull := full.State == rss.FullArticleNone && !feed.IsOwned() && article.URL != "" && summaryOnly(article, raw)
-	if full.State == rss.FullArticleLoaded {
+	// A page with little more than the feed's text (a short article that
+	// was whole) keeps the feed's text, and the page says so.
+	fullSame := full.State == rss.FullArticleLoaded && addsLittle(raw, full.Content)
+	if full.State == rss.FullArticleLoaded && !fullSame {
 		raw = full.Content
 	}
 
@@ -177,7 +180,11 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		// FullLoaded is set when the text shown is the full article, from
 		// its page rather than its feed: the page says so.
 		FullLoaded bool
-		Debug      *articleDebugView
+		// FullSame is set when the full article got from its page had
+		// little more text than its feed's (addsLittle): the feed's text is
+		// shown, and the page says its page was checked.
+		FullSame bool
+		Debug    *articleDebugView
 	}{
 		Nav:               s.nav(r, ""),
 		Article:           article,
@@ -194,7 +201,8 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		LoadFull:          loadFull,
 		Fetching:          full.State == rss.FullArticleFetching,
 		FullFailed:        full.State == rss.FullArticleFailed,
-		FullLoaded:        full.State == rss.FullArticleLoaded,
+		FullLoaded:        full.State == rss.FullArticleLoaded && !fullSame,
+		FullSame:          fullSame,
 		Debug:             debug,
 	}
 	if feed.IsNewsletter() {
@@ -234,6 +242,31 @@ const summaryLen = 500
 // episode's (audio or video) text is its show notes, so neither does.
 func summaryOnly(a rss.Article, raw string) bool {
 	return !a.Untitled() && a.MediaType == "" && utf8.RuneCountInString(feedparse.HTMLToText(raw)) < summaryLen
+}
+
+// addsLittle reports whether full, a full article's HTML from its page,
+// is its feed's text, raw, with little more: it starts as the feed's does
+// (sameStart characters, spaces collapsed), and has from 9/10 to 6/5 as
+// much text. A feed can't say whether its short text is a summary or the
+// whole of a short article, so Load full article is offered for both; for
+// the second, the page's article is the same text, or the same with a line
+// of its page's furniture. A page with less, or other text (a notice, a
+// caption), isn't the same, nor is a feed with no text to compare.
+func addsLittle(raw, full string) bool {
+	feed, page := collapsedText(raw), collapsedText(full)
+	feedLen, pageLen := utf8.RuneCountInString(feed), utf8.RuneCountInString(page)
+	start := []rune(feed)[:min(feedLen, sameStart)]
+	return feedLen > 0 && strings.Contains(page, string(start)) && pageLen*10 >= feedLen*9 && pageLen*5 < feedLen*6
+}
+
+// sameStart is how much of a feed's text addsLittle looks for at the start
+// of its page's: enough to tell an article from other text, short enough
+// to come before a summary's "Continue reading".
+const sameStart = 60
+
+// collapsedText is html's text with its spaces collapsed.
+func collapsedText(html string) string {
+	return strings.Join(strings.Fields(feedparse.HTMLToText(html)), " ")
 }
 
 // articleLoadFullHandler asks for the article's full text, extracted from

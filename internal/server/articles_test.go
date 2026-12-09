@@ -110,7 +110,7 @@ func TestArticleHandler(t *testing.T) {
 		`<template data-code-copy><button class="code-copy" type="button" aria-label="Copy code"><svg class="icon icon-copy"`,
 		"<strong>world</strong>",
 		`src="https://example.com/pic.png"`,
-		`href="https://example.com/posts/a" target="_blank" rel="noopener noreferrer" title="Read on Example Site">Read on <span class="btn-label">Example Site</span> ↗`,
+		`<a class="read-on" href="https://example.com/posts/a" target="_blank" rel="noopener noreferrer" aria-label="Read on Example Site (opens in new tab)" title="Read on Example Site"><span class="read-on-verb">Read on</span><span class="read-on-site">Example Site</span>`,
 	)
 	for _, bad := range []string{"<script>", "CONTENT-MARKER", "SUMMARY-MARKER", "<b>title</b>", "<b>Grace</b>"} {
 		if strings.Contains(body, bad) {
@@ -992,7 +992,9 @@ func TestShareButton(t *testing.T) {
 					var got []string
 					var share *html.Node
 					for c := bars[0].FirstChild; c != nil; c = c.NextSibling {
-						if c.Type == html.ElementNode {
+						// The article page's Read on follows the actions
+						// (TestArticleHandler).
+						if c.Type == html.ElementNode && !hasClass(c, "read-on") {
 							got = append(got, c.Data+"."+attr(c, "class"))
 							if hasClass(c, "share-button") {
 								share = c
@@ -1264,7 +1266,7 @@ func TestArticleHandlerReadOnOtherSite(t *testing.T) {
 
 	rr := serveArticle(t, s, testArticleID)
 
-	assertBodyContains(t, rr.Body.String(), `Read on <span class="btn-label">nytimes.com</span> ↗`)
+	assertBodyContains(t, rr.Body.String(), `<span class="read-on-site">nytimes.com</span>`)
 }
 
 func TestArticleHandlerSubscriptionName(t *testing.T) {
@@ -1289,7 +1291,7 @@ func TestArticleHandlerSubscriptionName(t *testing.T) {
 		body := rr.Body.String()
 		assertBodyContains(t, body,
 			`<a href="/feeds/`+testFeedID+`">Pro Football Talk</a>`,
-			`title="Read on Pro Football Talk">Read on <span class="btn-label">Pro Football Talk</span> ↗`,
+			`title="Read on Pro Football Talk"><span class="read-on-verb">Read on</span><span class="read-on-site">Pro Football Talk</span>`,
 		)
 		if strings.Contains(body, "Example Feed Title") {
 			t.Errorf("body contains the feed's own title: %s", body)
@@ -1306,7 +1308,7 @@ func TestArticleHandlerSubscriptionName(t *testing.T) {
 
 		assertBodyContains(t, body,
 			`<a href="/feeds/`+testFeedID+`">Example Feed Title</a>`,
-			`Read on <span class="btn-label">Example Site</span> ↗`,
+			`<span class="read-on-site">Example Site</span>`,
 		)
 	})
 
@@ -1320,7 +1322,7 @@ func TestArticleHandlerSubscriptionName(t *testing.T) {
 		}
 		assertBodyContains(t, rr.Body.String(),
 			`<a href="/feeds/`+testFeedID+`">Example Feed Title</a>`,
-			`Read on <span class="btn-label">Example Site</span> ↗`,
+			`<span class="read-on-site">Example Site</span>`,
 		)
 	})
 

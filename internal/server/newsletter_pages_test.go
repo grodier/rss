@@ -119,10 +119,11 @@ func TestArticleHandlerNewsletterPage(t *testing.T) {
 		body := serveArticle(t, newsletterArticleServer(t, testNewsletter(), article), testArticleID).Body.String()
 		assertBodyContains(t, body,
 			`href="mailto:reply@fieldnotes.example?subject=Re%3A%20Winter%20birds%20%26%20more"`,
-			`<a class="btn" href="https://fieldnotes.example/p/1" target="_blank" rel="noopener noreferrer">Open web version ↗</a>`,
+			`<a class="read-on" href="https://fieldnotes.example/p/1" target="_blank" rel="noopener noreferrer" aria-label="Open web version (opens in new tab)" title="Open web version"><span class="read-on-site">Web version</span>`,
+			`<a class="end-link" href="https://fieldnotes.example/p/1" target="_blank" rel="noopener noreferrer" aria-label="Open web version (opens in new tab)">Open web version`,
 			`Field Notes <span class="newsletter-mark">`,
 		)
-		for _, not := range []string{"share-button", "Read on <", "/sites/", "Newsletters"} {
+		for _, not := range []string{"share-button", "Read on", "/sites/", "Newsletters", "Load full article"} {
 			if strings.Contains(body, not) {
 				t.Errorf("a newsletter's page contains %q: %s", not, body)
 			}
@@ -150,7 +151,7 @@ func TestArticleHandlerNewsletterPage(t *testing.T) {
 
 	t.Run("no view-online link, no web version", func(t *testing.T) {
 		body := serveArticle(t, newsletterArticleServer(t, testNewsletter(), rss.Article{Title: "Issue 2", Content: "<p>Hi.</p>"}), testArticleID).Body.String()
-		if strings.Contains(body, "Open web version") {
+		if strings.Contains(body, "web version") || strings.Contains(body, "Web version") {
 			t.Errorf("a newsletter without a link has Open web version: %s", body)
 		}
 	})

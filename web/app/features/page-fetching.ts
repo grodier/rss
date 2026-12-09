@@ -12,8 +12,10 @@ export const MAX_POLLS = 15;
 // it, so every enhancement sets up
 // on what arrived. After MAX_POLLS the spinner goes and the line says it's
 // taking a while (data-gave-up), since nothing is checking any more; a
-// reload checks again. Without JavaScript, a meta refresh in <noscript>
-// reloads the page instead.
+// reload checks again. A full article's wait, at the end of the text, also
+// empties its stand-in ([data-page-fetching-busy]) and shows its Read on and
+// Check again ([data-page-fetching-gave-up]). Without JavaScript, a meta
+// refresh in <noscript> reloads the page instead.
 export function init(): void {
   const waiting = document.querySelector<HTMLElement>("[data-page-fetching]");
   if (!waiting) return;
@@ -22,6 +24,8 @@ export function init(): void {
     maxPolls: MAX_POLLS,
     onGiveUp: () => {
       waiting.querySelector(".spinner")?.remove();
+      waiting.querySelector("[data-page-fetching-busy]")?.replaceChildren();
+      waiting.querySelector<HTMLElement>("[data-page-fetching-gave-up]")?.removeAttribute("hidden");
       const line = waiting.querySelector("[data-page-fetching-line]");
       if (line && waiting.dataset.gaveUp) line.textContent = waiting.dataset.gaveUp;
     },

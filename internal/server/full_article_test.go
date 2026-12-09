@@ -55,23 +55,40 @@ func fullArticleServer(t *testing.T, article rss.Article, full rss.FullArticle) 
 	return s
 }
 
-// TestArticleHandlerFullArticle checks the article page offers Load full
-// article for a feed's article that looks like a summary, says it's
-// getting it while it's fetched, says it couldn't when it failed, and shows
-// it in place of the feed's text once it's here, saying it came from the
-// page.
+// TestArticleHandlerFullArticle checks the end of the article page's text
+// offers Load full article for a feed's article that looks like a summary,
+// without saying it is one; says it's getting it while it's fetched, with
+// Read on and Check again for page-fetching.ts to show if it gives up; says
+// its page couldn't be loaded when it failed, with Read on as the primary
+// button; and shows it in place of the feed's text once it's here, saying
+// it came from the page, unless the page had little more than the feed,
+// when it keeps the feed's text and says the page was checked. Any end
+// that's known has the end mark.
 func TestArticleHandlerFullArticle(t *testing.T) {
 	const (
-		offer    = `<form method="post" action="/articles/` + testArticleID + `/full" data-busy>`
-		fetching = "Getting the full article from Example Site…"
-		refresh  = `<noscript><meta http-equiv="refresh" content="3" /></noscript>`
-		failed   = "We couldn't get the full article from its page, so read it on Example Site."
-		noText   = "This article has no text in its feed."
-		primary  = `class="btn btn-truncate btn-primary"`
-		source   = `<p class="reader-source">Full article loaded from its page on Example Site.</p>`
+		offer     = `<form class="reader-end" method="post" action="/articles/` + testArticleID + `/full" data-busy>`
+		offerText = `aria-describedby="reader-offer-about"><span data-busy-text>Load full article</span></button>`
+		about     = `<p class="visually-hidden" id="reader-offer-about">Gets the article from its page on Example Site</p>`
+		fetching  = `<p class="end-line" role="status" data-page-fetching-line>Getting it from Example Site…</p>`
+		standIn   = `<span class="reader-offer reader-offer-busy" aria-hidden="true">`
+		gaveUp    = `data-gave-up="This is taking a while. Example Site hasn't sent its page yet."`
+		again     = `<div class="end-acts" data-page-fetching-gave-up hidden>`
+		checkLink = `<a class="end-link end-again" href="/articles/` + testArticleID + `">Check again</a>`
+		refresh   = `<noscript><meta http-equiv="refresh" content="3" /></noscript>`
+		failed    = "<strong>We couldn't load its page.</strong> It may need a login, or Example Site didn't answer."
+		noText    = "This article has no text in its feed."
+		primary   = `class="btn btn-primary btn-truncate"`
+		endMark   = `<span class="end-mark" aria-hidden="true"></span>`
+		endLink   = `<a class="end-link" href="https://example.com/a" target="_blank" rel="noopener noreferrer" aria-label="Read on Example Site (opens in new tab)">`
+		source    = `<p class="reader-source">Full article loaded from its page on Example Site.</p>`
+		checked   = "Checked its page on Example Site: this is the whole article."
 	)
 	summary := "<p>Just a summary.</p>"
 	long := "<p>" + strings.Repeat("All of it. ", 60) + "</p>"
+	loaded := `<p>The whole <a href="/b">story</a>, ` + strings.Repeat("and more of it, ", 10) + `.</p><script>x()</script>`
+	// Neither ever says the feed sent only a summary: it may have sent a
+	// whole short article.
+	claims := []string{"feed sent", "only a summary"}
 	for _, tt := range []struct {
 		name    string
 		article rss.Article
@@ -80,24 +97,31 @@ func TestArticleHandlerFullArticle(t *testing.T) {
 		unwant  []string
 	}{
 		{"a summary offers it", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{}, []string{summary, offer, "Load full article"}, []string{fetching, failed, primary, source}},
+			rss.FullArticle{}, []string{summary, offer, offerText, about}, []string{fetching, failed, primary, source, checked, endMark}},
 		{"no text offers it", rss.Article{Title: "T", URL: "https://example.com/a"},
-			rss.FullArticle{}, []string{noText, offer}, []string{fetching, failed}},
+			rss.FullArticle{}, []string{noText, offer}, []string{fetching, failed, endMark}},
 		{"the whole article doesn't", rss.Article{Title: "T", URL: "https://example.com/a", Content: long},
-			rss.FullArticle{}, []string{"All of it."}, []string{offer, fetching, failed, source}},
+			rss.FullArticle{}, []string{"All of it.", endMark, endLink}, []string{offer, fetching, failed, source, checked, primary}},
 		{"no URL doesn't", rss.Article{Title: "T", Summary: summary},
-			rss.FullArticle{}, []string{summary}, []string{offer, "Read on"}},
+			rss.FullArticle{}, []string{summary}, []string{offer, "Read on", "reader-end"}},
 		{"fetching", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{State: rss.FullArticleFetching}, []string{summary, fetching, "data-page-fetching", refresh}, []string{offer, failed, primary, source}},
+			rss.FullArticle{State: rss.FullArticleFetching},
+			[]string{summary, fetching, standIn, gaveUp, again, primary, checkLink, "data-page-fetching", "data-page-fetching-busy", refresh},
+			[]string{offer, failed, source, endMark, "reader-status"}},
 		{"fetching without text", rss.Article{Title: "T", URL: "https://example.com/a"},
 			rss.FullArticle{State: rss.FullArticleFetching}, []string{fetching}, []string{noText, offer}},
 		{"failed", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{State: rss.FullArticleFailed}, []string{summary, failed, primary}, []string{offer, fetching, refresh, source}},
+			rss.FullArticle{State: rss.FullArticleFailed}, []string{summary, failed, primary}, []string{offer, fetching, refresh, source, endMark, "Check again"}},
 		{"failed without text", rss.Article{Title: "T", URL: "https://example.com/a"},
 			rss.FullArticle{State: rss.FullArticleFailed}, []string{failed, primary}, []string{noText, offer}},
 		{"loaded, in place of the summary", rss.Article{Title: "T", URL: "https://example.com/a", Summary: summary},
-			rss.FullArticle{State: rss.FullArticleLoaded, Content: `<p>The whole <a href="/b">story</a>.</p><script>x()</script>`},
-			[]string{`<p>The whole <a href="https://example.com/b"`, "story</a>.</p>", source}, []string{summary, "<script>", offer, fetching, failed, primary}},
+			rss.FullArticle{State: rss.FullArticleLoaded, Content: loaded},
+			[]string{`<p>The whole <a href="https://example.com/b"`, "story</a>, and more", source, endMark, endLink},
+			[]string{summary, "<script>", offer, fetching, failed, primary, checked}},
+		{"loaded, the same as the feed", rss.Article{Title: "T", URL: "https://example.com/a", Summary: "<p>A short post that was whole, with a sentence or two of text. It goes on a little, as a link blog does.</p>"},
+			rss.FullArticle{State: rss.FullArticleLoaded, Content: "<p>A short post that was whole, with a sentence or two of text. It goes on a little, as a link blog does.</p><p>Share this.</p>"},
+			[]string{"<p>A short post that was whole, with a sentence or two of text. It goes on a little, as a link blog does.</p>", checked, endMark, endLink},
+			[]string{"Share this.", source, offer, fetching, failed, primary}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rr := serveArticle(t, fullArticleServer(t, tt.article, tt.full), testArticleID)
@@ -105,7 +129,7 @@ func TestArticleHandlerFullArticle(t *testing.T) {
 				t.Fatalf("status = %d, want 200", rr.Code)
 			}
 			assertContains(t, rr.Body.String(), tt.want...)
-			assertNotContains(t, rr.Body.String(), tt.unwant...)
+			assertNotContains(t, rr.Body.String(), append(tt.unwant, claims...)...)
 		})
 	}
 
@@ -127,6 +151,31 @@ func TestArticleHandlerFullArticle(t *testing.T) {
 				t.Fatalf("status = %d, want 200", rr.Code)
 			}
 			assertNotContains(t, rr.Body.String(), offer)
+		})
+	}
+}
+
+func TestAddsLittle(t *testing.T) {
+	short := "<p>" + strings.Repeat("word ", 20) + "</p>" // 100 characters
+	for _, tt := range []struct {
+		name      string
+		raw, full string
+		want      bool
+	}{
+		{"the same text", short, short, true},
+		{"spaced differently", short, "<div>\n" + strings.ReplaceAll(short, " ", "\n  ") + "\n</div>", true},
+		{"a little more", short, short + "<p>Share this post.</p>", true},
+		{"without the summary's link", short + "<p>Read more</p>", short, true},
+		{"a fifth more", short, short + "<p>" + strings.Repeat("x", 20) + "</p>", false},
+		{"much more", short, short + "<p>" + strings.Repeat("More. ", 40) + "</p>", false},
+		{"less", short, "<p>word word</p>", false},
+		{"other text", short, "<p>" + strings.Repeat("cookie ", 15) + "</p>", false},
+		{"no feed text", "", short, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := addsLittle(tt.raw, tt.full); got != tt.want {
+				t.Errorf("addsLittle(%q, %q) = %v, want %v", tt.raw, tt.full, got, tt.want)
+			}
 		})
 	}
 }

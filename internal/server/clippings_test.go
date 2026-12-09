@@ -810,7 +810,7 @@ func TestArticleHandlerClipping(t *testing.T) {
 				// the site as the way to read it.
 				`Clipped <time data-local datetime="2026-11-30T12:00:00Z">`,
 				"We couldn't get this article's text from its page, so read it on",
-				`class="btn btn-truncate btn-primary"`,
+				`class="btn btn-primary btn-truncate"`,
 			)
 			assertNotContains(t, body, "no text in its feed")
 			assertNotContains(t, body, `href="/feeds/`+testFeedID+`"`)
@@ -863,8 +863,8 @@ func TestArticleHandlerClipFetching(t *testing.T) {
 		unwant      []string
 	}{
 		{"still fetching", "", true, fetchingMarks, []string{"We couldn't get", "btn-primary"}},
-		{"fetched, or failed, with nothing", "", false, []string{"We couldn't get this article's text", `btn btn-truncate btn-primary`}, fetchingMarks},
-		{"a description, whatever the job", "The page's description.", true, []string{"<p>The page&#39;s description.</p>"}, append(fetchingMarks, "We couldn't get", "btn-primary")},
+		{"fetched, or failed, with nothing", "", false, []string{"We couldn't get this article's text", `btn btn-primary btn-truncate`}, fetchingMarks},
+		{"a description, whatever the job", "The page's description.", true, []string{"<p>The page&#39;s description.</p>", `<a class="end-link"`}, append(fetchingMarks, "We couldn't get", "btn-primary", "end-mark")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := articleServer(t, rss.Article{Title: "A clipping", URL: "https://known.example/a", PageDescription: tt.description}, nil, nil, nil)

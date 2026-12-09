@@ -42,13 +42,24 @@
           {{- if $clipped}}Clipped {{template "local-time" .Article.CreatedAt}}{{end -}}
         </p>{{end}}
         {{- /* The article's actions (partials/save_button.html), then a
-             newsletter's Reply by email, an icon button like them. */}}
+             newsletter's Reply by email, an icon button like them, then the
+             way to the original at the row's end, so it's there before
+             any scrolling: "Read on" and where (the words go below 20rem,
+             article.css), or a newsletter's web version. Its name says it
+             opens a new tab. */}}
         <div class="article-actions">{{template "star-button" .}}{{template "share-button" .}}{{template "save-button" .}}
           {{- with .Reply}}<a class="reply-button" href="{{.}}" aria-label="Reply by email" title="Reply by email">{{template "icon-reply"}}</a>{{end -}}
+          {{- if .Article.URL}}
+          {{- if .Feed.IsNewsletter}}<a class="read-on" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Open web version (opens in new tab)" title="Open web version"><span class="read-on-site">Web version</span>{{template "icon-external"}}</a>
+          {{- else}}<a class="read-on" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Read on {{.ReadOn}} (opens in new tab)" title="Read on {{.ReadOn}}"><span class="read-on-verb">Read on</span><span class="read-on-site">{{.ReadOn}}</span>{{template "icon-external"}}</a>{{end}}
+          {{- end -}}
         </div>
         {{- /* A full article got from its page says so, a quiet line above
-             it as the dateline: its text isn't the feed's. */}}
-        {{if .FullLoaded}}<p class="reader-source">Full article loaded from its page on {{.ReadOn}}.</p>{{end}}
+             it as the dateline: its text isn't the feed's. One whose page
+             had nothing more than its feed (FullSame) keeps the feed's
+             text, and says what the check found in the same place. */}}
+        {{if .FullLoaded}}<p class="reader-source">Full article loaded from its page on {{.ReadOn}}.</p>
+        {{- else if .FullSame}}<p class="reader-source">{{template "icon-check"}}<span>Checked its page on {{.ReadOn}}: this is the whole article.</span></p>{{end}}
         {{with .Debug}}
         <details class="debug" id="debug"{{if .Open}} open{{end}}>
           <summary>Debug: article</summary>
@@ -118,45 +129,74 @@
         {{else if not (or .Fetching .FullFailed)}}
         <p class="empty">This article has no text in its feed.</p>
         {{end}}
-        {{if .Fetching}}
-        {{- /* A page still being fetched, for a clipping with nothing to
-             show or a full article asked for (below the feed's summary):
-             page-fetching.ts reloads the page once it has something to show
-             (a meta refresh without JavaScript), and after about half a
-             minute stops, and says so. In the reading column, with a small
-             spinner before the lead (article.css, .reader-status); a
+        {{if and .Fetching .Clip}}
+        {{- /* A clipping's page still being fetched, with nothing to show:
+             page-fetching.ts reloads the page once it has something to
+             show (a meta refresh without JavaScript), and after about half
+             a minute stops, and says so. In the reading column, with a
+             small spinner before the lead (article.css, .reader-status); a
              status, so the line it changes to is read out. */}}
         <div class="reader-status" role="status" data-page-fetching data-gave-up="This is taking a while. Reload the page to check again, or read it on {{.ReadOn}}.">
           <div class="spinner"></div>
           <div>
-            <p class="reader-status-lead">Getting {{if .Clip}}this{{else}}the full{{end}} article from {{.ReadOn}}…</p>
+            <p class="reader-status-lead">Getting this article from {{.ReadOn}}…</p>
             <p data-page-fetching-line>It's usually here in a few seconds.</p>
           </div>
         </div>
-        {{else if .FullFailed}}
-        {{- /* The full article couldn't be got (a paywall, a login, a page
-             built by scripts, or a site that didn't answer): the site is
-             where to read it, so its button is the primary one. */}}
-        <p class="empty">We couldn't get the full article from its page, so read it on {{.ReadOn}}.</p>
         {{end}}
+        {{- /* The end of the text (article.css, .reader-end): one rule where
+             the text we have stops, in every state, and on it what we know.
+             Before anything is known (LoadFull: a short feed text, which may
+             be a summary or a whole short article), only the offer, a pill
+             that makes no claim either way: a form, so it works without
+             JavaScript. While it's got, a stand-in of the pill, hidden from
+             screen readers, and one status line; page-fetching.ts reloads
+             once it's here, or after about half a minute says it's taking
+             a while and shows Read on and Check again. When the page
+             couldn't be got, a line about the page, not about a fuller
+             article nobody has seen, and Read on as the primary button.
+             Once the end is known, the brand's end mark, and a quiet Read
+             on. Read on is also in the actions under the title. */}}
         {{if not .Article.URL}}
         {{else if .Feed.IsNewsletter}}
         {{- /* A newsletter's link is its view-online page: its site is the
              internal one, which has no page to name. */}}
-        <p class="reader-foot"><a class="btn" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer">Open web version ↗</a></p>
+        <footer class="reader-end">
+          <div class="reader-edge"><span class="end-mark" aria-hidden="true"></span></div>
+          <a class="end-link" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Open web version (opens in new tab)">Open web version{{template "icon-external"}}</a>
+        </footer>
+        {{else if .Clip}}
+        {{- /* A clipping waits above, while its page is fetched. One with
+             nothing to show has the site as where to read it, and one with
+             only its page's description, a summary, has no end mark: its
+             end isn't known. */}}
+        {{if .Fetching}}
+        {{else if .Body}}{{template "reader-end-known" .}}
         {{else}}
-        {{- /* Load full article, for a feed that looks like it sent only a
-             summary (articleHandler's LoadFull), is the primary button
-             beside Read on: a form, so it works without JavaScript. */}}
-        <div class="reader-foot">
-          {{- if .LoadFull}}
-          <form method="post" action="/articles/{{.Article.ID}}/full" data-busy>
-            <button class="btn btn-primary" type="submit" data-busy-label="Loading…"><span data-busy-text>Load full article</span></button>
-          </form>
-          {{- end}}
-          <a class="btn btn-truncate{{if or .FullFailed (and .Clip (not .Body) (not .Article.PageDescription) (not .Fetching))}} btn-primary{{end}}" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" title="Read on {{.ReadOn}}">Read on <span class="btn-label">{{.ReadOn}}</span> ↗</a>
+        <div class="reader-end">
+          <div class="reader-edge"></div>
+          {{if .Article.PageDescription}}<a class="end-link" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Read on {{.ReadOn}} (opens in new tab)"><span class="end-link-label">Read on {{.ReadOn}}</span>{{template "icon-external"}}</a>
+          {{else}}<div class="end-acts">{{template "read-on-primary" .}}</div>{{end}}
         </div>
         {{end}}
+        {{else if .LoadFull}}
+        <form class="reader-end" method="post" action="/articles/{{.Article.ID}}/full" data-busy>
+          <div class="reader-edge"><button class="reader-offer" type="submit" data-busy-label="Loading…" aria-describedby="reader-offer-about"><span data-busy-text>Load full article</span></button></div>
+          <p class="visually-hidden" id="reader-offer-about">Gets the article from its page on {{.ReadOn}}</p>
+        </form>
+        {{else if .Fetching}}
+        <div class="reader-end" data-page-fetching data-gave-up="This is taking a while. {{.ReadOn}} hasn't sent its page yet.">
+          <div class="reader-edge" data-page-fetching-busy><span class="reader-offer reader-offer-busy" aria-hidden="true"><span class="spinner"></span>Loading…</span></div>
+          <p class="end-line" role="status" data-page-fetching-line>Getting it from {{.ReadOn}}…</p>
+          <div class="end-acts" data-page-fetching-gave-up hidden>{{template "read-on-primary" .}}<a class="end-link end-again" href="/articles/{{.Article.ID}}">Check again</a></div>
+        </div>
+        {{else if .FullFailed}}
+        <div class="reader-end">
+          <div class="reader-edge"></div>
+          <p class="end-line"><strong>We couldn't load its page.</strong> It may need a login, or {{.ReadOn}} didn't answer.</p>
+          <div class="end-acts">{{template "read-on-primary" .}}</div>
+        </div>
+        {{else}}{{template "reader-end-known" .}}{{end}}
         {{- /* The reader's own clipping can be removed: a quiet button
              after everything else, as Edit subscription's Unfollow. A
              saved or starred one goes to a confirmation first
@@ -173,3 +213,13 @@
 </body>
 
 </html>
+{{/* Read on as the primary button, for when the site is the sure way on. */}}
+{{define "read-on-primary"}}<a class="btn btn-primary btn-truncate" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Read on {{.ReadOn}} (opens in new tab)" title="Read on {{.ReadOn}}"><span class="btn-label">Read on {{.ReadOn}}</span>{{template "icon-external"}}</a>{{end}}
+{{/* The end of an article whose end is known: the end mark, then a quiet
+     Read on, for whoever reads to the end. */}}
+{{define "reader-end-known"}}
+        <footer class="reader-end">
+          <div class="reader-edge"><span class="end-mark" aria-hidden="true"></span></div>
+          <a class="end-link" href="{{.Article.URL}}" target="_blank" rel="noopener noreferrer" aria-label="Read on {{.ReadOn}} (opens in new tab)"><span class="end-link-label">Read on {{.ReadOn}}</span>{{template "icon-external"}}</a>
+        </footer>
+{{end}}

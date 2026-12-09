@@ -48,9 +48,93 @@
     color: var(--text);
   }
 
+  /* A line that says what a check of the page found (FullSame): its tick
+     before it, in the first line. */
+  .reader-source:has(.icon) {
+    display: flex;
+    gap: 0.375rem;
+    align-items: flex-start;
+  }
+
+  .reader-source .icon {
+    margin-block-start: calc((1lh - 1rem) / 2);
+    color: var(--text-3);
+  }
+
+  /* The icons by Read on, the end's links and the check's line. */
+  :is(.read-on, .reader-end, .reader-source) .icon {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    stroke-width: 2;
+  }
+
+  /* The article page's actions are 44px targets (rows' stay small), their
+     icons in line with the text; then Read on, at the row's end. The row is
+     a container, so a narrow one drops Read on's words. */
   .reader .article-actions {
-    margin-block-start: 0.75rem;
-    margin-inline-start: -0.375rem;
+    gap: 0;
+    margin-block-start: 0.5rem;
+    margin-inline: -0.8125rem -0.625rem;
+    container-type: inline-size;
+  }
+
+  .reader .article-actions :is(.save-button, .star-button, .share-button, .reply-button) {
+    padding: 0.8125rem;
+  }
+
+  .reader .article-actions .star-burst {
+    inset-block-start: 0.8125rem;
+    inset-inline-start: 0.8125rem;
+  }
+
+  /* Read on, or a newsletter's web version, and the end's quiet links
+     (below): borderless text buttons like the icon buttons, a site's name
+     cut with "…" rather than wrapping. Read on goes at the row's end. */
+  .read-on,
+  .end-link {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+    min-block-size: 2.75rem;
+    border-radius: var(--radius-control);
+    color: var(--text-2);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition:
+      background-color var(--duration-quick) var(--ease-out),
+      color var(--duration-quick) var(--ease-out);
+  }
+
+  .read-on {
+    min-inline-size: 0;
+    margin-inline-start: auto;
+    padding-inline: 0.625rem;
+    font-size: 0.875rem;
+  }
+
+  :is(.read-on, .end-link):hover {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  :is(.read-on, .end-link):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .read-on-site,
+  .end-link-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  @container (max-width: 20rem) {
+    .read-on-verb {
+      display: none;
+    }
   }
 
   .reader > h1 {
@@ -67,9 +151,10 @@
     text-align: start;
   }
 
-  /* A page being fetched, a clipping's or a full article's: where the
-     text it waits for will be, with a small spinner centred on the lead's
-     line, which goes when page-fetching.ts gives up. */
+  /* A clipping's page being fetched: where the text it waits for will be,
+     with a small spinner centred on the lead's line, which goes when
+     page-fetching.ts gives up. A full article's wait is at the end of the
+     text (.reader-end). */
   .reader-status {
     display: flex;
     gap: 0.75rem;
@@ -77,8 +162,8 @@
     color: var(--text-2);
   }
 
-  /* Below the feed's text (a full article being got, or not got), a line
-     after it rather than a page's empty state. */
+  /* Below an article's text, a line after it rather than a page's empty
+     state. */
   .article-body ~ :is(.empty, .reader-status) {
     margin-block-start: 1.5rem;
     padding-block: 0;
@@ -678,19 +763,146 @@
     text-decoration: underline;
   }
 
-  /* Read on, after Load full article when it's offered, wrapping onto its
-     own line where both don't fit. */
-  .reader-foot {
+  /* The end of the text: one rule where the text we have stops, in every
+     state, with what we know on it (article.html): the offer, its stand-in
+     while it's got, the brand's end mark, or nothing. Whatever there is to
+     say goes under it, centred at its own width. The rule is at the same
+     height in every state, the middle of a 44px pill, so a change of state
+     never moves it. */
+  .reader-end {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-block-start: 2rem;
-    padding-block-start: 1.25rem;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: center;
+    margin-block-start: 2.25rem;
+    text-align: center;
+  }
+
+  .reader-edge {
+    display: flex;
+    position: relative;
+    align-self: stretch;
+    justify-content: center;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+
+  .reader-edge::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
     border-block-start: 1px solid var(--border);
   }
 
-  /* A clipping's "Remove from Clippings", below Read on, set apart from
-     it as a danger zone is. */
+  .reader-edge > * {
+    position: relative;
+  }
+
+  .reader-edge:empty {
+    margin-block-end: -1rem;
+  }
+
+  .reader-edge:has(.end-mark) {
+    margin-block-end: -0.75rem;
+  }
+
+  /* The end mark: a square of the logo's sun, with the page's ground
+     around it, cutting the rule. */
+  .end-mark {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--brand);
+    box-shadow: 0 0 0 0.875rem var(--bg);
+  }
+
+  /* The offer, Load full article: an outlined pill, which says nothing
+     about what's missing. Its busy stand-in has the same size. */
+  .reader-offer {
+    display: inline-flex;
+    gap: 0.5rem;
+    justify-content: center;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding: 0 1.25rem;
+    border: 1px solid var(--border-strong);
+    /* stylelint-disable-next-line declaration-property-value-allowed-list -- a pill, which a corner token can't make */
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--duration-quick) var(--ease-out);
+  }
+
+  .reader-offer:hover,
+  form[data-busy] .reader-offer[data-busy]:hover {
+    background: var(--surface);
+  }
+
+  .reader-offer-busy {
+    border-color: var(--border);
+    color: var(--text-2);
+    cursor: default;
+  }
+
+  .reader-offer-busy > .spinner {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin: 0;
+    border-width: 2px;
+  }
+
+  .end-line {
+    max-inline-size: 30rem;
+    color: var(--text-2);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+
+  .end-line strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .end-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    justify-content: center;
+    align-items: center;
+    max-inline-size: 100%;
+  }
+
+  .end-acts[hidden] {
+    display: none;
+  }
+
+  .end-acts .btn {
+    min-block-size: 2.75rem;
+  }
+
+  /* A quiet Read on at a known end, and Check again. */
+  .end-link {
+    max-inline-size: 100%;
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .end-again {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  /* A clipping's "Remove from Clippings", below the end of its text, set
+     apart from it as a danger zone is. */
   .reader-remove {
     margin-block-start: 2.5rem;
   }

@@ -13,6 +13,17 @@ const waitingPage = `
       </div>
     </article>
   </main>`;
+const fullPage = `
+  <main class="column">
+    <article class="reader">
+      <div class="article-body"><p>A summary.</p></div>
+      <div class="reader-end" data-page-fetching data-gave-up="This is taking a while. Example Site hasn't sent its page yet.">
+        <div class="reader-edge" data-page-fetching-busy><span class="reader-offer reader-offer-busy" aria-hidden="true"><span class="spinner"></span>Loading…</span></div>
+        <p class="end-line" role="status" data-page-fetching-line>Getting it from Example Site…</p>
+        <div class="end-acts" data-page-fetching-gave-up hidden><a class="btn btn-primary" href="https://example.com/a">Read on Example Site</a><a href="/articles/a1">Check again</a></div>
+      </div>
+    </article>
+  </main>`;
 const textPage = `<main class="column"><article class="reader"><div class="article-body"><p>Text.</p></div></article></main>`;
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -71,6 +82,22 @@ describe("page-fetching", () => {
     expect(document.querySelector(".spinner")).toBeNull();
     expect(document.querySelector("[data-page-fetching-line]")!.textContent).toBe(
       "This is taking a while. Reload the page to check again, or read it on example.com.",
+    );
+  });
+
+  it("at a full article's end, empties the stand-in and shows Read on and Check again when it stops", async () => {
+    document.body.innerHTML = fullPage;
+    page = fullPage;
+    const { INTERVAL, MAX_POLLS } = await setup();
+    const acts = document.querySelector<HTMLElement>("[data-page-fetching-gave-up]")!;
+    await vi.advanceTimersByTimeAsync(INTERVAL * 2);
+    expect(acts.hidden).toBe(true);
+    await vi.advanceTimersByTimeAsync(INTERVAL * MAX_POLLS);
+    expect(reload).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-page-fetching-busy]")!.childElementCount).toBe(0);
+    expect(acts.hidden).toBe(false);
+    expect(document.querySelector("[data-page-fetching-line]")!.textContent).toBe(
+      "This is taking a while. Example Site hasn't sent its page yet.",
     );
   });
 });

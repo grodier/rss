@@ -147,7 +147,7 @@ Its read moves to a copy in a feed, one the reader follows first, if there is on
 
 **Why:** "Clippings" in decisions.md.
 
-A web feed's article that looks like a summary offers Load full article: its POST queues the article's page on the same enrichment queue, as a full article job, and the job extracts the page's article into `full_articles`, shared by every reader, which the article page shows in place of the feed's text; until then the page says it's being fetched and polls itself, like a clipping's.
+A web feed's article that looks like a summary offers Load full article: its POST queues the article's page on the same enrichment queue, as a full article job, and the job extracts the page's article into `full_articles`, shared by every reader, which the article page shows in place of the feed's text (unless it has little more than the feed's, `addsLittle`); until then the end of the text says it's being fetched and the page polls itself, like a clipping's.
 
 **Start at:** `articleLoadFullHandler` and `summaryOnly` in `internal/server/articles.go`, then `LoadFullArticle` and `FullArticle` in `internal/psql/articles.go` and `endEnrichJob` in `internal/psql/enrich.go`.
 

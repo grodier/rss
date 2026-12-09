@@ -83,6 +83,14 @@
     padding: 0.8125rem;
   }
 
+  /* Only Read on's site name gives way to a long name: the actions (Star's
+     and Save's forms, Share, Reply) and "Read on" keep their size. Without
+     this, Safari shrank the actions instead, to nothing or to a tiny icon. */
+  .reader .article-actions > :not(.read-on),
+  .read-on-verb {
+    flex: none;
+  }
+
   .reader .article-actions .star-burst {
     inset-block-start: 0.8125rem;
     inset-inline-start: 0.8125rem;

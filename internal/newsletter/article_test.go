@@ -189,3 +189,31 @@ func TestParseListName(t *testing.T) {
 		t.Errorf("ListName without a description = %q", got)
 	}
 }
+
+func TestPostURL(t *testing.T) {
+	tests := []struct{ link, want string }{
+		// Buttondown's, and untracked Ghost's and beehiiv's, are the post's.
+		{"https://buttondown.com/field/archive/issue-3/", "https://buttondown.com/field/archive/issue-3/"},
+		{"https://news.example.com/p/issue-42?utm_source=email", "https://news.example.com/p/issue-42?utm_source=email"},
+		{"https://news.example.com/p/a?utm_medium=newsletter&_bhlid=abc123", "https://news.example.com/p/a?utm_medium=newsletter"},
+		// Substack: a personal token and referral go, as does an open. link.
+		{"https://field.substack.com/p/notes?r=2ab&token=eyJ&utm_campaign=post", "https://field.substack.com/p/notes"},
+		{"https://open.substack.com/pub/Field/p/notes?r=2ab&utm_medium=email", "https://field.substack.com/p/notes"},
+		{"https://substack.com/app-link/post?publication_id=1&post_id=2&token=eyJ", ""},
+		{"https://open.substack.com/pub/field", ""},
+		// Mailchimp's archive, without the subscriber.
+		{"https://mailchi.mp/example/issue-7?e=4f2a", "https://mailchi.mp/example/issue-7"},
+		{"https://us1.campaign-archive.com/?u=1&id=2&e=4f2a", "https://us1.campaign-archive.com/?u=1&id=2"},
+		// Anywhere: a token goes, and the other parameters keep their order.
+		{"https://example.com/post?b=2&token=x&a=1", "https://example.com/post?b=2&a=1"},
+		// Tracking redirects name no post, and stay as they are.
+		{"https://news.example.com/r/7f3a?m=1b2c", "https://news.example.com/r/7f3a?m=1b2c"},
+		{"https://link.mail.beehiiv.com/ss/c/u001.xyz", "https://link.mail.beehiiv.com/ss/c/u001.xyz"},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := PostURL(tt.link); got != tt.want {
+			t.Errorf("PostURL(%q) = %q, want %q", tt.link, got, tt.want)
+		}
+	}
+}

@@ -77,6 +77,8 @@ func (s *Server) router() http.Handler {
 			r.Post("/feeds/{id}/subscribe", s.feedSubscribeHandler)
 			r.Post("/feeds/{id}/unsubscribe", s.feedUnsubscribeHandler)
 			r.Get("/feeds/{id}/unfollow", s.feedUnfollowHandler)
+			r.Post("/feeds/{id}/follow-instead", s.feedFollowInsteadHandler)
+			r.Post("/feeds/{id}/keep-emails", s.feedKeepEmailsHandler)
 			r.Get("/feeds/{id}/edit", s.subscriptionEditHandler)
 			r.Post("/feeds/{id}/edit", s.subscriptionEditPostHandler)
 			r.Get("/feeds", s.feedsHandler)

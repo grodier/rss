@@ -52,10 +52,11 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	// The header and "Read on" show the user's name for the feed, if they
 	// subscribe to it and have named it.
 	var name string
+	following := false
 	sub, err := s.services.SubscriptionService.Get(r.Context(), userID, feed.ID)
 	switch {
 	case err == nil:
-		name = sub.Title
+		name, following = sub.Title, true
 	case !errors.Is(err, rss.ErrNoRecord):
 		s.serverErrorHTML(w, r, err)
 		return
@@ -156,9 +157,13 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 		Saved             bool
 		Starred           bool
 		ReturnTo          string
-		// ShareURL is what Share shares, "" for no Share: never a
-		// newsletter's links, which can be personal.
+		// ShareURL is what Share shares, "" for no Share: a newsletter's
+		// only when a web feed has the same post (its links can be
+		// personal; articleRow.ShareURL).
 		ShareURL string
+		// FeedOffer is a newsletter's offer to follow the web feed with the
+		// same posts instead, at the end of the article; nil for none.
+		FeedOffer *feedOffer
 		// Reply is Reply by email's mailto: link, for a newsletter whose
 		// Reply-To parses; "" for none.
 		Reply string
@@ -207,6 +212,8 @@ func (s *Server) articleHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if feed.IsNewsletter() {
 		data.Reply = replyURL(feed.ReplyTo, article.DisplayTitle())
+		data.ShareURL = s.publicURLs(r, []string{article.CanonicalURL})[article.CanonicalURL]
+		data.FeedOffer = s.feedOfferFor(r, feed, name, following, r.URL.RequestURI())
 	} else {
 		data.ShareURL = article.CanonicalURL
 	}

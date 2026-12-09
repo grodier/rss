@@ -200,6 +200,9 @@ type ArticleStore interface {
 	// article's feed image, and queues its web page for enrichment.
 	// rss.ErrNoRecord if there's no such article.
 	ReportImageFailed(ctx context.Context, id string) error
+	// PublicCopies returns which of canonicalURLs a web feed's article has:
+	// a newsletter's article with one can be shared by that URL.
+	PublicCopies(ctx context.Context, canonicalURLs []string) (map[string]bool, error)
 	// LoadFullArticle queues the fetch of a web feed's article's page for
 	// its full text, unless it was got or given up on before.
 	// rss.ErrNoRecord if there's no such article.
@@ -230,6 +233,15 @@ type SubscriptionStore interface {
 	// Rename sets userID's name for feedID; "" uses the feed's own title.
 	// rss.ErrNoRecord if userID doesn't subscribe to feedID.
 	Rename(ctx context.Context, userID, feedID, title string) error
+	// FollowInstead follows the web feed userID's newsletter feed
+	// newsletterID is the same as, and unfollows the newsletter, in one
+	// transaction, returning the web feed. rss.ErrNoRecord when it isn't
+	// their newsletter or matched no web feed.
+	FollowInstead(ctx context.Context, userID, newsletterID string) (rss.Feed, error)
+	// KeepEmails dismisses the newsletter feed feedID's offer to follow its
+	// web feed instead, for good. rss.ErrNoRecord when it isn't userID's
+	// newsletter.
+	KeepEmails(ctx context.Context, userID, feedID string) error
 }
 
 // ReadStore records and reports which articles a user has read.

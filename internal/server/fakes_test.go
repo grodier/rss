@@ -371,6 +371,15 @@ type fakeArticleStore struct {
 	reportImageFn  func(ctx context.Context, id string) error
 	loadFullFn     func(ctx context.Context, id string) error
 	fullArticleFn  func(ctx context.Context, id string) (rss.FullArticle, error)
+	publicCopiesFn func(ctx context.Context, canonicalURLs []string) (map[string]bool, error)
+}
+
+// PublicCopies returns none when publicCopiesFn is nil.
+func (f *fakeArticleStore) PublicCopies(ctx context.Context, canonicalURLs []string) (map[string]bool, error) {
+	if f.publicCopiesFn == nil {
+		return map[string]bool{}, nil
+	}
+	return f.publicCopiesFn(ctx, canonicalURLs)
 }
 
 // GetVisible returns an article with just its ID when getVisibleFn is nil.
@@ -470,6 +479,16 @@ type fakeSubscriptionStore struct {
 	followingFn         func(ctx context.Context, userID string, limit int) (rss.Following, error)
 	getFn               func(ctx context.Context, userID, feedID string) (rss.Subscription, error)
 	renameFn            func(ctx context.Context, userID, feedID, title string) error
+	followInsteadFn     func(ctx context.Context, userID, newsletterID string) (rss.Feed, error)
+	keepEmailsFn        func(ctx context.Context, userID, feedID string) error
+}
+
+func (f *fakeSubscriptionStore) FollowInstead(ctx context.Context, userID, newsletterID string) (rss.Feed, error) {
+	return f.followInsteadFn(ctx, userID, newsletterID)
+}
+
+func (f *fakeSubscriptionStore) KeepEmails(ctx context.Context, userID, feedID string) error {
+	return f.keepEmailsFn(ctx, userID, feedID)
 }
 
 func (f *fakeSubscriptionStore) Subscribe(ctx context.Context, userID, feedID string) error {

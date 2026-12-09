@@ -26,7 +26,8 @@
 
 {{/* The Share button, rendered hidden: share.ts shows it and does the
      sharing, so it never appears without JavaScript. Only with a ShareURL:
-     an article's canonical URL, never a newsletter's (articleRow.ShareURL,
+     an article's canonical URL, and a newsletter's only when a web feed has
+     the same post, since its links can be personal (articleRow.ShareURL,
      and articleHandler's for the article page). */}}
 {{define "share-button"}}
 {{with .ShareURL}}<button class="share-button" type="button" aria-label="Share" title="Share" data-share-url="{{.}}" data-share-title="{{$.Article.DisplayTitle}}" hidden>{{template "icon-share"}}{{template "icon-check"}}<span class="copied-label" aria-hidden="true"></span></button>{{end}}

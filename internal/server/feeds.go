@@ -479,6 +479,7 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		s.serverErrorHTML(w, r, err)
 		return
 	}
+	s.fillPublicURLs(r, rows)
 	s.fillDebug(r, rows)
 	if before.IsZero() {
 		markFirstImageEager(rows)
@@ -522,6 +523,9 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 		FailingThreshold int
 		Flash            string
 		Debug            []debugField
+		// FeedOffer is a newsletter's offer to follow the web feed with the
+		// same posts instead, above its posts; nil for none.
+		FeedOffer *feedOffer
 	}{
 		Nav:    s.nav(r, ""),
 		Feed:   feed,
@@ -541,6 +545,9 @@ func (s *Server) feedHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if !feed.IsOwned() { // its internal site has no icon to look up
 		data.Icons = s.pageIcons(r, []string{site.ID})
+	}
+	if before.IsZero() {
+		data.FeedOffer = s.feedOfferFor(r, feed, sub.Title, subscribed, "/feeds/"+feed.ID)
 	}
 
 	if err := s.renderHTML(w, http.StatusOK, "feed.html", data); err != nil {

@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +34,67 @@ func ViewOnlineURL(e rss.Email) string {
 		}
 	}
 	return ""
+}
+
+// PostURL returns the URL of the public post a view-online link leads to,
+// as far as the link itself says, for matching the issue with a web feed's
+// copy of the post (its canonical URL): the link is never requested, since a
+// platform's redirect records the click as the reader's. It's "" for a link
+// that names no post without being followed. What it knows of platforms'
+// links, from their documentation and others' reports of their emails:
+//   - Substack: open.substack.com/pub/<pub>/p/<slug> is <pub>.substack.com's
+//     post, a Substack host's query (a personal token=, a referral r=) is
+//     dropped, and an app link (substack.com/app-link/…) names no post.
+//   - Mailchimp: the archive page's personal e= is dropped (the page is
+//     Mailchimp's, so it matches no publisher's post, but it's shared by
+//     every reader who got the campaign).
+//   - beehiiv: its link id _bhlid is dropped; a link through its click
+//     tracking (link.mail.beehiiv.com) is kept, and matches nothing.
+//   - Anywhere: a personal token= is dropped.
+//
+// Ghost's tracked links (<site>/r/<id>?m=<member>) name no post either, but
+// are kept: each is the issue's own, so they never make copies.
+func PostURL(link string) string {
+	u, err := url.Parse(link)
+	if err != nil || u.Host == "" {
+		return link
+	}
+	host := strings.ToLower(u.Hostname())
+	drop := []string{"token", "_bhlid"}
+	switch {
+	case host == "open.substack.com":
+		// /pub/<pub>/p/<slug>
+		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		if len(parts) != 4 || parts[0] != "pub" || parts[2] != "p" || parts[1] == "" || parts[3] == "" {
+			return ""
+		}
+		return "https://" + strings.ToLower(parts[1]) + ".substack.com/p/" + parts[3]
+	case host == "substack.com" && strings.HasPrefix(u.Path, "/app-link/"):
+		return ""
+	case host == "substack.com" || strings.HasSuffix(host, ".substack.com"):
+		u.RawQuery = ""
+	case host == "mailchi.mp" || strings.HasSuffix(host, ".campaign-archive.com"):
+		drop = append(drop, "e")
+	}
+	u.RawQuery = dropParams(u.RawQuery, drop)
+	u.ForceQuery = false
+	return u.String()
+}
+
+// dropParams removes the parameters named names from a raw query, leaving
+// the others byte for byte and in order, as ingest.CanonicalURL does.
+func dropParams(rawQuery string, names []string) string {
+	if rawQuery == "" {
+		return ""
+	}
+	var kept []string
+	for _, p := range strings.Split(rawQuery, "&") {
+		name, _, _ := strings.Cut(p, "=")
+		if !slices.Contains(names, name) {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, "&")
 }
 
 // FirstImage returns the email's first real image: the first <img> with an
@@ -128,7 +191,9 @@ func firstParagraph(body string) string {
 
 // article returns the article an email becomes, received at receivedAt:
 // titled with its Subject, its HTML as content, its view-online link as its
-// URL (canonicalized, so a feed's copy of the same post is recognized), its
+// URL, and as its canonical URL the post's own address as far as the link
+// says (PostURL, canonicalized), so a feed's copy of the same post is
+// recognized; its
 // first real image and an excerpt, published and placed at the time
 // received. Its external ID is the Message-ID, else a hash of what the email
 // says, so a replay adds nothing.
@@ -137,7 +202,7 @@ func article(e rss.Email, receivedAt time.Time) rss.Article {
 	return rss.Article{
 		ExternalID:   externalID(e),
 		URL:          view,
-		CanonicalURL: ingest.CanonicalURL(view),
+		CanonicalURL: ingest.CanonicalURL(PostURL(view)),
 		ImageURL:     FirstImage(e),
 		Title:        e.Subject,
 		Content:      e.HTML,

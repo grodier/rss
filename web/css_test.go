@@ -2,10 +2,13 @@ package web
 
 import (
 	"io/fs"
+	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -69,6 +72,89 @@ func TestDarkThemeTokens(t *testing.T) {
 	}
 	if !slices.Equal(light, dark) {
 		t.Errorf("light and dark define different color tokens:\nlight: %q\ndark:  %q", light, dark)
+	}
+}
+
+// tokenColors returns the hex color tokens in decls, by name.
+func tokenColors(decls []string) map[string]string {
+	colors := map[string]string{}
+	for _, d := range decls {
+		name, value, ok := strings.Cut(d, ":")
+		if value = strings.TrimSpace(value); ok && strings.HasPrefix(value, "#") {
+			colors[strings.TrimSpace(name)] = value
+		}
+	}
+	return colors
+}
+
+// luminance is a #rgb or #rrggbb color's relative luminance, as WCAG
+// defines it.
+func luminance(t *testing.T, hex string) float64 {
+	t.Helper()
+	h := strings.TrimPrefix(hex, "#")
+	if len(h) == 3 {
+		h = string([]byte{h[0], h[0], h[1], h[1], h[2], h[2]})
+	}
+	n, err := strconv.ParseUint(h, 16, 32)
+	if len(h) != 6 || err != nil {
+		t.Fatalf("%q isn't a #rgb or #rrggbb color", hex)
+	}
+	var l float64
+	for i, weight := range []float64{0.2126, 0.7152, 0.0722} {
+		c := float64(n>>(16-8*i)&0xff) / 255
+		if c <= 0.04045 {
+			c /= 12.92
+		} else {
+			c = math.Pow((c+0.055)/1.055, 2.4)
+		}
+		l += weight * c
+	}
+	return l
+}
+
+func contrast(t *testing.T, a, b string) float64 {
+	la, lb := luminance(t, a), luminance(t, b)
+	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+}
+
+// Text passes WCAG AA (4.5:1) on every background it sits on, in both
+// themes, and a form field's or outline button's edge passes WCAG's 3:1 for
+// a control's boundary.
+func TestTokenContrast(t *testing.T) {
+	b, err := os.ReadFile("shared/styles/tokens.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	light := tokenColors(cssBlock(t, css, ":root"))
+	dark := maps.Clone(light)
+	maps.Copy(dark, tokenColors(cssBlock(t, css, `:root[data-theme="dark"]`)))
+
+	// The column, the page around it and a read card's tint.
+	backgrounds := []string{"--bg", "--bg-page", "--read-bg"}
+	checks := []struct {
+		fg, bg []string
+		min    float64
+	}{
+		{[]string{"--text", "--text-2", "--text-3", "--accent", "--brand-strong", "--danger"}, backgrounds, 4.5},
+		{[]string{"--border-strong"}, backgrounds, 3},
+		{[]string{"--on-danger-bg"}, []string{"--danger-bg"}, 4.5},
+		// Filled buttons: the primary's and Delete's text is the background.
+		{[]string{"--bg"}, []string{"--text", "--danger"}, 4.5},
+	}
+	for theme, colors := range map[string]map[string]string{"light": light, "dark": dark} {
+		for _, c := range checks {
+			for _, fg := range c.fg {
+				for _, bg := range c.bg {
+					if colors[fg] == "" || colors[bg] == "" {
+						t.Fatalf("%s: no hex value for %s or %s", theme, fg, bg)
+					}
+					if r := contrast(t, colors[fg], colors[bg]); r < c.min {
+						t.Errorf("%s: %s on %s is %.2f:1, under %.1f:1; darken or lighten %s in tokens.css", theme, fg, bg, r, c.min, fg)
+					}
+				}
+			}
+		}
 	}
 }
 

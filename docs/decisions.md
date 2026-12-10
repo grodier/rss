@@ -167,7 +167,7 @@ Planned in #583, from the owner's list and must-haves; the issues are on the [Ad
   Rejected: top tabs on every width, which ten sections would make wrap or scroll, and the reader's `.shell`, a reading column too narrow for tables.
 - **It looks like the reader, marked as the admin** (#562): the reader's tokens and fonts, a tinted sidebar, and an "Admin" mark beside the logo, so it's never mistaken for the reader; it follows the system's theme, as it has no settings.
 - **Dense tables** (#562): smaller type and tighter rows than the reader's lists, since it's a working tool; on a phone a wide table scrolls in its own frame, not the page.
-  Figures are stat rows separated by dividers, not cards, as in the reader ("Design").
+  Figures are stat rows separated by dividers, not cards, as in the reader.
 - **The Overview's look** (#575, approved at its design checkpoint, PR #612): a section per group, in the order People, Content, then Queues (#610) and Jobs (#611), with the build as a line under the page head.
   People and Content are stat rows: each figure a label, a number and a short second line ("of 182", "104 in 30 days"), "about" in the label of an estimated count, and, where a page exists, the label in the accent color and the whole figure its link.
   It reuses #562's stat rows, and each number reads on its own at a glance, which is what the page is for.
@@ -850,7 +850,7 @@ Planned in #163 (issues #147–#162).
   No unread counts, badges, "N new" indicators, "mark all read", or manual mark read/unread.
   No unread filter for now.
 - **Hovering a card never looks like reading it** (#421): in the Cards layout hover never tints a card, on unread or read cards, in any theme, so the quiet read marker, a tint there, stays unambiguous.
-  The Headlines layout (#680) marks read without a tint (a dimmed headline, kicker and picture), so there the hover is a tint; see "Design".
+  The Headlines layout (#680) marks read without a tint (a dimmed headline, kicker and picture), so there the hover is a tint.
   Instead the border firms up and the title takes the link color (`--accent`), the opposite of a read card's dimmed title, so a read card being reconsidered gets the same clear feedback as an unread one.
   Rejected: the border alone (too faint for a card that is all link), an underlined title (heavy on two-line Bricolage headlines) and a shadow (unused elsewhere, and invisible in dark).
   Hover styles apply only under `(hover: hover)`, so a tap on a phone doesn't leave a card looking hovered.
@@ -912,7 +912,7 @@ Planned in #163 (issues #147–#162).
   The exact word match stays as the final check, so results don't change.
 - **Rows are divided sections with a preview card**, one design for the timeline and feed pages: the feed's avatar and name with the time, then a card with the optional image, title and two-line excerpt.
   The whole card links to the in-app article page.
-  Since #680 this is the Cards layout, one of two, and the link to the original is under the card, not in it (the authors are in the kicker, #688); see "Article rows have two layouts" under "Design".
+  Since #680 this is the Cards layout, one of two, and the link to the original is under the card, not in it (the authors are in the kicker, #688); see [ADR 1](knowledge/adr/0001-two-article-row-layouts.md).
   Feed pages leave out the avatar and name.
   Untitled articles use the start of the excerpt.
   (#181) The image, title and excerpt are the feed's, else the article page's (see "Enrichment", #307); the feed's own values always win.
@@ -944,7 +944,6 @@ Planned in #163 (issues #147–#162).
     Nothing is fetched from X either: its API is paid, and the endpoint some readers scrape is undocumented and against its terms.
     The link is built from the validated handle and ID, which drops X's `ref_src` tracking; the time comes from the ID (X's IDs have encoded it since November 2010), so even a link-only embed has one; a picture link (`pic.twitter.com/…`) is dropped from the text and changes the card's link to "See the full post on X".
     Markup that isn't recognized stays a plain blockquote, never dropped.
-    How the card looks is under "Design".
   - Posts embedded from Bluesky become the same card (#699), from the blockquote `embed.bsky.app` writes and its iframes, on the same terms: nothing loads from Bluesky, and the link is built from the post's validated DID (or handle) and record key.
     The time comes from the record key when it's a TID, as Bluesky's app makes every post's; otherwise the date as published.
     Bluesky's markup writes "[image or embed]" for a picture, a video, a link card or a quoted post alike, so it changes the link to "See the full post on Bluesky" and is never "Watch on".
@@ -964,13 +963,13 @@ Planned in #163 (issues #147–#162).
 - **The contents list is a rail beside the column, from 80rem only** (the owner's pick at #723's design checkpoint, over a closed `Contents` disclosure above the text and an open list there): in view while reading a long piece, where jumping is most useful, in the shell's otherwise empty right-hand track.
   Narrower screens get none, rather than the disclosure as a second placement; it's in backlog.md if it's missed.
   It's quiet at rest, in `--text-3`, so it competes with the text as little as a standing list can, and hiding it is for later (a setting, or a zen mode, both in backlog.md).
-- **The rail marks the section being read** (#723; this reverses the plan's "no current section", which compared it to the progress bar rejected in "Motion and feedback"): beside the text, a list that doesn't say where you are is half as useful, and the mark is a color and a sunrise edge, like the nav's current section, that changes without moving.
+- **The rail marks the section being read** (#723; this reverses the plan's "no current section", which compared it to a reading-progress bar): beside the text, a list that doesn't say where you are is half as useful, and the mark is a color and a sunrise edge, like the nav's current section, that changes without moving.
   It isn't bolded, unlike the nav's (#919): a bolder title is wider, so one that just fit on a line wrapped onto the next and moved the list, which flickered while scrolling; in forced colors, which drop the color and draw every link's edge, it's underlined, with a `Highlight` edge.
   Only the current section's `<h3>`s show, so the rail stays short; reaching an `<h3>` elsewhere takes its section first, as on docs sites.
   A section is being read once its heading passes 30% of the way down the screen; right after following a link to a heading, that heading's, even when a short first subsection below it has passed the line too; and at the end of the page, the last one on screen.
   When an `<h3>` is being read, its `<h2>` firms up too, so its section shows.
   Without JavaScript the rail shows every `<h3>` and marks none.
-- **Not taken from obsidian-clipper's reader** (#718): blending images into the page (`mix-blend-mode: multiply` in Light), since Light's `--bg` is nearly white so it would change almost nothing, and images in Dark stay as they are (#413, under "Design"); and its theme presets, custom CSS and font detection, which aren't this product.
+- **Not taken from obsidian-clipper's reader** (#718): blending images into the page (`mix-blend-mode: multiply` in Light), since Light's `--bg` is nearly white so it would change almost nothing, and images in Dark stay as they are (#413); and its theme presets, custom CSS and font detection, which aren't this product.
 - **Reading preferences** (text size, serif or sans, line width) **wait for themes**; the article page gets better defaults first: wide tables scroll inside the column, styled code, lists and rules (#295).
 - **Audio and video are measured before they're built** (#297): only the media type of an item's first audio or video enclosure is stored, so the owner can see how common they are, alongside queries over stored HTML for embeds.
   No player yet.
@@ -1025,7 +1024,7 @@ Planned in #309 (issues #299–#301).
   Since #775 the button shows the press before the `204` arrives, but only a `204` confirms it (below).
   Before this, both a success and the redirect to the login page after a session ended came back to `fetch` as the same opaque redirect, so Save looked done when nothing was saved.
   A browser that doesn't send `Sec-Fetch-Mode` gets the `303` and falls back to a reload: slower, but right.
-- **Save and Star answer the press before the server does** (#775, planned in Roadmap 2's wave 18 and approved at its design checkpoint; the look is under "Starring and saving" in "Motion and feedback"): they're the app's most frequent writes, and both routes are idempotent, so the button can show the result at once and put itself back on the rare failure.
+- **Save and Star answer the press before the server does** (#775, planned in Roadmap 2's wave 18 and approved at its design checkpoint): they're the app's most frequent writes, and both routes are idempotent, so the button can show the result at once and put itself back on the rare failure.
   The `204` contract above stays: on anything else the button returns to the last state a `204` confirmed, and the form for the state the reader wanted is submitted normally.
   One request at a time per button, and the last press wins: when a request finishes and the reader now wants the other state, the script sends that one, so the server sees a button's requests in order.
   The one exception is the page being hidden: a press still waiting behind a running request is sent at once (`keepalive`, like the running one) on `pagehide` or `visibilitychange`, since a phone may discard a hidden tab without a `pagehide` and the page may not be there to send it later.
@@ -1231,7 +1230,7 @@ The batch's schema, with #342's subscription names, lands in one change (#348).
   It replaced a small "Start from" line above the form, so the form with every option was where everyone started; the list also says what timelines can be made of.
   Without tags, Feeds with a tag leads to Tags, to make one first.
 - **An empty quiet-feeds timeline says what will show up** (#482): "When a feed you follow posts at most 2 times a week, its articles show up here, so busy feeds never bury them.", since a new account's Quiet posters is empty until it follows quiet feeds, and "Nothing in this timeline yet." read as broken.
-  Since #757 it's the line under the lead "No quiet posts here yet.", in the empty state every page uses (see "Design"): "No quiet feeds yet." would be false for a quiet timeline that also filters by words or tags.
+  Since #757 it's the line under the lead "No quiet posts here yet.", in the empty state every page uses: "No quiet feeds yet." would be false for a quiet timeline that also filters by words or tags.
 - **Quiet posters use the feed's 30-day average**, stored as `feeds.posts_per_week` on every save and 304, and shown on My feeds and feed pages ("About 3 posts a week") to help pick N. One whole-number field for now; richer frequency rules are a backlog item.
   The average is over the time the feed's articles cover, up to 30 days and never less than 7: a feed we've just found only has its current file, so dividing by 30 days made a busy new feed look quiet.
   The 7-day minimum keeps a weekly feed whose file holds only its latest post from counting as 7 a week (as a 1-day minimum would); the cost is that a busy feed whose file holds few items is understated in its first week.
@@ -1346,334 +1345,6 @@ Planned in #309 (issues #298, #306, #307).
   Valid UTF-8 wins over a `<meta>` because a mislabeled page is more common than a legacy one whose text happens to be valid UTF-8.
   The extractor reads the same decoded body, not its library's own guess at the encoding, so the title and the text agree.
 
-## Design
-
-A modern, minimal look modelled on social timelines, from the redesign in #181, moved toward a newspaper's in #680, since beside Bluesky the app looked like it.
-
-- **Article rows have two layouts, Headlines (the default) and Cards, chosen in Settings → Reading** (#680, the owner's pick of three options after three rounds).
-  Headlines: the feed's avatar and name as a kicker with the time, then a large headline across the row and the excerpt with the picture beside it (#695), and no frame; below 34rem (phones) the picture goes full width between the headline and the excerpt (#687).
-  Cards: the layout from #181, the feed's avatar in a column of its own and a framed preview card under its name.
-  Headlines is the default because the avatar column and the framed card were what made a row read as a social post, on phones above all, where every app has the same bars and the row is what's left; it also shows about twice the articles per desktop screen.
-  Cards stays, as a setting, because a framed card reads as one thing to press without hovering, and gives pictures more room; it isn't a compatibility path, and both are designed for.
-  Every change to article rows is designed, built and screenshotted in both.
-  Rejected for Headlines: a thumbnail beside the headline on phones too (denser, but cramped), a frame around each article (clearest to press, but on a phone it was the card again), serif headlines (further from the app's own voice), and a masthead across the top in place of the rail (nothing on phones, and two sticky bars cost height).
-- **In Headlines the picture is a social card's shape** (#687, the owner's pick from mockups in the review #685 tracks): 1.91:1 at 12rem, where it was 3:2 at 10.5rem, and a 24px headline, where it was 22px.
-  Most articles' pictures are Open Graph cards (1200 × 630), which a 3:2 box cropped by about 10% a side, cutting the text many of them carry; the new box is about the same area.
-  Two lines beside the picture showed no more of the excerpt than a phone does; #687 added a third, and #695 took it to five.
-  The picture sits beside the text from 34rem, not 43rem, at a share of the card's width, so small tablets and split screens don't get a full-width picture that swamps a short excerpt; phones keep theirs, and their two lines.
-  Rejected: letterboxing (bands around social cards and squares), the new shape at the old width (a smaller picture), a wider picture with two lines (the text narrowed until desktop showed what a phone does), and text running around the picture (whole excerpts, but taller, uneven rows that can't be clamped with an ellipsis).
-- **In Headlines the headline runs across the row, and the excerpt sits beside a larger picture under it** (#695, the owner's pick of three sizes at its checkpoint): from 34rem the picture is 16rem (17rem in the wider column), up to 42% of the card's width, beside five lines of excerpt, where the headline and excerpt shared a line with a 12rem picture and three lines.
-  Beside the picture a headline took two lines and pushed the excerpt down; across the row it mostly takes one, like a front page's over its columns, which pays for most of the larger picture's height.
-  This reverses #685's finding that the picture should sit level with the headline to show they open together: the whole card still opens the article, and the headline now leads the row.
-  With no excerpt, the picture goes back beside the headline rather than under an empty column; with no picture, the excerpt takes the line.
-  An excerpt shorter than the picture leaves space beside it, as one shorter than headline and excerpt did before; the larger picture makes it more common.
-  Rejected: a 19rem picture with six lines (the picture leads, but rows about 20% taller, and Headlines drifts toward Cards, which already gives pictures room), and an 18rem 3:2 picture with seven lines (whole excerpts, but rows about 35% taller, wide gaps beside short excerpts, and social cards cropped again).
-- **A post, which its feed gave no title (Mastodon, Bluesky), reads as a post: its text is its row's main content, with no headline** (#859, the owner's pick of three options at its checkpoint): before, it showed its opening twice, cut short as a bold headline and again as the excerpt.
-  "No title" means the feed gave none (`Article.Untitled`), whatever enrichment found: a social post's page title is its author and text, not a title.
-  The text is at reading size in the text color, up to six lines (five in Cards), and is the link that opens the post; its picture sits beside it from 34rem and under it on phones, as on the platforms, and Cards keeps its picture above.
-  A visually hidden "Post by {feed}" heading keeps every row in the headings list, so heading navigation still reaches each one; on the article page a hidden `<h1>` and the `<title>` say the same, so the body's first line isn't shown twice.
-  A post with no text keeps the fallback headline (`DisplayTitle`).
-  Lists of links name a post by the start of its text (`ListTitle`), not its page title, and never repeat it as an excerpt; Share keeps the page title, which names the author for whoever receives it.
-  Rejected: the first sentence as the headline and the rest as the excerpt (keeps every row headline-led, but first sentences are often fragments or run on, and it makes up a title the author never wrote), and the headline without the repeated excerpt (the smallest change, but a bold cut-off sentence still reads as a broken headline, and drops the rest of the post).
-- **The reading column is 44rem on screens 80rem (1280px) and wider, and 40rem below** (#689, the owner's pick at its checkpoint, from the review #685 tracks): on a large screen the extra space sat beside the column.
-  It widens on every page that has the rail, so the rail never moves between pages; in Headlines the extra width goes to the picture (13.5rem, then 17rem in #695), and the excerpt keeps its lines.
-  On the article page the text grows from 20px to 22px there, which keeps lines at about 73 characters, as in the narrower column; uncapped they ran to about 84.
-  Rejected: capping the article text at today's width (a gap beside it), wider even margins on the article page and a 42rem column (both about 80 characters, giving back most of the width).
-  The privacy policy and terms keep 40rem: they have no rail to line up with.
-- **Only the card opens the article, and nothing else pressable is inside it** (#680, the owner): the link to the original, Follow and Star, Share and Save are on a line under it, in both layouts, so a press never has two candidates; the authors are in the kicker above it (#688).
-  Before, the link to the original sat inside the card, raised above the card's link.
-  In Headlines the frameless card shows itself by tinting when hovered or pressed; on a phone at rest nothing outlines it, which the owner accepted over a frame.
-- **Corners are barely rounded and buttons are soft rectangles** (#680): 6 px on frames, pictures and controls and 4 px on small things, where cards had 16 px and buttons were pills.
-  Rounded pills and big radii were part of the social look; older entries here that say "pill" mean the same controls in their new shape.
-  The current section in the rail has a sunrise-colored edge, and the timeline tabs are set in the display face with a thicker sunrise underline.
-  The admin keeps its rounder shape: its design was approved on its own (#562).
-- **Light is Paper: the page, the borders and the tints warmed, with the column nearly white on a page a shade darker** (#680 added Paper as a fourth theme; the owner made it the light theme after Dark became Graphite).
-  So the themes are a pair, Paper by day and Graphite by night, and System picks between them; a white Light theme beside it was one more look every page had to be checked in.
-  A first version with a stronger paper tone read as muddy (#680).
-  Feed names in the Headlines kicker are in the text color, not the sunrise: a colored label on every row was part of the muddiness.
-- **In Headlines the feed's name is set as a name, and on phones it sits over the time** (#681, the owner's pick of three options after using #680): the avatar at 28 px beside the name in sentence case, bold, at body size, on one line with the time; on phones a 36 px avatar with the name over the time.
-  #680's kicker, a 20 px icon and the name in small capitals, made the feed too faint, on phones above all, where who published a thing is half of what a reader scans for.
-  A phone's line can't hold a name at this size beside the full date, so there it stacks rather than cutting names; on wide screens there's room, and one line keeps the row compact, cutting only a very long name.
-  Rejected: the same small capitals a size up (still faint, and cut names on phones) and the stacked form everywhere (about 18 px more per row on desktop, for nothing it needed).
-
-- **One centered column, nav on the left.** A rail with icons and labels on wide screens, icons only on medium ones, and a top bar (logo, logout) with a bottom tab bar on phones.
-  CSS only; no JavaScript.
-- **320 px is the narrowest width we support:** no page scrolls sideways at 320 px or wider (#431).
-  A followed feed page shows Edit and a pressed "Following" (#752; the red Unfollow it replaced had stood for a "Following" chip, which pushed the row off narrow phones); wrapping the buttons beside the avatar looked ragged, and moving them under the heading pushed the feed's facts down.
-- **Lists are sections separated by dividers, not boxes.** A card is only for a preview of something elsewhere: an article now, Open Graph data later.
-- **Posts from other networks are a card in the shape of the network's own embed** (#698, the owner's pick at its checkpoint, over four rounds), and Bluesky's (#699) and any later network's follow it:
-  - A framed card (`--border`, `--radius`, like the Cards layout's) at most 34rem wide, about X's own embed's 550px, centered in the column; full width on phones.
-    At the column's full width it read as a framed section, not a card.
-  - The author's name over their handle, and the network's logo at the top right, with its "on X" text kept for screen readers; the text in the interface's face, not the article's serif, so it can't pass for the author's own words.
-    When the embed names no author (an iframe, a link-only embed with an unknown handle), the header reads "A post on X" beside the logo, rather than leaving the logo alone (#699).
-    A handle wraps only before a dot, like a web address, since Bluesky's are domain names that can be wider than a phone's card (#699).
-  - Under a rule, the time in the app's own format (`local-times.ts`), and one link to the post, whose words say what the card leaves out: "Read on X ↗", "Watch on X ↗" for a video, "See the full post on X ↗" when the embed left out a picture, video or other attachment, after "Read on <site> ↗" on the article page.
-  - Only what the embed's markup holds: no made-up avatar (a letter avatar is the app's own, and isn't what's on X), no box standing in for a picture we can't show, and no counts.
-  - The logo is a file the stylesheet uses as a mask in the text color, not inline SVG or a `data:` URL, which the CSP blocks (see "Frontend assets"); X's and Bluesky's are the app's only third-party logos, as video previews name their site in words.
-  - Rejected: an attributed pull quote in the article's own blockquote style (it looked like the author's own quote, the problem being fixed), click-to-load of X's own embed (it lets X track the reader once clicked, needs a frame host in the CSP and a script, and X's hosts couldn't be tested), a letter avatar and a picture placeholder (above), the card at the column's start (a ragged gap beside it) and a tinted panel without a border (it read as an aside, and nearly vanished in Dark).
-- **Avatars are letters on a tint chosen by site** (`avatarTone`), so a site's feeds share a color, for sites without a usable icon (below).
-- **A newsletter's avatar takes its tint from the feed, not the site** (#832): every newsletter belongs to the one internal site, so by site they would all share one color.
-- **Site icons replace the letter where a site has a usable one** (planned in #309, issues #304, #305):
-  - We keep our own copy and serve it from `/sites/{id}/icon?v={hash}`, rather than loading it from the publisher: publishers don't see who's reading, hotlink blocking doesn't break it, and we have to download it anyway to know its real size.
-  - Only PNG, JPEG, GIF and ICO up to 256 KiB, served with a sandboxing CSP and `nosniff`.
-    Never SVG, which could run script from our origin; no WebP for now (its size needs `golang.org/x/image`).
-  - At least 32 px on the shorter side and roughly square, else the letter stays: a 16 px favicon stretched to 40 px looks worse than the letter.
-    Generated avatars for those sites are a backlog item.
-  - Checked by their own runner soon after a site is created, then about every 30 days for sites with subscribers, with a conditional request so an unchanged icon costs almost nothing.
-    A failed check keeps the current icon; it's removed only when the site's page loads and none of its icons is usable.
-  - Site and feed avatars become rounded squares, icon or letter, since most icons are designed as squares.
-    The user's own avatar stays a circle: people are circles, sites squares.
-- **Colors are custom properties on `:root` in `main.css`, so a theme redefines them in one place.**
-  Icons are inline SVG partials (`templates/partials/icons.html`), not an icon font or library.
-- **A dark theme follows the system, with a choice of System, Light or Dark in Settings** (#413).
-  The dark palette keeps the light one's colors where they mean something: its sky for links and a lighter tomato (`--brand-strong`), with text at 7:1 or more; its greys are Graphite (below).
-  The values live in one block per theme (repeated once for the media query and once for the explicit choice), so another theme is one more block.
-- **Dark is Graphite: near-neutral greys with a hint of the logo's ink, and the column a shade lighter than the page, as in Paper** (the owner's pick of three options, after #413's navy).
-  #413's dark used the ink, darkened, for the page and the column alike, which looked right on phones but was a wall of navy on desktop; the column now sits on a page about 1.1:1 darker, a little more than Paper's step since the eye sees steps less well in the dark, and phones, where the column fills the screen, only lose the navy.
-  Rejected: keeping the navy and only darkening the page (the smallest change, still navy) and a warm charcoal as Paper's night side (read as brown).
-  Graphite was also picked as the dark half of the Paper and Graphite pair, which the themes became next.
-- **Dark keeps the light theme's color where color means something, and stays calm everywhere else** (#413).
-  Avatars are mid-tone colored tiles with near-white letters, the dark counterpart of light's pastel tiles; the error, flash and debug boxes are mid-tone tints with light text (`--on-danger-bg` for errors); the sky accent is saturated.
-  The page, cards, text and images stay low-chroma, since saturated large areas glare at night.
-  A first version mixed the tints almost into the background and read as dull next to light.
-  Logged-out and error pages always follow the system, since they don't know the user, and the installed app's splash stays light, since the manifest can't vary.
-  The browser bar (`theme-color`) follows the user's choice on logged-in pages, so a dark page doesn't sit under a white bar; the issue had accepted the system's, but the page knows the choice, so it costs one argument per page.
-- **Read cards stay quieter than unread ones in both themes** (#413): they have their own tint (`--read-bg`), a warm tint in light and darker than the page in dark, since the lighter `--surface` would make read cards stand out at night.
-  That is the Cards layout; in Headlines a read row dims its headline, kicker and picture instead (#680), having no card to tint.
-- **The danger color is lighter in dark** (#413), so error text stays readable, and the Delete button's text is the dark background, at about 8:1.
-- **Reading text is a little heavier in dark** (#413): Newsreader at weight 440 rather than 400, since light text on dark reads thinner.
-  Pure white text is avoided, since it glares.
-- **The logo is one drawing in both themes:** its ink ground has a ring in the link blue, which closes the circle on the dark background and all but disappears against the ink on white and on tomato.
-  A second drawing for dark (a paper-colored or blue ground), a blue ground in both themes, a drop shadow and a glow were the alternatives; the owner preferred ink on white and tomato, and one file serves the rail, the favicon and the install icon.
-  Site icons keep a light tile in dark, softened to the text color, since many are drawn for white.
-- **Images in articles are left as they are in dark** (#413), even transparent diagrams and logos with black text, since a white tile behind every image looks worse for the common case; revisit if testers report them.
-- **The app is called Paper Round** (paperround.app, #408, #409), written as two capitalised words wherever users see it: page titles, the nav, emails, the OPML export, the shared feeds' generator and the fetcher's User-Agent.
-  The repository, Go module, `rss` package and `RSS_` variables keep their names, since nobody outside the code sees them.
-- **Discover lists its catalog as sections of feed rows, each with a "Latest posts" peek** (#633, option (a) of three at its design checkpoint): a row shows the site and its host, the feed's own title when it isn't just the site's name, "About N posts a week · Latest post 2 days ago", and a `<details>` with its 3 newest titles, then Follow.
-  Section chips at the top scroll sideways on phones rather than wrapping; each section is a `list-head` and rows, like My feeds; three feeds a section.
-  The meta line wraps between its parts, never inside one.
-  A row's host never breaks inside itself (#758, the preferred option of three, picked by the owner without a checkpoint): below 34rem it has a line of its own under the name, as on a site's page, cut with an ellipsis when it's wider than the column (the full host is its `title`), and from 34rem it stays beside the name and moves whole to the next line when it doesn't fit.
-  Rejected: only keeping it whole, wherever it lands (ragged rows on phones, some hosts beside the name and some under it), and breaking only after dots and slashes, as Bluesky handles do ("backyard-astronomy." / "net" reads little better than breaking at the hyphen).
-  Search rows and suggestions already keep their host whole: it's one of the facts on a single line that ends in an ellipsis.
-  Follow is a primary pill until pressed, then a quiet "✓ Following" linking to the feed (#752), and its accessible name includes the feed's title, so a site's two catalog feeds aren't both "Follow Bitwise".
-  Rejected: the newest title inline in place of the peek (one post stands for the whole feed, each row is a line taller, and article text in Discover's lists reads as a second Home), and a two-column grid on wide screens (the reading column is about 600 px even at 1280, so tiles broke hosts mid-word and left holes, for a second layout to maintain).
-- **Discover offers import in a bordered card above the section chips** (#636, option (a) of three at its design checkpoint): a heading, a line of copy and a primary Import pill, or, while an import runs, its progress with a bar and a Details link, in the same frame.
-  It's the one exception to "not boxes" on Discover, outlined (`--border`, `--radius-sm`) with no fill, since it's a call to action for switchers, like the email notice, not a list item; the end-of-page line is quiet centered text.
-  Rejected: a row like a site row with an upload icon (reads as one more catalog row, with no clear button) and a line under the search box (the same size as the end line, easy to miss, and no room for the progress bar).
-- **A Discover section's page has two tabs, Feeds and Recent posts** (#634, option (a) of three at its design checkpoint), each its own page, in the timeline tabs' style, under a head with "Discover" as a small link above the section's name; each section on Discover links to it as "All N ›", N counting every catalog feed in the section, followed or not, so it matches the Feeds tab.
-  Feeds reuses Discover's rows, with a quiet "✓ Following" linking to the feed where Follow would be; Recent posts are article rows naming the feed as Follow does (site and feed title), with an outlined Follow before Star, Share and Save, since a filled pill on every row of an unfollowed feed outshouts the posts.
-  The small "Discover" link is the only way up: no breadcrumb trail, since there's one level, and a back link is ruled out below.
-- **A site's page lists its feeds compactly above its recent posts** (#635, option (f) at its design checkpoint, after three rounds), since readers often come to a site to pick a feed to follow and also choose by reading: on a phone the choice and the first post share the first screen.
-  Each feed is a short row without an avatar (the site's is in the head): its name without the site's ("The Daily Ledger – Opinion" reads "Opinion"; Follow's accessible name keeps it), "{Section} · About N posts a week · Latest post {when}", the section in the accent color and linking to its page so the feed Discover picked stands out, and Follow, or a pressed "Following" that unfollows, since this page is where a site's feeds are managed (asking first when that would lose a name or tags, #752).
-  The list shows 4 feeds, Discover's first, then the most recently posting, with the rest behind "Show N more feeds", so a site with many feeds keeps its posts in view.
-  A site with one feed has Follow and its facts in the site's head instead of a list, laid out as a feed's page's head: with nothing to choose between, following it can't pick the wrong feed (the concern that dropped "Follow the site", #629).
-  Posts have neither Follow (the list holds it) nor an avatar, and name their feed only when they come from more than one; when they're from Discover's feeds only, a line says so, so the other feeds' missing posts aren't a mystery.
-  "Check for new feeds" is a quiet line at the page's foot, a `.link-button` in a sentence, with when the feeds were last checked, as the rarest action on the page.
-  Rejected: posts first with the feeds below them (the choice is below the fold on phones), feeds with their latest post first (the writing is below the fold), a tab per feed (one feed's facts at a time, and messy), Recent posts and Feeds tabs as on a section's page (choosing a feed takes a tap first, and posts can't show a feed's rate or section), and the compact list with Follow on every post (a dozen identical buttons).
-  Rejected: one page with the feeds above the posts (on a phone the posts start screens down, and paging them reloads the list), and posts first under a sideways strip of feed cards (the strip shows two or three feeds without what helps choose, and it's a second feed-row layout).
-- **Home's empty state is a message with two buttons, Discover primary** (#639, option (a) of three at its design checkpoint): "Nothing on Home yet." as a bold lead in the text color over the muted explanation, then "Find sites in Discover" (primary) and "Import from another reader" as pills, side by side on wide screens and stacked on phones.
-  "Getting the latest from …" uses the same lead, with the spinner above it, and the end of All feeds is quiet centered text under the last row, like Discover's end line.
-  Rejected: two rows with icons like Settings' list (heavier, and it borrows the look of settings for something that isn't one) and the old sentence with links (the two ways in were easy to miss).
-- **A page whose main content is empty uses Home's empty state; an empty list that isn't the page's point stays a quiet line** (#757, option (a) of three at its design checkpoint): the section's icon, a bold lead that says what's empty, one muted line on how things get there, and a button where there's a clear next step (the first one primary), on Saved, Starred, Quiet posters, any other empty timeline, a timeline with no feeds to show ("Edit timeline"), My feeds ("Find sites in Discover"), Tags and Timelines, so the pages read as one app.
-  An empty list that's secondary to its page (a feed's or site's "No posts yet." under its head, a search with no matches, the "No older …" end lines, a tag's page following nothing, above its Rename and Delete) is one muted line, since a block would outweigh what the page is about.
-  No button repeats one already on the page (Timelines' head has New timeline), and no line repeats its button (My feeds and a timeline with no feeds to show have none).
-  A lead says only what's true of this page: a starred-only or quiet timeline can also filter by tags or words, so theirs say "here" and "this timeline", not that nothing is starred or quiet anywhere.
-  Timelines and timelines that show nothing take a list icon of their own, since the nav has no timeline icon.
-  Rejected: a quiet line everywhere but Home (the pages still look like two apps, Saved loses the icon that teaches the bookmark, and next steps stay easy-to-miss links, which #639 fixed on Home) and the block inside pages too (it outweighs a feed's head, and the end lines and live search's no-match line can't take it).
-- **Discover's nav entry takes the magnifier, and its search results are rows of one shape under timeline-style tabs** (#645, approved at #664's design checkpoint, rounds 5–7).
-  The magnifier says "search" where the compass said "explore"; #664's first round had approved a separate magnifier in the phone's top bar for a Search page, which went with the page.
-  A result is an avatar, the title, one line of tagline (a site) or two of excerpt (a saved article, in the reading font, its title in the headline font), and a facts line, with "✓ Following" or Follow at the end; a saved article's facts lead with Saved's bookmark, which is enough to tell it from a feed, so Top has no "kind" label.
-  Tab counts follow Feeds and Saved, dimmed when 0 and hidden under 360 px so the three tabs fit; a pasted address's row has a link icon in the avatar's place and a filled Look up.
-  Rejected: each group in its own page's rows (My feeds' and Discover's), three shapes on one page; compact one-line rows after Enter (too little to choose by); and a small "kind" line above every title (redundant once each row shows its state).
-- **A search box submits from the magnifier at the field's start, with no Search button beside it** (#665, approved at #664's design checkpoint, round 7), on Discover's and Saved's boxes alike.
-  The text button took about 110 px from the field on a phone, cutting off Discover's placeholder at 320 px, and was a second filled button beside Follow; X, Bluesky and LinkedIn have none.
-  The magnifier is a labelled submit button drawn as the bare icon, so it works without JavaScript and adds nothing to the screen; Enter and a phone keyboard's Search key submit too, and with JavaScript Discover's "Search everything" row (#666) is the visible, labelled way.
-  Rejected: hiding the text button when scripting is on (the magnifier would do nothing, and a script that failed to load would leave no visible way to submit), an arrow button at the field's end (crowded beside the clear ×), and a round icon button beside the field (two magnifiers side by side).
-- **Every search box clears from our own × at the field's end, never the browser's** (#764, option A approved at its design checkpoint): the magnifier's twin, a bare icon in `--text-3`, shown while the box has text, on Discover's, My feeds' and Saved's boxes alike.
-  The browser's × (on `type="search"`) was the only way to clear a box, and an unreliable one: Firefox draws none, Chrome and Safari show it only on hover or focus, Chromium draws it as a bold blue mark, and on Saved it emptied the box but kept the results.
-  It's a link to the page without the query, so it works without JavaScript; with it, it clears in place where the page updates as you type, keeping focus in the box, and on Saved, which searches only on Enter, reloads `/saved` rather than leave results that don't match the box. Escape in a box with text does the same.
-  Saved's "Clear" link under the box went with it, so no page has a second way to clear.
-  Rejected: keeping the browser's × and adding one for Firefox (not ours to style, different in each engine, and gone whenever the box loses focus), and an iOS-style "Cancel" beside the field while it has focus (about 70 px of a phone's field, and it means "leave search", a mode this app doesn't have).
-- **The search boxes are one partial** (#764): `search-box`, so Discover's, My feeds' and Saved's boxes can't drift apart again; they differ only where a decision says so (Saved keeps spellcheck, "The search box is for names and addresses, not prose" above), and a box's error follows the form fields' pattern, after the field and tied to the input.
-- **"Log in" and "Log out" are verbs, and "Login" never appears in the UI** (headings, buttons, links, page titles), because buttons name actions.
-  The `/login` route, `loginHandler` and other identifiers keep `login`: nobody sees them.
-- **"Posts" are what a site or feed publishes, "articles" are what you read** (#756): a feed page's and a site page's lists are "Recent posts", My feeds says "Latest post", and posting rates, Discover and the Refresh flash count posts, while timelines, Saved, the timeline form, Settings and the article page say "articles".
-  The feed page and My feeds said "articles" while the site page and Discover said "posts" for the same items.
-  Rejected: "posts" everywhere ("Search saved posts" and "Post layout" read oddly, for about thirty strings), and "articles" everywhere but posting rates ("Latest article 2 days ago" beside "About 3 posts a week" mixes the two in one line).
-  Routes and identifiers (`/articles/{id}`, `rss.Article`) keep `article`: nobody sees them.
-- **The logo is a round sunrise:** a circle in which the sun rises over an ink ground, whose two white lines, thick over thin like the nameplate rule, read as the sun's reflection and as lines of text (`web/app/public/img/logo.svg`).
-  It's flat, with no outlines, and five shapes, so it reads at 16 px and the favicon is the same file.
-  It replaced a front page (a newspaper with a P nameplate and the sunrise as its lead photo), whose dozen thin-stroked parts blurred at the rail's size.
-  A flat redrawing of that front page (needed a second drawing for dark) and a P monogram of an ink bar and a tomato half-disc (lost the sunrise) were the alternatives; left-aligning the lines as a headline was dropped for its asymmetry.
-  The first logo was picked over a letterbox (read as a ballot box), a mailbox (too close to email), a delivery bike, and a route drawn as a P (needed explaining).
-- **The palette comes from the logo:** ink for text, sky blue and tomato from the sunrise; surfaces and read rows had a sky tint until light became Paper, whose tints are warm.
-  Green and gold, maroon and an orange box were tried and dropped.
-- **Tomato is the one accent, used sparingly** (#414): the active timeline tab, starred articles (so Star no longer looks like Saved's blue) and the "You were here" marker.
-  It's a deeper shade than the logo's (`--brand-strong`), so the marker's label passes AA as small text.
-- **Text colors pass WCAG AA** (4.5:1) on the column, the page and the read-card tint (#414); the lightest grey was 3.2:1 before.
-- **Input and outline-button borders are 3:1 in both themes** (`--border-strong`, #413), WCAG's minimum for a form field's edge; light's was 1.6:1 before.
-  Filled fields (the search boxes) have no border and keep it that way.
-- **Actions that lose something you can't get back are outlined pills with red text** (`.btn-danger-quiet`, #422): Unfollow on Edit subscription and on the confirmation before unfollowing a feed with a name or tags (it drops them; #752 made "Following" the control elsewhere, asking first, see "Following a feed" in "Subscriptions"), Delete tag, Delete timeline and Delete account, on every page that has them.
-  Red (`--danger`) marks only these, so it keeps its meaning; Stop sharing and New link stay neutral, since no data is lost and Share gives links again.
-  They keep the pill so they read as buttons at once (borderless red text was tried and didn't), and stay as calm as Cancel or Edit beside them; with one-click actions and no undo, the red is the only warning before the click.
-  Only the final step of a confirmation, "Delete my account", is a filled red button (`.btn-danger`).
-  A page's delete action sits at its foot, below a divider (`.danger-zone`).
-- **Page heads end in the logo's nameplate rule** (#414), a thick ink line over a thin one.
-  The timeline's tab head keeps a plain divider, since the active tab's underline sits on it.
-- **No back links in page heads** (#423, closed): the browser's back button and the nav already cover it, and this is a web app, not a native one.
-  Back links on every detail page were built and shown at the design checkpoint, and dropped; the article, feed and site pages keep starting with their own heading, without a head.
-  Pages that are hard to leave without one (sub-nav pages such as Tags and Timelines) get a better way in rather than a back link.
-- **Page-head actions are small outlined pills** (`btn btn-sm`, #424), on every page that has them: they read as controls opposite a big heading, where text links were easy to miss.
-  None is filled, since a filled pill is a form's primary action; two actions are grouped (`.head-actions`) so they stay on one line on phones.
-- **Bricolage Grotesque for the name and headlines** (the brand, page titles, article titles), self-hosted from `web/shared/fonts` rather than loaded from Google Fonts, so the CSP stays `default-src 'self'` and readers' browsers make no third-party requests.
-  It's subset to Latin and weights 600–800 (77 KB, cached for a year).
-- **Newsreader for what people read** (#414): article text, card excerpts and feed descriptions, so a grotesque headline sits over serif text like a front page.
-  It has optical sizes, so one file is sturdy in a 17 px excerpt and refined in 20 px article text.
-  It was picked over Literata on a warm paper background (drifts from the logo's cool palette) and an all-sans option with Instrument Sans and ink outlines on every card (busier).
-  Self-hosted like Bricolage, subset to Latin and weights 400–700 (93 KB; the italic, 103 KB, loads only on pages that use it).
-  Nav, buttons and forms stay in the system font, so the interface feels native.
-- **While the fonts load, text shows in size-matched fallbacks, with `font-display: swap`** (#546, approved at its design checkpoint): adjusted Arial for Bricolage and adjusted Georgia for Newsreader, sized from the fonts' metrics so the swap barely rewraps anything.
-  `swap` rather than `optional`, which would sometimes show a first visit without the headline font, or `fallback`, which hides text for a moment for little gain over a matched fallback; with the fonts cached for a year, the swap happens once per device.
-  The first frame on Apple devices is adjusted Arial and Georgia rather than system-ui and Charter: closer to the final shape, which the recordings favoured.
-  Each fallback face is tuned for its first `local()` font, so Noto Serif (Linux without Georgia) matches less closely.
-- **Fonts are preloaded only where a page shows them** (#546): Bricolage on every page, upright Newsreader on pages with reading text on their first screen, never the italic, which only some articles use.
-- **A change to how the app looks is shown and agreed before its PR is ready for review** (#309, for #299 and #308; widened from open layout questions to every visual change in #425): a draft PR with the options behind one switch, screenshots at desktop and phone widths (committed under `.screenshots/` while the PR is a draft), and a stop until the owner picks one in a PR comment.
-  Every option comes with a justification (what it fixes, why this way, and what it trades away), so the pick rests on reasons that can be recorded here rather than on taste alone.
-- **Every design checkpoint shows several options that differ in approach, and recommends one** (the owner, during #575; this replaces "one option is enough when it's clearly right").
-  Variations of one idea (a color, a spacing) don't count as options: a recommendation can only be judged against real alternatives, and a single option leaves the owner approving or rejecting rather than choosing.
-  The recommendation says why, so a pick against it is a deliberate choice.
-  An issue can say a change needs no checkpoint: copy changes, and changes that reuse an existing pattern exactly (#419, #420).
-  Each control must work on its own and next to the others planned for the same place, since not all of them may ship.
-- **Choices about how the app looks or reads are recorded here only once the owner has approved them in the implementation** (#425), at the design checkpoint or, without one, in the PR's review, since seeing the result can change the owner's mind.
-  Until then the issue holds them as the current thinking, and the implementation PR adds them to this file.
-
-### Motion and feedback
-
-Planned in #507 (issues #508–#525), from a review of where progressive enhancement and subtle motion would make the app nicer to use.
-Each piece's look (its timing, curve and effect) is recorded here once the owner approves it in its implementation (above); these are the rules all of them follow.
-
-- **Motion is an enhancement the reader opts into.** It's written inside `@media (prefers-reduced-motion: no-preference)`, so a forgotten guard means no motion rather than unwanted motion.
-  With reduced motion nothing moves, scales or slides, and view transitions are off; color and opacity changes of up to 150 ms stay, since they aren't motion (WCAG 2.3.3).
-  The reorder tint (#481) already followed this.
-- **The feel is quick and soft, like a sheet of paper sliding into place** (#508): things answer a tap at once and slow down as they arrive; nothing bounces except starring and, slightly, the tab underline (#521); motion is felt more than watched.
-  The values are tokens on `:root` in `main.css`, so a value tuned there changes everywhere; later issues use them by name.
-- **Four curves** (#508): `--ease-out` for anything appearing or answering the reader (most motion), since it starts at full speed and a slow start reads as lag on a press; `--ease-in` for things leaving, so the eye isn't held on them; `--ease-in-out` for moving from one place on screen to another, since both ends are on screen; `--ease-spring` (one overshoot of about 16%) only for the star, the one celebratory moment.
-- **Five durations and a busy delay** (#508): `--duration-press` for pressing in, `--duration-quick` for hover and color changes, everything leaving and the crossfade between pages (#513), `--duration-base` for small things appearing or changing state, `--duration-move` for moving across the screen, `--duration-flourish` for the rare celebratory moments, and `--delay-busy` before a busy indicator.
-  Exits take about two-thirds of their entrance.
-  Only a highlight fading away (the reorder tint) and the sunrise (#523) run longer, each with a comment where it's set.
-- **Small distances and cheap properties** (#508): travel 3–8 px, presses scale to 0.97–0.99 and only the star goes past 1.
-  Only `opacity`, `transform`, `clip-path` and SVG `stroke-dashoffset` animate, which stay smooth on phones; never layout (except the timeline form's sections opening and closing, #520), and never blur or shadows on large areas.
-- **Presses act only while pressed** (`:active`), so a target never shrinks while it's being aimed at; the focus ring isn't animated (#508).
-- **Press states** (#510): the browser's tap highlight is off, and every control has its own press.
-  Buttons scale to 0.97, icon buttons take the hover background and their icon scales to 0.9, rows take their hover background, and the phone tab bar and timeline tabs take `--text` (the tab bar icon scales to 0.9).
-  An article card firms its border and scales to 0.99 only while its own title link is pressed, and is never tinted, since the tint is the read marker.
-  Presses go in over `--duration-press` and out over `--duration-quick`; colors apply under reduced motion, scales don't.
-- **Starring and saving** (#512; since #775, approved at its design checkpoint, the button answers the press, not the `204`): the button turns on and animates as it's pressed, with no busy state, since it already shows the result; a failure puts it back without an animation, and the page then loads the form's response.
-  Option 2, turning on at once in a pending look and animating on the `204`, was honest about the wait but answered twice on slow connections and needed a new state in both themes.
-  When a press turns Star on, the filled star scales from 0.4 on `--ease-spring` over `--duration-flourish` (to about 1.1, then 1), with a burst of five dots in `--brand-strong` at its points that travel 4 px outward, fading and shrinking, over 400 ms on `--ease-out` from 60 ms in.
-  Turning Save on drops the bookmark 3 px into place over `--duration-base` on `--ease-out`, with no overshoot or burst, since saving is frequent.
-  Turning either off doesn't animate, so only the reader's own change is marked.
-- **Live search while it's working** (#518, approved at its design checkpoint; this departs from the issue's spinner at the end of the box): while a request is in flight the results are `aria-busy`, and once it has taken `--delay-busy` the box's search icon fades into a small spinner in `--text-3` and the stale results dim to 0.6, both over `--duration-quick`.
-  The spinner takes the icon's place rather than sitting at the end of the box, because the clear button is a control and stays at the edge where readers expect it, while the spinner is passing status; at the end it pushed the browser's clear button, the only one then, in from the edge, and Firefox, which has none, put them in a different order (the clear button is now the app's own in every browser, #764).
-  Both go at once when the new results arrive, the request fails or the box is emptied, so new results never fade in; a keystroke that aborts a request for a new one keeps them on without restarting the delay, and nothing new is announced.
-- **Images show as they download, without a fade** (#686, the owner, closing #525's experiment from #683): an image held at opacity 0 until its last byte showed later than one the browser draws as it arrives, most of all on infinite scroll, where nearly every image was still loading, and its `--surface` placeholder was hidden with it.
-- **Slow forms show they're working** (#509, approved at its design checkpoint, #538): Check for new feeds, Refresh, Import, Log in and Sign up still post normally, but on submit the button is `aria-disabled`, takes a busy label ("Checking for new feeds…", "Refreshing…", "Importing…", "Logging in…", "Signing up…") and ignores further presses, with a `progress` cursor and no hover change; Look up is the same except for its label (below).
-  It keeps its width where it can, so the row doesn't jump; once the post has taken `--delay-busy` a 1em spinner ring in `currentColor` fades in before the label over `--duration-quick` and the label is announced, since a changed label isn't read out by itself.
-  On Refresh and Check for new feeds the spinner takes the refresh icon's place, since two rings side by side read as a glitch; a page restored from the back/forward cache gets its buttons back.
-- **Look up shows only its spinner, and its row says what's happening** (#920, chosen by the owner from recorded options, changing #509's "Looking up {site}…"): the label named the pasted address, so a long one grew the button until the row's title and description were squeezed out on a phone.
-  Look up's button (`data-busy-spinner-only`) keeps "Look up" in place, unseen, so its width never changes, and the spinner fades in over it as the label fades out; the row's "Find the feeds this site publishes" cross-fades to "Looking up its feeds…".
-  The announced label still names the site ("Looking up {site}…"), never shown: the live region is outside the row, where "its" would name nothing.
-  The two lines share one grid cell, so the row keeps the taller one's height (the first wraps at 320px) and nothing below moves.
-  Rejected: "Looking up…" in the button, the slow forms' usual pattern, which still widened it enough to wrap the description and push the next row down on a phone; the full label cut off with "…", which has the same jump and cuts the address anyway; and the spinner alone, which never says in words what is happening.
-- **Older articles show that they're loading, and say so when they can't** (#514, option A at its design checkpoint, #817): while a page loads the list is `aria-busy`, and once the load has taken `--delay-busy` the outlined button keeps its frame and shows the slow forms' 1em spinner before "Loading older articles…", with a `progress` cursor and no hover change; a plain press then does nothing, since the rows are on their way, and one with a modifier still opens the next page.
-  The pattern is the slow forms' (above), so the app has one way of saying it's working, and the control stays the same size where the reader's thumb already is.
-  A failure (no answer, a status other than 200, or a redirect) puts "Couldn't load older articles." in `--text-2` above the same button, which says Try again, and announces it once; nothing retries by itself, and automatic loading stays off until Try again works.
-  A load that hasn't finished after 20 s counts as failed too, since a plain press can't leave a load (on a phone there's no modifier), so a request that hangs would leave the button dead; 20 s is well past a slow phone connection's few seconds for a page of rows.
-  Try again retries in place, and when the retry gets anything but the page it follows the link, so a reader whose session ended lands on Log in with its flash, as the link would take them; the link's `href` never changes.
-  The words follow the link's own ("Loading older posts…" on a feed page and a section's Recent posts, "older saved articles" on Saved), since "articles" under a link that says "posts" would read as two things.
-  The rows that arrive don't animate in: they arrive off screen, ahead of the reader.
-  Not taken: the button giving way to a quiet status line with an inline Try again link (it's honest that a press does nothing, but the pager changes shape between states and Try again, the only way on, becomes a small target on a phone), and Home's large ring with a tinted strip and a small button (a 2rem ring at the end of a list reads as the whole page loading, and a framed strip goes against frames being for previews).
-- **The timeline form's sections open and close smoothly** (#520, option B at its design checkpoint, #815; this widens the issue's plan): the summary's feed list, "Or choose feeds", "Leave out", "Only some"'s tags and feeds, and each condition's setting grow from nothing as they fade in and settle 4 px, over `--duration-base` on `--ease-out`, and shrink away over `--duration-quick` on `--ease-in`, so the fields below glide instead of leaping.
-  The issue grew only the `<details>` and faded a condition's setting in at its full height, which kept the leap a tick causes; fading everything in place (option C) needed no exception to "never layout" but kept every leap.
-  A setting shrinks away when unticked, like a disclosure closing, rather than going at once as the issue had it: a shrink gives the space back instead of holding it.
-  The gap before a setting comes and goes with it, so Feeds and each condition are flex columns, where a negative margin can take a gap back; the rule under an open disclosure's summary stays until its content has gone.
-  Where a browser can't animate a height to `auto` (`interpolate-size`, only Chromium at #520), and under reduced motion, what opens fades in over `--duration-quick` at its full height, and what closes goes at once.
-  A setting only animates while the form has focus, as it does once the reader ticks a box or presses a radio, so the settings a page loads with (Edit, a preset, a form shown again with errors) and those a script ticks (#776's drafts) are simply there.
-- **Share's copy feedback** (#511; the owner's pick at its design checkpoint, #533, from four options): where there's no share sheet, a pill in the inverse colors appears 6 px above the button, over whatever is there, so nothing in the row moves, and on success the check draws itself in place of the share icon.
-  It says "Link copied", not "Copied", since the button says Share and the words say what it did; a failure says "Couldn't copy" and keeps the share icon.
-  It fades in and rises 4 px over `--duration-base` on `--ease-out` and fades out over `--duration-quick` on `--ease-in`, and under reduced motion only fades; it has no arrow, so it reads as the button answering rather than a hover tooltip.
-  A success stays 2 s, and longer while a mouse is over the button or it has keyboard focus (until the next key); a failure stays until the reader's next press or key, since a message that times out before it's read fails WCAG 2.2.1 (why toasts aren't taken, below).
-  Only the latest copy shows (owner's call in #533): the clipboard holds one link, so copying another article hides the previous pill at once, rather than leaving it saying "Link copied" over a link that no longer is.
-  Every press gets a visible answer: a copy repeated while its pill shows replays the rise and the check without hiding the pill (under reduced motion its opacity dips to 0.4 and back over `--duration-quick`) and starts its 2 s over, since a reader who presses again usually wasn't sure the first press worked.
-  Not taken: status text at the row's open end (on phones it lands on "Also in", and it left the screen on the article page), and the button turning into a labelled, tinted "Copied" (it widens about 60 px, so Star jumps aside and at 320 px "Also in" is squeezed to a word a line).
-- **A shared timeline's links each have a Copy button** (#517, option A at its design checkpoint, #816): an outlined `Copy` with the copy icon beside each read-only link, as tall as the field, answering with Share's label and check (above), so copying looks the same everywhere; its words name the link ("Feed link copied", "Page link copied"), since there are two on the page.
-  It needs JavaScript, so it's rendered hidden, like Share, and the links can always be selected by hand; focusing one selects it whole, and a failed copy selects it for the reader, saying so.
-  Not taken: the button changing its own label to "Copied" (a second way of answering a copy, wider at rest, so the link loses room at 320 px, and no short wording for a failure), and an icon button joined to the field's end (most room for the link, but an icon alone is less clear to readers who aren't technical than a code block's bar is to people reading code, and a joined field is a pattern the app doesn't use elsewhere).
-- **Page to page** (#513): following a link or a form post that redirects crossfades into the next page with the browser's own cross-document view transition, over `--duration-quick` on `--ease-out`.
-  The browser's crossfade blends the two pages, so whatever is the same on both (the nav, the head's rule, card frames) holds still and only what differs fades; separate fade-out and fade-in animations, as first planned, left both pages half visible for about 70 ms, putting text on text and dimming the parts that don't change.
-  Nothing else has a `view-transition-name` (the tab underline does, #521, below): a named element is drawn from a snapshot during the transition, and the phone tab bar's frosted glass doesn't match its snapshot, so it jumped at the start and end; without names the current section's highlight crossfades with the page instead of switching at once.
-  Back and Forward cut: Safari animates its own swipe-back (iOS, and macOS with a trackpad), and a page can't tell a swipe from the Back button on a cross-document navigation, so a crossfade could play after the browser's animation; an instant Back also suits a page restored with its scroll position.
-  The skip is in the deferred `app.js` (`pageswap` on the page being left), not a render-blocking script: if it ever misses, Back gets a 150 ms crossfade, which isn't worth blocking every page's first render for.
-- **Tab to tab** (#521): the current tab's underline is its own element, named for view transitions, so between two tab pages it moves from the old tab to the new one while the page crossfades, telling the reader where they moved along the row.
-  It moves like something elastic, not a rigid bar: the edge in front leaves at once on a stiff spring and the edge behind follows on a softer one, so the line reaches toward the new tab (about 1.4× its length between neighbours, topping out near 1.9× across the row, where the back edge follows more closely so long moves don't over-stretch), then the back edge catches up; the front edge overshoots by at most 6 px and springs back, and the line thins as it stretches, keeping its area, so the stretch reads as speed.
-  Springs reach every distance in about the same time, growing a little with distance: a neighbour is in place in about 175 ms and a tab across the row in about 240 ms, settled by 200–320 ms.
-  Slowing far moves further was tried and not taken: a third more time barely lowered their peak speed, since the speed is in the stretch, and lengthened the transition; there's no wind-up before it leaves, since a slow start reads as lag on a tap.
-  Only the page that's arriving can shape the move (a CSS curve moves both edges together, and the old page's `view-transition-class` doesn't carry over), so the springs are in the deferred `app.js`, in its `pagereveal` listener.
-  No script blocks rendering for it: one loaded without `defer` cost about 16 ms of first paint on a throttled phone, on every timeline page view, while the deferred `app.js` is listening in time on a typical device but misses about two in three on a 6× throttled CPU.
-  When it misses, `main.css`'s move plays: the line slides on `--ease-out` over `--duration-move` and stretches about its middle as it leaves (1.35×, thinning), squashes a little as it lands (0.95×) and settles, so it still feels alive, just without the reach.
-  The group animates `width` and `height` as well as `transform`, which is cheap here: it's a 2 px line drawn from a snapshot above the page.
-  The row keeps where the reader scrolled it from one tab page to the next, so its labels don't jump during the crossfade and the line slides along a row that stays put; it's only scrolled when the new tab isn't in view, now just far enough to show it clear of the fade rather than centered, since that's what CSS can do before the first render.
-  That first scroll is CSS (`scroll-initial-target`), not `app.js`: when the deferred script ran after the transition had captured the row, the row was still at its start, so the line flew toward a tab hidden past the Edit pill and the labels smeared between two scroll positions.
-  A late `app.js` leaves the row where CSS put it rather than restore the reader's scroll under them; on a slow device a far switch can then crossfade the labels between two scroll positions, but the line always moves between tabs that are in view.
-  An underline scrolled out of the row on the page being left isn't named, since its snapshot isn't clipped by the row and would slide in from outside it; the new underline fades in with the page, as it does to and from a page without the row.
-  Tapping the current tab moves nothing, and at rest the underline looks as before; in forced colors it's a border, so only the current tab is underlined (the old transparent borders on every tab were forced visible).
-- **The sunrise** (#523, approved at its design checkpoint): on the landing page and Log in, once per load, the logo's sun rises into place from 14 units lower (of the 64-unit drawing, so its top just shows) over 900 ms on `--ease-out`, after a 200 ms pause so the page has settled.
-  The ground is drawn over it, so it never paints over the water.
-  The sky brightens with it, a deeper blue fading to the logo's own over the same time, so it reads as dawn rather than a shape sliding up; the deeper blue is an overlay whose opacity fades, so only opacity and transform animate and `main.css` names no color.
-  The logo is drawn inline on those two pages only (the rail and the other logged-out pages keep the `<img>`), and it's still under reduced motion and in forced colors.
-- **"You were here" draws itself in** (#522, the issue's current thinking, taken without a design checkpoint at the owner's word): the first time at least half of the divider is in view on a page load, its two rules grow outward from the label (scaled along the line from 0, the left from its right end and the right from its left end) over `--duration-flourish` on `--ease-out`; the label never moves or hides, so the words read on every frame.
-  It plays once per page load, not with the scroll position, since a scroll-driven line replays back and forth and wears out; scrolling past it again does nothing, and a divider infinite scroll appends draws the first time it's seen.
-  One already in view at load waits until 200 ms after the script's setup, so it plays once the page crossfade (#513) has finished.
-  Scaling a pseudo-element was taken over clipping it (`clip-path`): both are cheap, but a scale needs no inset arithmetic per side and reads the same on a 1 px rule.
-  The script only marks a divider pending when motion is allowed, and the pending state is itself inside the motion and `forced-colors: none` query, so without JavaScript, under reduced motion and in forced colors the line is simply drawn.
-- **Reordering** (#519, approved at its design checkpoint; this departs from the issue's view transition and eased curves, and widens it to dragging): on `/timelines`, rows glide to their places as an animation of the real rows with the Web Animations API, not a view transition.
-  A view transition draws snapshots over the page while it runs, so a click during a glide would land on the transition rather than a button, the focus ring would be frozen in the snapshot, and a press mid-glide could only skip to the end; real rows keep focus and take every press.
-  Every row moves on a critically damped spring (ω 28 rad/s: a row's height in about 260 ms), sampled into keyframes like the tab underline's (#521), not on the curve tokens: a curve restarts from rest, so five quick presses made the row stop and lurch at each one, and a curve fast enough to answer a press (`--ease-out`) moved a sliding row a quarter of its way in the first frame, which read as a jump.
-  A spring from rest eases in and out; interrupted, it carries on from where the row is at the speed it has, so nothing restarts or stops; it never overshoots, so rows don't bounce into each other, and it starts as of the current frame, since a pending start held the row still for a frame.
-  A move button's row and its neighbour trade places, the moved row drawn above, and the page scrolls smoothly to keep the moved row clear of the sticky bars and the phone tab bar (moving down never scrolled before, since the pressed button kept its focus, so on a phone the row went under the tab bar).
-  Dragging is direct: the row follows the pointer with no animation, so it never lags, and lifts with a shadow that fades in over `--duration-quick` (opacity only, on a pseudo-element); the rows it passes slide aside on the spring once its edge crosses their midpoints, and slide back if it changes its mind, keeping their speed.
-  The order changes only on the drop (moving rows in the document under the pointer made them jump a whole place at a time), and the row settles into its gap carrying the pointer's speed as its shadow fades; Escape, a cancelled pointer or leaving the window glide every row back.
-  Held near the top or bottom of the visible page (below the sticky bars, above the phone tab bar) a drag scrolls the page, faster nearer the edge, and only towards rows out of sight, so a phone can move a row the whole length of the list.
-  Under reduced motion nothing glides or slides aside, but the dragged row still follows the pointer, since that's the reader's own movement, not an animation; in forced colors an outline replaces the shadow.
-- **Under reduced motion the spinner pulses instead of freezing** (#508): a frozen ring no longer says "working", and a slow opacity pulse moves nothing and is far below the flashing threshold.
-- **The state changes first, and motion is drawn on top.** `aria-pressed`, text and `hidden` change at once; nothing waits for an animation before updating, moving focus or taking the next press.
-- **Motion never says anything on its own**: what it shows is also in the markup, the visible text or the live region.
-  Nothing flashes more than three times a second (WCAG 2.3.1), only progress spinners loop, no animation moves focus, and decoration drops out in forced-colors mode.
-- **Delight only on rare or meaningful moments**: starring, first seeing "You were here", the sunrise on logged-out pages.
-  What readers do many times a visit (opening articles, saving, pressing buttons) gets quick feedback only, so the effects don't wear out.
-- **Busy indicators wait about 300 ms**, so fast responses never flicker; the control stops taking presses at once, with `aria-disabled` rather than `disabled`, so focus stays on it.
-- **A design checkpoint for motion includes short recordings** (desktop and phone, with and without reduced motion), since screenshots can't show it; this adds to the checkpoint rule above.
-- **No backend changes in this batch**, so it's all quick wins.
-  Making navigation itself faster (prefetching, the back-forward cache) needs server work, so it's planned separately ("Instant navigation" in backlog.md).
-- **Two issues are experiments** (#524, the card growing into the article page, and #525, images fading in): built to be seen, then kept or closed as not planned.
-- **A flash takes focus when its page loads**, so screen readers read it: it's a status, but it arrives with a whole page after a post's redirect, and a live region already on a page when it loads isn't reliably announced.
-  This is GOV.UK's pattern for its success banner; the flash shows no ring and doesn't scroll, so only Tab starting after it is visible, as from a skip link.
-  Where the page already put the reader somewhere (a field with autofocus, or the row its URL's fragment names), focus stays and the flash is said in the live region instead.
-  Every flash is a status, not an alert: flashes are plain text, and none is an error of its own kind.
-  Rejected: only a live region (announced unreliably at load, so the flash is often never heard), and filling a live region after load (better, but still lost when a screen reader starts reading the new page).
-- **No framework for page transitions** (Turbo, htmx): cross-document view transitions are CSS, with `app.js` only skipping them on Back and Forward (#513) and shaping the tab underline's move when it's in time (#521), and every page keeps working without JavaScript.
-- **Not taken**, each for its reason:
-  - Toasts that dismiss themselves: easy to miss, and a time limit on reading them fails WCAG 2.2.1; flash messages stay until the next page.
-  - An "all caught up" ending, a "new articles" pill or pull-to-refresh: they make the timeline an inbox ("Reading"), and #394 already turned down pull-to-refresh ("Mobile").
-  - A tab bar that hides as you scroll: it moves on every scroll and makes the nav something to look for.
-  - Cards that lift on hover: the firmer border is the hover (#421), and cards stay quiet previews.
-  - Crossfading live search results: it makes typing feel slow.
-  - An animated theme switch, for something people do once.
-  - Skeleton screens: server-rendered pages arrive whole, so a skeleton only adds a flash.
-  - Smooth scrolling everywhere: it fights Back's anchored position and can make people queasy.
-  - A reading-progress bar: it moves on every scroll, and the scrollbar already shows how far you are.
-  - "You were here" animated by scroll position: tied to scrolling, it replays back and forth and wears out, so it plays once instead (#522).
-
 ## Mobile
 
 Planned in #395, from a discussion of what would stop people switching to the app; the first issue is #394.
@@ -1748,7 +1419,7 @@ Planned with #540–#547, from a review of how the app serves its assets: the fo
   Adding `data:` to the CSP was rejected: the CSP is the backstop for untrusted article HTML.
 - **No prefetching of assets, on load or on intent**: the article page shares the reading pages' bundle, so nothing article-specific is left to fetch, and other pages' bundles are small; prefetching the next page itself belongs to "Instant navigation" in backlog.md.
 - **The first card image on a list's first page isn't lazy** (#542) and gets `fetchpriority="high"`: it's usually the largest thing on a phone's first screen, and a lazy image only starts after layout; the rest stay lazy.
-- **Font preloads use the build's URLs** (#546), or the font downloads twice; how text looks while the fonts load is under "Design".
+- **Font preloads use the build's URLs** (#546), or the font downloads twice.
 - **Not now**, each for its reason:
   - A service worker: the HTTP cache with hashed, immutable URLs already does its caching, and offline reading is its own backlog item.
   - 103 Early Hints: they only help first visits to slow pages, and Render's support is unconfirmed.

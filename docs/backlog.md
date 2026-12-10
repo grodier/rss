@@ -468,7 +468,7 @@ The decisions are under "Filtering and timelines" in decisions.md.
     - *Following natively, not as a feed:* a follows table, read as one more source in `ListTimeline`'s merge and positioned by `starred_at`, so a pick appears when it's picked.
       It uses the real article rows, so read state, Save, Star and the article page just work, and an article already in one of your feeds gains "Picked by {name}" instead of a second row.
       Following the Atom feed as an ordinary feed looks wrong: the app fetches itself over the internet, articles are duplicated with excerpts only, and rows can't say who picked them.
-    - *Reading:* a round avatar for people (sites stay squares, see "Design" in decisions.md), a People group in My feeds, and a "Picks from people I follow" condition on the timeline form.
+    - *Reading:* a round avatar for people (sites stay rounded squares, since most icons are drawn as squares), a People group in My feeds, and a "Picks from people I follow" condition on the timeline form.
     - *No counts either way:* the sharer never sees who follows.
       New link and Stop sharing delete the follows, so they still cut people off, and the follower is told the sharer stopped sharing rather than the row just disappearing.
     - *Later:* a one-line note on a pick ("why I liked this"), which is what made Google Reader's sharing personal.
@@ -506,7 +506,7 @@ The decisions are under "Filtering and timelines" in decisions.md.
 
 - [ ] **Decide whether both article layouts stay.**
   Headlines and Cards are both supported (#680), so every change to article rows is designed twice.
-  Once testers have used both, look at how many chose Cards and whether it earns that cost; "Article rows have two layouts" in [decisions.md](decisions.md) has why both exist.
+  Once testers have used both, look at how many chose Cards and whether it earns that cost; [ADR 1](knowledge/adr/0001-two-article-row-layouts.md) has why both exist.
 - [ ] **A dateline where the day changes in a timeline.**
   Mocked during #680 and liked, not built: a labelled rule ("Today · Monday 16 November") between days, so each row shows only its time.
   It marks time, not unread articles, so it fits "Reading"; it needs the reader's time zone, which only the browser knows, so it would be an enhancement like the local times.
@@ -520,9 +520,9 @@ The decisions are under "Filtering and timelines" in decisions.md.
 - [ ] **Icons a feed declares.**
   RSS `<image>`, Atom `<icon>` / `<logo>` and JSON Feed `icon` as extra candidates for #304, if many sites end up without an icon.
 - [ ] **Design review leftovers.**
-  Found in the design review that filed #419–#424 (#425), and not filed yet; each needs a design checkpoint ("Design" in decisions.md) unless it's copy only.
+  Found in the design review that filed #419–#424 (#425), and not filed yet; each needs a design checkpoint ("Git and PR workflow" in conventions.md) unless it's copy only.
   - Two checkbox-list patterns: inline on Edit subscription, full-width rows on the timeline form and tag pages.
-  - Sub-nav pages: Tags and a tag aren't in the nav (they're reached from a pill on My feeds), so their heads carry hand-made links up ("My feeds", "All tags"). Rethink how they're reached rather than add back links (see "No back links in page heads" in decisions.md). Timelines are reached from the tab row's Edit (#479), and Edit timeline's "All timelines" goes (#483).
+  - Sub-nav pages: Tags and a tag aren't in the nav (they're reached from a pill on My feeds), so their heads carry hand-made links up ("My feeds", "All tags"). Rethink how they're reached rather than add back links (back links on every detail page were built and dropped in #423: the browser's back button and the nav already cover them). Timelines are reached from the tab row's Edit (#479), and Edit timeline's "All timelines" goes (#483).
     The owner finds the Tags pill and its page wrong too (while revising newsletters' places, #862): a tag could become a choice on My feeds, as kinds are (#862), with creating, renaming and deleting tags moved elsewhere.
   - Ways up by hand: Discover's sections, Blocked senders and a held email write their head's kicker link themselves; `/clip` uses the `way-up` partial (#908), and the others, with Edit subscription and a tag, could move onto it, once the owner approves it on `/clip`.
   - Feed URLs in small monospace on feed pages and Edit subscription, the only monospace outside debug panels.
@@ -535,13 +535,13 @@ The decisions are under "Filtering and timelines" in decisions.md.
 - [ ] **Flash messages push the page down (needs planning).**
   A flash is in the column above the page's content, so a page that gains one after a redirect lays its content out about 40 px lower than the page before it; the page crossfade (#513) blends the two, so everything below shows twice, offset, for its 150 ms (unsubscribing on a feed page shows it best).
   An entrance animation (#516; its PR, #551, was closed) made it worse: the content landed before the flash appeared in its empty space, so the page seemed pushed down by nothing.
-  Options: a flash that takes no space in the column (laid over the top of the content, but never dismissing itself, "Motion and feedback" in decisions.md), or naming the content for the view transition so it slides rather than doubles; each needs a design checkpoint.
+  Options: a flash that takes no space in the column (laid over the top of the content, but never dismissing itself, since a message that times out before it is read fails WCAG 2.2.1), or naming the content for the view transition so it slides rather than doubles; each needs a design checkpoint.
 - [ ] **Reading preferences (needs planning).**
   Text size, serif or sans (Newsreader is the default, #414), and line width on the article page (deferred from #295), as fieldsets in Settings → Reading's form (#446), next to the theme (#413).
   Stored as typed columns on `users`, not a key-value table ("Accounts" in decisions.md).
   obsidian-clipper's reader (#718) offers text size (9–24 px, plus `0.25vw` so it grows with the window), line height (1.1–2), line width (30–60em) and font, and sets them as custom properties from its script; here they'd be a few fixed steps rendered as `data-*` attributes on `<html>`, like `data-theme`, since pages work without JavaScript and the CSP blocks `style` attributes.
 - [ ] **Instant navigation (needs planning).**
-  Make moving between pages feel instant, beyond the view transitions in #513; deferred from #507, since each option needs server work ("Motion and feedback" in decisions.md).
+  Make moving between pages feel instant, beyond the view transitions in #513; deferred from #507, since each option needs server work.
   The back-forward cache in Chrome is #773 (Roadmap 2's wave 18, with #771 measuring why a page isn't restored); our own navigation, htmx and Turbo were rejected in its planning ("Overall" in decisions.md).
   What's left, after #773 ships:
   - The back-forward cache in Safari and Firefox, which don't restore `no-store` pages, or not dependably: drop `no-store` on logged-in navigations for `private, no-cache`, with `Clear-Site-Data: "cache"` on logout, and a check on `pageshow` (with `persisted`) that reloads a page restored after logging out, by a mark the logged-out pages leave in `localStorage` as they clear recent searches.

@@ -31,6 +31,22 @@ build: assets
 test: assets test/web test/email-worker
 	go test ./...
 
+## check: everything CI's test, web and email-worker jobs run; must pass before every push (database tests too when RSS_TEST_DB_DSN is set)
+.PHONY: check
+check: assets web/node_modules/.package-lock.json infra/email-worker/node_modules/.package-lock.json
+	@out=$$(gofmt -l $$(git ls-files '*.go')); test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
+	go mod tidy -diff
+	go vet ./...
+	go tool staticcheck ./...
+	$(MAKE) --no-print-directory lint/go
+	@if [ -n "$$RSS_TEST_DB_DSN" ]; then go run ./cmd/www migrate -db-dsn "$$RSS_TEST_DB_DSN"; \
+	else echo "WARNING: RSS_TEST_DB_DSN is not set: database tests will be skipped and CI may still fail"; fi
+	go test -race -count=1 ./...
+	for d in web infra/email-worker; do \
+		npm --prefix $$d run typecheck && npm --prefix $$d run format:check && \
+		npm --prefix $$d run lint && npm --prefix $$d test || exit 1; \
+	done
+
 ## test/web: run the frontend tests
 .PHONY: test/web
 test/web: web/node_modules/.package-lock.json

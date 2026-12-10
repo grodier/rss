@@ -51,14 +51,7 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 
 ## Before pushing
 
-```sh
-gofmt -l $(git ls-files '*.go')   # prints nothing
-go mod tidy -diff                 # prints nothing
-go vet ./... && go tool staticcheck ./... && go test ./...
-make lint/go                      # golangci-lint, pinned
-# after changing web/ or infra/email-worker/, in that directory:
-npm run typecheck && npm run format:check && npm run lint && npm test
-```
+`make check` must pass. It runs what CI's test, web and email-worker jobs run; set `RSS_TEST_DB_DSN` so the database tests run too.
 
 ## Docs
 

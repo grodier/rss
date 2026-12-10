@@ -1,6 +1,6 @@
 # 3. Fonts and site icons are copies served from our own origin
 
-Status: accepted (fonts with the redesign; site icons planned in #309)
+Status: accepted (site icons planned in #309)
 
 ## Context
 

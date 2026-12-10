@@ -1,6 +1,9 @@
 -include .env
 export
 
+# golangci-lint, pinned here and in CI.
+GOLANGCI_LINT = go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
 .PHONY: help
 help:
 	@echo "Usage:"
@@ -41,7 +44,7 @@ check/go: assets
 	go mod tidy -diff
 	go vet ./...
 	go tool staticcheck ./...
-	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+	$(GOLANGCI_LINT) run
 	@if [ -n "$$RSS_TEST_DB_DSN" ]; then go run ./cmd/www migrate -db-dsn "$$RSS_TEST_DB_DSN"; \
 	else echo "note: RSS_TEST_DB_DSN is unset, so database tests are skipped (CI runs them)"; fi
 	go test ./...
@@ -89,7 +92,7 @@ lint: lint/go lint/web
 ## lint/go: run golangci-lint (its version is pinned here and in CI)
 .PHONY: lint/go
 lint/go: assets
-	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+	$(GOLANGCI_LINT) run
 
 ## lint/web: run oxlint on the frontend's TypeScript and Stylelint on its CSS
 .PHONY: lint/web

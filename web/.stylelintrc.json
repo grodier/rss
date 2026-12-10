@@ -19,12 +19,23 @@
       {
         "message": "Use var(--radius), var(--radius-sm) or var(--radius-control) from shared/styles/tokens.css"
       }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "scroll-behavior": ["smooth"]
+      },
+      {
+        "message": "No smooth scrolling: it fights Back's restored position and can make people queasy; a script that scrolls on purpose passes behavior: \"smooth\" itself"
+      }
     ]
   },
   "overrides": [
     {
       "files": ["shared/styles/tokens.css"],
-      "rules": { "color-no-hex": null, "function-disallowed-list": null }
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null
+      }
     }
   ]
 }

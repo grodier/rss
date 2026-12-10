@@ -365,7 +365,7 @@ var (
 
 // userText returns the text readers or admins may see in each file: the
 // templates and emails, the frontend's modules and Go's string literals.
-// Identifiers aren't checked, as nobody sees them.
+// Templates and modules are read whole; in Go only string literals are.
 func userText(t *testing.T) map[string][]string {
 	t.Helper()
 	text := map[string][]string{}

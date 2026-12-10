@@ -12,7 +12,7 @@ Loading either from its source tells that host who is reading, and needs the CSP
 The fonts (Bricolage Grotesque, Newsreader) are self-hosted from `web/shared/fonts`, subset to Latin.
 Site icons are downloaded, checked and served from `/sites/{id}/icon?v={hash}` with a sandboxing CSP and `nosniff`: PNG, JPEG, GIF or ICO only, never SVG, which could run script from our origin.
 An icon under 32 px or far from square keeps the letter avatar: a stretched favicon looks worse than the letter.
-X's and Bluesky's logos are files the stylesheet uses as masks, since the CSP blocks inline SVG and `data:` URLs.
+X's and Bluesky's logos are files the stylesheet uses as masks, since the stylesheet draws them and the CSP blocks `data:` URLs.
 
 ## Alternatives rejected
 

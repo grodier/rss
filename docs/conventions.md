@@ -35,7 +35,7 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 - Article rows have one markup (`partials/article_row.html`) and two layouts in `rows.css`; a change to them is made and checked in both, on every kind of page that lists articles, at desktop and phone widths.
   Only a row's `.article-card` opens the article and it holds no other link or button.
 - Stylesheet partials have one order, listed in `web/app/styles/base.css`, with `press.css` last.
-- Motion only adds to a change that has already happened: state, text, `hidden` and focus change at once, and what motion shows is also in the markup or a live region; flourishes are kept for rare moments (starring, the sunrise), and busy indicators wait for `--delay-busy`.
+- Motion only adds to a change that has already happened: state, text, `hidden` and focus change at once, and what motion shows is also in the markup or a live region; flourishes are kept for rare moments (starring, the sunrise), busy indicators wait for `--delay-busy`, and no message dismisses itself (a time limit on reading fails WCAG 2.2.1).
 - JavaScript is progressive enhancement: every page works without it; one module per enhancement, exporting a setup function the page groups' entries call; nothing runs on import; modules hook onto server-rendered `data-*` attributes.
 - Debug panels are read-only and render untrusted text only as escaped text.
 - The admin follows these conventions with its own files; code both sites share goes in a package both use, styles in `web/shared`.

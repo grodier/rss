@@ -139,6 +139,8 @@ func TestTokenContrast(t *testing.T) {
 		{[]string{"--text", "--text-2", "--text-3", "--accent", "--brand-strong", "--danger"}, backgrounds, 4.5},
 		{[]string{"--border-strong"}, backgrounds, 3},
 		{[]string{"--on-danger-bg"}, []string{"--danger-bg"}, 4.5},
+		// Filled buttons: the primary's and Delete's text is the background.
+		{[]string{"--bg"}, []string{"--text", "--danger"}, 4.5},
 	}
 	for theme, colors := range map[string]map[string]string{"light": light, "dark": dark} {
 		for _, c := range checks {

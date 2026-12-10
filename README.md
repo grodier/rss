@@ -216,6 +216,7 @@ Run `go run ./tools/loadseed -h` for its flags (sizes, prefix, random seed).
 ## Tests
 
 ```sh
+make check     # before pushing: format, vet, lint, migrations, cached tests; the frontend's and Worker's checks when they changed (CI runs everything)
 make test      # go test ./... and the frontend tests; database tests are skipped
 make test/db   # runs all tests, including database tests, against the local database
 make test/web  # the frontend tests only (Vitest, in web/: npm test)

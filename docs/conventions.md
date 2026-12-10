@@ -51,14 +51,9 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 
 ## Before pushing
 
-```sh
-gofmt -l $(git ls-files '*.go')   # prints nothing
-go mod tidy -diff                 # prints nothing
-go vet ./... && go tool staticcheck ./... && go test ./...
-make lint/go                      # golangci-lint, pinned
-# after changing web/ or infra/email-worker/, in that directory:
-npm run typecheck && npm run format:check && npm run lint && npm test
-```
+Merge the latest `main` in first, so the checks see what CI will merge: a new migration number, the bundle budget, new `internal/lint` checks.
+`make check` must pass; once warm it takes seconds, because Go's test cache reruns only what changed. Set `RSS_TEST_DB_DSN` so the database tests run too.
+CI runs everything (`-race`, a clean database, the builds) and is the real gate: a PR is done only when CI is green.
 
 ## Docs
 

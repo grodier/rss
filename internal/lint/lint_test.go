@@ -357,3 +357,55 @@ func TestCommentsHaveNoIssueOrDocRefs(t *testing.T) {
 		}
 	}
 }
+
+var (
+	loginNoun = regexp.MustCompile(`\bLogin\b`)
+	appName   = regexp.MustCompile(`\bPaper[\s-]*[Rr]ound\b|\bpaper\s+[Rr]ound\b`)
+)
+
+// userText returns the text readers or admins may see in each file: the
+// templates and emails, the frontend's modules and Go's string literals.
+// Identifiers aren't checked, as nobody sees them.
+func userText(t *testing.T) map[string][]string {
+	t.Helper()
+	text := map[string][]string{}
+	for _, p := range files(t, func(p string) bool {
+		return strings.HasSuffix(p, ".html") || strings.HasSuffix(p, ".tmpl") || strings.HasSuffix(p, ".webmanifest")
+	}, "internal/ui") {
+		text[p] = []string{read(t, p)}
+	}
+	for _, p := range files(t, func(p string) bool {
+		return strings.HasSuffix(p, ".ts") && !strings.HasSuffix(p, ".test.ts")
+	}, "web/app", "web/shared", "web/admin") {
+		text[p] = []string{read(t, p)}
+	}
+	goSource(t, func(p string, _ *token.FileSet, f *ast.File) {
+		ast.Inspect(f, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				text[p] = append(text[p], lit.Value)
+			}
+			return true
+		})
+	})
+	return text
+}
+
+// "Log in" is a verb and buttons name actions, so the noun "Login" never
+// appears; and the app's name is two capitalised words. Lower-case
+// identifiers (/login, paperround.app, paper-round-subscriptions.opml) are
+// fine.
+func TestUIWording(t *testing.T) {
+	text := userText(t)
+	for _, p := range slices.Sorted(maps.Keys(text)) {
+		for _, s := range text[p] {
+			if loginNoun.MatchString(s) {
+				t.Errorf(`%s: "Login"; write the verb, "Log in" (or "Log out")`, p)
+			}
+			for _, m := range appName.FindAllString(s, -1) {
+				if m != "Paper Round" {
+					t.Errorf(`%s: %q; the app is "Paper Round", two capitalised words`, p, m)
+				}
+			}
+		}
+	}
+}

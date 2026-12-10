@@ -212,7 +212,7 @@ The body goes through `sanitize.HTML`, which also turns embeds into click-to-pla
 3. `internal/server/articles.go` and `rows.go`; `internal/psql/saves.go`, `stars.go` and `marks.go`.
 4. `internal/sanitize`.
 
-**Why:** "Reading" and "Design" in decisions.md.
+**Why:** "Reading" in decisions.md; [ADR 1](knowledge/adr/0001-two-article-row-layouts.md) and [ADR 2](knowledge/adr/0002-untitled-posts-read-as-posts.md) for how rows look.
 
 ## Site icons
 
@@ -224,7 +224,7 @@ Icons are served from our own domain with their hash in the URL, so they can be 
 2. `internal/psql/sites.go` (the icon methods).
 3. `internal/server/sites.go` (`siteIconHandler`).
 
-**Why:** "Design" in decisions.md.
+**Why:** [ADR 3](knowledge/adr/0003-third-party-assets-served-from-our-origin.md).
 
 ## Installing the app
 

@@ -8,7 +8,7 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 
 - Reading is a timeline, not an inbox: read state is recorded but shown only as a quiet marker on read articles; no unread counts, badges, "N new" indicators or "mark all read" ("Reading" in decisions.md).
 - It looks like a paper, not a social app: headline-led article rows, barely rounded corners, the logo's ink, sky and sunrise.
-  Every page must look right in each theme (System, Light, Dark) and each article layout (Headlines, Cards) ("Design" in decisions.md).
+  Every page must look right in each theme (System, Light, Dark) and each article layout (Headlines, Cards; [ADR 1](knowledge/adr/0001-two-article-row-layouts.md)), and no page scrolls sideways at 320 px or wider.
 
 ## Prototype stage
 
@@ -35,6 +35,7 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 - Article rows have one markup (`partials/article_row.html`) and two layouts in `rows.css`; a change to them is made and checked in both, on every kind of page that lists articles, at desktop and phone widths.
   Only a row's `.article-card` opens the article and it holds no other link or button.
 - Stylesheet partials have one order, listed in `web/app/styles/base.css`, with `press.css` last.
+- Motion only adds to a change that has already happened: state, text, `hidden` and focus change at once, and what motion shows is also in the markup or a live region; flourishes are kept for rare moments (starring, the sunrise), and busy indicators wait for `--delay-busy`.
 - JavaScript is progressive enhancement: every page works without it; one module per enhancement, exporting a setup function the page groups' entries call; nothing runs on import; modules hook onto server-rendered `data-*` attributes.
 - Debug panels are read-only and render untrusted text only as escaped text.
 - The admin follows these conventions with its own files; code both sites share goes in a package both use, styles in `web/shared`.
@@ -57,7 +58,7 @@ CI runs everything (`-race`, a clean database, the builds) and is the real gate:
 
 ## Docs
 
-Docs hold only what code can't: reasons (decisions.md), flows that cross packages and invariants that aren't obvious (architecture.md, features.md), and these rules.
+Docs hold only what code can't: reasons (ADRs in `docs/knowledge/adr/`, and decisions.md until #941 empties it), flows that cross packages and invariants that aren't obvious (architecture.md, features.md), and these rules.
 Never restate code in them: no user-facing strings, CSS classes, helper or test names, column lists, routes or package lists; the code, its doc comments and the schema's comments are the reference.
 So most PRs change no docs; update one only when what it says stops being true:
 
@@ -66,11 +67,12 @@ So most PRs change no docs; update one only when what it says stops being true:
 | `README.md` | A prerequisite, setup step or make target changes |
 | `docs/architecture.md` | How the process, its workers, an invariant across tables or a security measure changes |
 | `docs/features.md` | A flow across packages changes, or a feature's entry points move |
+| `docs/knowledge/` | A term's meaning changes (`GLOSSARY.md`), or a choice is hard to reverse, surprising without context, and beat a real alternative (a new ADR, per the plan skill's KNOWLEDGE.md) |
 | `docs/decisions.md` | Planning settles a question, a PR makes a choice later work must respect, or a PR deliberately changes a decision (say so in the PR) |
 | `docs/backlog.md` | Work is identified but not filed, an item gets an issue (delete it), or a performance risk is found or fixed |
 | `docs/conventions.md` | A rule changes; if a check can enforce it, write the check instead |
 
-Look-and-feel choices go in decisions.md once the owner has approved the result.
+A look-and-feel choice is recorded in the PR that makes it, once the owner has approved the result, and in an ADR only when it clears the bar above.
 One sentence per line; link between docs rather than copying.
 Code comments say why, not what or when: no issue numbers (git blame has the history) and no pointers to doc sections (`internal/lint` checks both).
 
@@ -79,7 +81,7 @@ Code comments say why, not what or when: no issue numbers (git blame has the his
 - Never push to `main`; one issue, one branch (`fix/`, `feat/`, `docs/`, `test/`, `ci/<slug>`, or the branch a session assigns), one PR; branch from the latest `main` and merge it in before opening the PR.
 - Keep a PR to its issue and small enough to review in one sitting; if it won't be, stop and propose a split at its seams (a refactor first, a self-contained helper, a second flow, an optional extra), each part merging on its own.
   Note unrelated problems in the PR or the backlog; don't fix them there.
-- A PR that changes how the app looks starts as a draft with several options that differ in approach, each justified, one recommended, with screenshots at desktop and phone widths (both layouts for article rows, Light and Dark for colors), and waits for the owner, unless its issue says no checkpoint is needed.
+- A PR that changes how the app looks starts as a draft with several options that differ in approach, each justified, one recommended, with screenshots at desktop and phone widths (both layouts for article rows, Light and Dark for colors, short recordings with and without reduced motion for motion), and waits for the owner, unless its issue says no checkpoint is needed.
 - PR description: what changed and why, how it was verified (and what couldn't be run), `Closes #N`; a new dependency's one-line justification.
 - No Claude session links or `Claude-Session:` trailers anywhere (a public repository; CI checks); `Co-Authored-By:` is fine.
 - Not done until CI is green.

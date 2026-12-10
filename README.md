@@ -235,6 +235,7 @@ CI sets it and fails if it is missing.
 - [`docs/architecture.md`](docs/architecture.md): how the app fits together: the process, data invariants, background workers and security measures.
   Start here.
 - [`docs/features.md`](docs/features.md): how each feature works and where to start reading its code.
+- [`docs/knowledge/`](docs/knowledge/): the glossary, and ADRs for the choices that are hard to reverse.
 - [`docs/decisions.md`](docs/decisions.md): decisions made while planning, and why.
 - [Roadmap 2 (#770)](https://github.com/grodier/rss/issues/770): the planned issues, in order, continuing the full [Roadmap (#385)](https://github.com/grodier/rss/issues/385).
 - [`docs/backlog.md`](docs/backlog.md): work that has no issue yet, and the performance watchlist.

@@ -51,7 +51,9 @@ Reasons are in [decisions.md](decisions.md), mechanisms in [architecture.md](arc
 
 ## Before pushing
 
-`make check` must pass. It runs what CI's test, web and email-worker jobs run; set `RSS_TEST_DB_DSN` so the database tests run too.
+Rebase on `origin/main` first, so the checks see what CI will merge: a new migration number, the bundle budget, new `internal/lint` checks.
+`make check` must pass; once warm it takes seconds, because Go's test cache reruns only what changed. Set `RSS_TEST_DB_DSN` so the database tests run too.
+CI runs everything (`-race`, a clean database, the builds) and is the real gate: a PR is done only when CI is green.
 
 ## Docs
 

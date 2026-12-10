@@ -9,7 +9,8 @@ Never push to `main`, and open a PR only when asked; never put Claude session li
 
 ## Agent skills
 
-- Check: `make check` (everything CI's test, web and email-worker jobs run; set `RSS_TEST_DB_DSN` so database tests run too)
+- Skills: `/plan`, `/build`, `/review`, `/explain`, `/retro` from grodier/agent-skills (start cloud sessions in the Personal projects environment with that repository selected)
+- Check: `make check` (seconds when warm: format, vet, lint, migrations, commit messages, cached Go tests, and the frontend's and Worker's checks when they changed; set `RSS_TEST_DB_DSN` so database tests run). CI is the full gate: watch it after pushing and fix what fails
 - Conventions: docs/conventions.md
 - Tracker: GitHub issues (grodier/rss)
 - Knowledge: docs/knowledge/ (GLOSSARY.md, adr/); older reasons are in docs/decisions.md

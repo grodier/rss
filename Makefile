@@ -31,21 +31,46 @@ build: assets
 test: assets test/web test/email-worker
 	go test ./...
 
-## check: everything CI's test, web and email-worker jobs run; must pass before every push (database tests too when RSS_TEST_DB_DSN is set)
+## check: fast pre-push checks, seconds when warm: format, vet, lint, migrations, commit messages, cached Go tests (no -race), and the frontend's and the Worker's checks when their files changed; CI runs everything
 .PHONY: check
-check: assets web/node_modules/.package-lock.json infra/email-worker/node_modules/.package-lock.json
+check: check/go check/git web/node_modules/.checked infra/email-worker/node_modules/.checked
+
+.PHONY: check/go
+check/go: assets
 	@out=$$(gofmt -l $$(git ls-files '*.go')); test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 	go mod tidy -diff
 	go vet ./...
 	go tool staticcheck ./...
-	$(MAKE) --no-print-directory lint/go
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
 	@if [ -n "$$RSS_TEST_DB_DSN" ]; then go run ./cmd/www migrate -db-dsn "$$RSS_TEST_DB_DSN"; \
-	else echo "WARNING: RSS_TEST_DB_DSN is not set: database tests will be skipped and CI may still fail"; fi
-	go test -race -count=1 ./...
-	for d in web infra/email-worker; do \
-		npm --prefix $$d run typecheck && npm --prefix $$d run format:check && \
-		npm --prefix $$d run lint && npm --prefix $$d test || exit 1; \
-	done
+	else echo "note: RSS_TEST_DB_DSN is unset, so database tests are skipped (CI runs them)"; fi
+	go test ./...
+
+# CI's migration and commit-message rules, against the origin/main this branch was last rebased on.
+.PHONY: check/git
+check/git:
+	@dups=$$(ls migrations/*.sql | sed -E 's#^migrations/0*([0-9]+)_.*#\1#' | sort | uniq -d); \
+	test -z "$$dups" || { echo "Migration version used twice: $$dups (the later one takes the next free number)"; exit 1; }
+	@git rev-parse -q --verify origin/main >/dev/null || git fetch -q --no-tags origin main:refs/remotes/origin/main 2>/dev/null || true
+	@if ! git merge-base origin/main HEAD >/dev/null 2>&1; then echo "note: no merge base with origin/main, so the migrations-on-main and commit-message checks are skipped"; exit 0; fi; \
+	edited=$$(git diff --diff-filter=MDR --name-only origin/main...HEAD -- migrations/); \
+	test -z "$$edited" || { echo "Migrations on main are never edited; add a new one: $$edited"; exit 1; }; \
+	if git log --format=%B origin/main..HEAD | grep -nE 'claude\.ai/code/session_|^Claude-Session:'; then \
+		echo "Commit messages link a Claude session; this repository is public. Reword them, e.g.:"; \
+		echo "  git rebase origin/main --exec 'git log -1 --format=%B | grep -v \"^Claude-Session:\" | git commit --amend -q -F -'"; \
+		exit 1; fi
+
+# The npm projects' checks, again only when one of their files changes
+# (npm ci rewrites node_modules, so a fresh install checks again).
+npm_check = npm --prefix $(1) run typecheck && npm --prefix $(1) run format:check && npm --prefix $(1) run lint && npm --prefix $(1) test
+
+web/node_modules/.checked: $(wildcard $(shell git ls-files -co --exclude-standard web)) web/node_modules/.package-lock.json
+	$(call npm_check,web)
+	@touch $@
+
+infra/email-worker/node_modules/.checked: $(wildcard $(shell git ls-files -co --exclude-standard infra/email-worker)) infra/email-worker/node_modules/.package-lock.json
+	$(call npm_check,infra/email-worker)
+	@touch $@
 
 ## test/web: run the frontend tests
 .PHONY: test/web
